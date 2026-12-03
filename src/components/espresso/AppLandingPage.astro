@@ -253,6 +253,79 @@ const jsonLd = buildAppLandingJsonLd(siteOrigin, lang, app, canonicalUrl);
     </section>
   )}
 
+  <!-- Privacy Policy & Terms of Use (when configured per app) -->
+  {info.legal && (
+    <>
+      <section id="privacy" class="scroll-mt-16">
+        <DaiBlueprintGrid
+          title={t('apps.privacy')}
+          specCode={`${t('apps.effective_date')} ${info.legal.effectiveDate}`}
+          columns="1"
+        >
+          <div class="p-6 space-y-5">
+            <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-4 border-b border-edge">
+              <p class="text-xs sm:text-sm text-zinc-700 dark:text-zinc-300 max-w-3xl leading-relaxed">
+                {info.legal.privacySummary}
+              </p>
+              <a
+                href={localizePath(`/apps/${app.slug}/privacy/`, lang)}
+                class="shrink-0 px-3 py-1.5 rounded-md border border-edge bg-white dark:bg-zinc-950 font-mono text-xs text-zinc-700 dark:text-zinc-200 hover:border-espresso-500 transition-colors"
+              >
+                {t('apps.standalone_page')}
+              </a>
+            </div>
+            <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+              {info.legal.privacyClauses.map((clause) => (
+                <div class="p-4 rounded-lg border border-edge bg-zinc-50/40 dark:bg-zinc-900/20 space-y-1.5">
+                  <h3 class="text-xs sm:text-sm font-semibold text-zinc-950 dark:text-zinc-50">
+                    {clause.heading}
+                  </h3>
+                  <p class="text-xs sm:text-[13px] text-zinc-600 dark:text-zinc-400 leading-relaxed">
+                    {clause.body}
+                  </p>
+                </div>
+              ))}
+            </div>
+          </div>
+        </DaiBlueprintGrid>
+      </section>
+
+      <section id="terms" class="scroll-mt-16">
+        <DaiBlueprintGrid
+          title={t('apps.terms')}
+          specCode={`${t('apps.effective_date')} ${info.legal.effectiveDate}`}
+          columns="1"
+        >
+          <div class="p-6 space-y-5">
+            <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-4 border-b border-edge">
+              <p class="text-xs sm:text-sm text-zinc-700 dark:text-zinc-300 max-w-3xl leading-relaxed">
+                {info.legal.termsSummary}
+              </p>
+              <a
+                href={localizePath(`/apps/${app.slug}/terms/`, lang)}
+                class="shrink-0 px-3 py-1.5 rounded-md border border-edge bg-white dark:bg-zinc-950 font-mono text-xs text-zinc-700 dark:text-zinc-200 hover:border-espresso-500 transition-colors"
+              >
+                {t('apps.standalone_page')}
+              </a>
+            </div>
+            <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+              {info.legal.termsClauses.map((clause) => (
+                <div class="p-4 rounded-lg border border-edge bg-zinc-50/40 dark:bg-zinc-900/20 space-y-1.5">
+                  <h3 class="text-xs sm:text-sm font-semibold text-zinc-950 dark:text-zinc-50">
+                    {clause.heading}
+                  </h3>
+                  <p class="text-xs sm:text-[13px] text-zinc-600 dark:text-zinc-400 leading-relaxed">
+                    {clause.body}
+                  </p>
+                </div>
+              ))}
+            </div>
+          </div>
+        </DaiBlueprintGrid>
+      </section>
+    </>
+  )}
+
   <!-- Support & Privacy Anchors for App Store Connect -->
   <section id="support" class="scroll-mt-16">
     <DaiBlueprintGrid
@@ -261,11 +334,19 @@ const jsonLd = buildAppLandingJsonLd(siteOrigin, lang, app, canonicalUrl);
       columns="1"
       showHatchBottom={false}
     >
-      <div id="privacy" class="p-6 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+      <div id={info.legal ? undefined : 'privacy'} class="p-6 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <p class="text-xs sm:text-sm text-zinc-600 dark:text-zinc-400 max-w-2xl leading-relaxed">
           {t('apps.support_desc')}
         </p>
         <div class="flex flex-wrap items-center gap-2.5 shrink-0 font-mono text-xs">
+          {info.legal && (
+            <a
+              href={`mailto:${info.legal.contactEmail}`}
+              class="px-3 py-1.5 rounded-md border border-edge bg-white dark:bg-zinc-950 text-zinc-700 dark:text-zinc-200 hover:border-espresso-500 transition-colors"
+            >
+              {info.legal.contactEmail}
+            </a>
+          )}
           <a
             href="https://github.com/twn39"
             target="_blank"

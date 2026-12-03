@@ -176,10 +176,42 @@ export function formatAppLandingMarkdown(
     }
   }
 
+  if (info.legal) {
+    const privacyUrl = `${origin}${localizePath(`/apps/${app.slug}/privacy/`, lang)}`;
+    const termsUrl = `${origin}${localizePath(`/apps/${app.slug}/terms/`, lang)}`;
+
+    lines.push(
+      `## ${t('apps.privacy')}`,
+      ``,
+      `- ${t('apps.effective_date')}: ${info.legal.effectiveDate}`,
+      `- Standalone URL: ${privacyUrl}`,
+      ``,
+      info.legal.privacySummary,
+      ``
+    );
+    for (const clause of info.legal.privacyClauses) {
+      lines.push(`### ${clause.heading}`, ``, clause.body, ``);
+    }
+
+    lines.push(
+      `## ${t('apps.terms')}`,
+      ``,
+      `- ${t('apps.effective_date')}: ${info.legal.effectiveDate}`,
+      `- Standalone URL: ${termsUrl}`,
+      ``,
+      info.legal.termsSummary,
+      ``
+    );
+    for (const clause of info.legal.termsClauses) {
+      lines.push(`### ${clause.heading}`, ``, clause.body, ``);
+    }
+  }
+
   lines.push(
     `## ${t('apps.support')}`,
     ``,
     t('apps.support_desc'),
+    ...(info.legal ? [`- ${t('apps.contact_email')}: ${info.legal.contactEmail}`] : []),
     `- Developer GitHub: https://github.com/twn39`,
     `- App Store: ${app.appStoreUrl[lang]}`,
     ``

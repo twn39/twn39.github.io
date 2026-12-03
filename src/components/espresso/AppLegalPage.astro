@@ -1,0 +1,140 @@
+---
+import BlueprintLayout from '../../layouts/BlueprintLayout.astro';
+import DaiBlueprintGrid from '../dai/DaiBlueprintGrid.astro';
+import type { EspressoClosedProject } from '../../data/projects';
+import { localizePath, useTranslations, type Lang } from '../../i18n/ui';
+import { buildAppLegalJsonLd } from '../../lib/seo';
+
+interface Props {
+  app: EspressoClosedProject;
+  lang: Lang;
+  docType: 'privacy' | 'terms';
+}
+
+const { app, lang, docType } = Astro.props;
+const t = useTranslations(lang);
+const info = app.i18n[lang];
+const legal = info.legal;
+
+if (!legal) {
+  throw new Error(`Legal document missing for app: ${app.slug}`);
+}
+
+const isPrivacy = docType === 'privacy';
+const docLabel = isPrivacy ? t('apps.privacy_short') : t('apps.terms_short');
+const sectionTitle = isPrivacy ? t('apps.privacy') : t('apps.terms');
+const summary = isPrivacy ? legal.privacySummary : legal.termsSummary;
+const clauses = isPrivacy ? legal.privacyClauses : legal.termsClauses;
+
+const pageTitle = `${app.name} — ${docLabel}`;
+const siteOrigin = Astro.site?.origin || 'https://twn39.github.io';
+const canonicalUrl = new URL(localizePath(`/apps/${app.slug}/${docType}/`, lang), siteOrigin).toString();
+const appHref = localizePath(`/apps/${app.slug}/`, lang);
+const siblingType = isPrivacy ? 'terms' : 'privacy';
+const siblingLabel = isPrivacy ? t('apps.terms_short') : t('apps.privacy_short');
+const siblingHref = localizePath(`/apps/${app.slug}/${siblingType}/`, lang);
+const rawMarkdownUrl = localizePath(`/apps/${app.slug}.md`, lang);
+
+const jsonLd = buildAppLegalJsonLd(siteOrigin, lang, app, docType, pageTitle, summary, canonicalUrl);
+---
+
+<BlueprintLayout
+  lang={lang}
+  title={pageTitle}
+  description={summary}
+  rawMarkdownUrl={rawMarkdownUrl}
+  image={app.iconPath}
+  imageAlt={info.displayName}
+  jsonLd={jsonLd}
+  maxWidth="5xl"
+>
+  <div class="screen-line-bottom px-5 sm:px-8 py-3 bg-zinc-50/70 dark:bg-zinc-900/30 flex flex-wrap items-center justify-between gap-3 font-mono text-xs">
+    <a
+      href={appHref}
+      class="text-zinc-500 dark:text-zinc-400 hover:text-zinc-900 dark:hover:text-white transition-colors"
+    >
+      ← {t('apps.back_to_app')} ({app.name})
+    </a>
+    <div class="flex items-center gap-3">
+      <a
+        href={siblingHref}
+        class="px-2.5 py-1 rounded border border-zinc-200 dark:border-zinc-800 bg-white dark:bg-zinc-950 text-[11px] text-zinc-600 dark:text-zinc-300 hover:text-espresso-500 transition-colors"
+      >
+        {siblingLabel} →
+      </a>
+    </div>
+  </div>
+
+  <header class="screen-line-bottom px-6 sm:px-8 py-10 bg-dot-grid">
+    <div class="flex items-start gap-4 sm:gap-5">
+      <img
+        src={app.iconPath}
+        alt={info.displayName}
+        width="64"
+        height="64"
+        class="w-14 h-14 sm:w-16 sm:h-16 rounded-[14px] border border-edge shadow-xs shrink-0 object-cover bg-zinc-100 dark:bg-zinc-900"
+      />
+      <div class="min-w-0">
+        <div class="flex flex-wrap items-center gap-2 font-mono text-[11px] text-espresso-600 dark:text-espresso-400">
+          <span>{app.bundleId}</span>
+          <span class="text-zinc-300 dark:text-zinc-700">·</span>
+          <span class="text-zinc-500 dark:text-zinc-400">
+            {t('apps.effective_date')}: {legal.effectiveDate}
+          </span>
+        </div>
+        <h1 class="mt-1.5 text-2xl sm:text-3xl font-bold tracking-tight text-zinc-950 dark:text-zinc-50">
+          {pageTitle}
+        </h1>
+        <p class="mt-2.5 text-sm text-zinc-700 dark:text-zinc-300 max-w-3xl leading-relaxed">
+          {summary}
+        </p>
+      </div>
+    </div>
+  </header>
+
+  <DaiBlueprintGrid
+    title={sectionTitle}
+    specCode={`${clauses.length} CLAUSES`}
+    handNote={app.codeName}
+    columns="1"
+    showHatchBottom={false}
+  >
+    <div class="divide-y divide-edge">
+      {clauses.map((clause) => (
+        <section class="p-6 space-y-2">
+          <h2 class="text-sm sm:text-base font-semibold text-zinc-950 dark:text-zinc-50">
+            {clause.heading}
+          </h2>
+          <p class="text-xs sm:text-sm text-zinc-600 dark:text-zinc-400 leading-relaxed">
+            {clause.body}
+          </p>
+        </section>
+      ))}
+      <div class="p-6 flex flex-wrap items-center justify-between gap-3 bg-zinc-50/40 dark:bg-zinc-900/20 font-mono text-xs">
+        <span class="text-zinc-500 dark:text-zinc-400">
+          {t('apps.contact_email')}:{' '}
+          <a
+            href={`mailto:${legal.contactEmail}`}
+            class="text-zinc-900 dark:text-zinc-100 underline decoration-dotted hover:text-espresso-500"
+          >
+            {legal.contactEmail}
+          </a>
+        </span>
+        <div class="flex items-center gap-2.5">
+          <a
+            href={siblingHref}
+            class="px-3 py-1.5 rounded-md border border-edge bg-white dark:bg-zinc-950 text-zinc-700 dark:text-zinc-200 hover:border-espresso-500 transition-colors"
+          >
+            {siblingLabel} →
+          </a>
+          <a
+            href={appHref}
+            class="px-3 py-1.5 rounded-md border border-edge bg-zinc-50 dark:bg-zinc-900 text-zinc-700 dark:text-zinc-200 hover:border-espresso-500 transition-colors"
+          >
+            {app.name} ↗
+          </a>
+        </div>
+      </div>
+    </div>
+  </DaiBlueprintGrid>
+</BlueprintLayout>

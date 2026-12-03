@@ -85,6 +85,7 @@ function getClosedAppCategory(slug: string): string {
     case 'symmath':
       return 'EducationApplication';
     case 'cappuccino':
+    case 'corehud':
       return 'UtilitiesApplication';
     default:
       return 'PhotoAndVideoApplication';
@@ -436,5 +437,47 @@ export function buildAppLandingJsonLd(
       appEntity,
       ...(faqPage ? [faqPage] : []),
     ],
+  };
+}
+
+export function buildAppLegalJsonLd(
+  origin: string,
+  lang: Lang,
+  app: EspressoClosedProject,
+  docType: 'privacy' | 'terms',
+  title: string,
+  description: string,
+  canonicalUrl: string
+): JsonLdNode {
+  const t = useTranslations(lang);
+  const { websiteId } = getIds(origin);
+  const docLabel = docType === 'privacy' ? t('apps.privacy_short') : t('apps.terms_short');
+  const docPath = localizePath(`/apps/${app.slug}/${docType}/`, lang);
+
+  const breadcrumb = buildBreadcrumbList(
+    origin,
+    [
+      { name: t('nav.overview'), path: localizePath('/', lang) },
+      { name: t('nav.closed_projects'), path: localizePath('/closed-source/', lang) },
+      { name: app.name, path: localizePath(`/apps/${app.slug}/`, lang) },
+      { name: docLabel, path: docPath },
+    ],
+    canonicalUrl
+  );
+
+  const webPage: JsonLdNode = {
+    '@type': 'WebPage',
+    '@id': `${canonicalUrl}#webpage`,
+    url: canonicalUrl,
+    name: title,
+    description,
+    inLanguage: lang === 'zh' ? 'zh-CN' : 'en',
+    isPartOf: { '@id': websiteId },
+    breadcrumb: { '@id': `${canonicalUrl}#breadcrumb` },
+  };
+
+  return {
+    '@context': 'https://schema.org',
+    '@graph': [...buildBaseEntities(origin), breadcrumb, webPage],
   };
 }

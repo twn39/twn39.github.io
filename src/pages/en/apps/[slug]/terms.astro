@@ -1,0 +1,15 @@
+---
+import AppLegalPage from '../../../../components/espresso/AppLegalPage.astro';
+import { CLOSED_SOURCE_PROJECTS } from '../../../../data/projects';
+
+export function getStaticPaths() {
+  return CLOSED_SOURCE_PROJECTS.filter((app) => Boolean(app.i18n.en.legal)).map((app) => ({
+    params: { slug: app.slug },
+    props: { app },
+  }));
+}
+
+const { app } = Astro.props;
+---
+
+<AppLegalPage app={app} lang="en" docType="terms" />

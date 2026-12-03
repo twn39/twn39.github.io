@@ -321,6 +321,20 @@ export interface AppFaqItem {
   a: string;
 }
 
+export interface AppLegalClause {
+  heading: string;
+  body: string;
+}
+
+export interface AppLegalDocs {
+  effectiveDate: string;
+  contactEmail: string;
+  privacySummary: string;
+  privacyClauses: AppLegalClause[];
+  termsSummary: string;
+  termsClauses: AppLegalClause[];
+}
+
 export interface EspressoClosedProject {
   slug: string;
   name: string;
@@ -355,6 +369,7 @@ export interface EspressoClosedProject {
       summary: string;
       highlights: string[];
       faqs: AppFaqItem[];
+      legal?: AppLegalDocs;
     };
     en: {
       displayName: string;
@@ -364,11 +379,232 @@ export interface EspressoClosedProject {
       summary: string;
       highlights: string[];
       faqs: AppFaqItem[];
+      legal?: AppLegalDocs;
     };
   };
 }
 
 export const CLOSED_SOURCE_PROJECTS: EspressoClosedProject[] = [
+  {
+    slug: 'corehud',
+    name: 'CoreHUD',
+    codeName: 'APP STORE · ID 6842302319',
+    bundleId: 'com.curry.tang.CoreHUD',
+    appStoreId: '6842302319',
+    appStoreUrl: {
+      zh: 'https://apps.apple.com/cn/app/corehud/id6842302319?mt=12',
+      en: 'https://apps.apple.com/us/app/corehud/id6842302319?mt=12',
+    },
+    iconPath: '/images/apps/corehud.png',
+    version: 'v1.0',
+    deliveryModel: 'macOS',
+    slaMetric: 'com.curry.tang.CoreHUD',
+    scaleMetric: 'Swift 6 · Rust C FFI · AppKit NSPanel · Metal 3 · StoreKit 2',
+    status: 'production',
+    primaryLang: 'Swift',
+    primaryLangColor: '#F05138',
+    languages: [
+      { name: 'Swift 6 / AppKit & SwiftUI', percent: 67.2, color: '#F05138' },
+      { name: 'Rust (Telemetry Core)', percent: 31.9, color: '#DEA584' },
+      { name: 'C FFI', percent: 0.9, color: '#555555' },
+    ],
+    specs: [
+      {
+        labelZh: '原生遥测内核',
+        labelEn: 'Telemetry Core',
+        value: 'Zero-Allocation Rust Static Library via C FFI (sysctl · Mach · IOKit)',
+      },
+      {
+        labelZh: '图形与 GPU 监测',
+        labelEn: 'GPU & Rendering',
+        value: 'Metal 3 GPU + Renderer/Tiler + Unified VRAM · Single-Pass Metal Canvas',
+      },
+      {
+        labelZh: '交互与合规分发',
+        labelEn: 'UI & Distribution',
+        value: 'Swift 6 · AppKit NSPanel + SwiftUI · Mac App Store Sandbox · StoreKit 2',
+      },
+    ],
+    i18n: {
+      zh: {
+        displayName: 'CoreHUD — Mac 系统性能悬浮监控',
+        category: 'System Telemetry · macOS 原生悬浮 HUD',
+        accessTier: 'macOS 15+ · Mac App Store',
+        tagline: '基于 Swift 6 与零分配 Rust 遥测内核打造的轻量级 macOS 桌面悬浮与菜单栏硬件监控工具',
+        summary:
+          '专为 macOS 15+ 与 Apple Silicon 打造的原生实时硬件监控 HUD。底层通过零堆分配 Rust 静态库经由 C FFI 采集 sysctl、Mach、IOKit 与 Metal 3 公开系统指标，上层以 AppKit 非抢占式浮动 NSPanel 与 SwiftUI 呈现桌面悬浮卡片及菜单栏实时状态，覆盖 CPU P-Core/E-Core 核心矩阵、Metal 3 GPU 与 Renderer/Tiler 管线、统一显存（VRAM）、内存压力与 Swap、网络实时吞吐及 APFS 多卷磁盘 I/O。严格运行于 Mac App Store 沙盒内，零后台提权守护进程、零联网权限、绝不扫描其他应用进程。基础概览卡片、菜单栏实时监控、明暗双主题与自定义刷新率永久免费；CoreHUD Pro 提供一次性买断永久解锁（支持家人共享、零订阅），开启 5 个独立硬件详情面板、Mini HUD 迷你模式与磁吸边缘对齐。',
+        highlights: [
+          '零堆分配 Rust 遥测引擎（crates/corehud_core）通过 C FFI 对接 Swift 6，就地差量更新避免高频轮询开销',
+          '原生 Metal 3 GPU 监控与单遍 Metal Canvas 绘图，实时呈现 P-Core/E-Core 逐核负载、Renderer/Tiler 与统一 VRAM',
+          '模块化浮动 NSPanel 架构：支持独立拆分的 CPU/GPU/内存/网络/磁盘面板、Mini HUD 迷你模式与窗口磁吸对齐',
+          '100% 符合 Mac App Store 沙盒与隐私规范：纯离线运行、零第三方 SDK、零进程扫描，内置 8 国语言与明暗双主题',
+        ],
+        faqs: [
+          {
+            q: 'CoreHUD 支持哪些 macOS 版本与机型？需要安装额外后台服务或内核扩展吗？',
+            a: 'CoreHUD 原生支持 macOS 15 及以上版本，针对 Apple Silicon 深度优化并兼容 Intel Mac。应用 100% 运行在 Mac App Store 官方沙盒内，仅调用 sysctl、Mach、IOKit 与 Metal 公开接口，无需安装任何外部 Helper 守护进程、Root 权限或内核扩展。',
+          },
+          {
+            q: '免费版与 CoreHUD Pro 有什么区别？是订阅制吗？',
+            a: '非订阅制。免费版永久提供系统概览 HUD 悬浮窗、菜单栏实时监控、Bright Sky 浅色与 Deep Slate 深色双主题、自定义刷新率（0.5s / 1s / 2s / 5s）及 8 种界面语言；CoreHUD Pro 为基于 StoreKit 2 的一次性终身买断（支持家人共享），解锁 5 个独立硬件详情面板（CPU、GPU、内存、网络、磁盘）、Mini HUD 迷你悬浮模式以及多窗口磁吸对齐。',
+          },
+          {
+            q: '为什么采用 Rust + Swift 6 混合架构？对系统资源占用如何？',
+            a: '底层硬件采样由零堆分配的 Rust 静态库通过 C FFI 完成，配合 Swift 侧的就地差量快照更新与单遍 Metal Canvas 渲染，避免在每秒刷新循环中产生额外堆分配和冗余 SwiftUI 视图失效，确保在长时间驻留桌面或菜单栏时保持极低的 CPU 与能耗占用。',
+          },
+          {
+            q: 'CoreHUD 会收集用户数据或扫描电脑上运行的其他软件吗？',
+            a: '完全不会。CoreHUD 不具备网络访问权限、不集成任何第三方统计或崩溃追踪 SDK，也绝不调用进程遍历接口读取其他应用的 PID、内存或活动信息。所有硬件指标均在本地内存中实时采样并即时渲染，绝不离开你的 Mac。',
+          },
+        ],
+        legal: {
+          effectiveDate: '2026-12-03',
+          contactEmail: 'twn39@163.com',
+          privacySummary:
+            'CoreHUD 坚持“零数据收集、100% 本地离线运行、零进程扫描”的隐私设计原则。本应用严格运行在 macOS App Sandbox 沙盒环境内，无联网权限，不收集、不存储、不传输也不共享任何个人数据。',
+          privacyClauses: [
+            {
+              heading: '1. 零数据收集',
+              body: 'CoreHUD 不收集、不存储、不传输、不出售也不向任何第三方共享任何个人身份信息、使用行为分析、遥测上报、崩溃日志、IP 地址或设备标识符。',
+            },
+            {
+              heading: '2. 100% 本地离线硬件采样',
+              body: '所有 CPU、Metal 3 GPU、统一显存、内存压力与 Swap、热状态、磁盘 I/O 及网络接口吞吐指标，均仅通过 macOS 公开系统 API（sysctl、Mach、IOKit 与 Metal）在你的 Mac 本地内存中实时采样并展示，绝不会写入远端服务器或离开你的设备。',
+            },
+            {
+              heading: '3. 严格 App Store 沙盒与零进程扫描',
+              body: 'CoreHUD 严格运行在 macOS App Sandbox 沙盒中，不包含网络客户端/服务端权限、不包含任何第三方追踪或广告 SDK，且绝不扫描、枚举或读取设备上其他应用程序的进程列表、窗口内容或用户活动。',
+            },
+            {
+              heading: '4. 仅保存在本机的偏好设置',
+              body: '应用仅通过 macOS 本地 UserDefaults 在你的设备上保存界面与使用偏好（包括外观主题、界面语言、刷新频率、面板显示开关及窗口停靠坐标），这些配置完全受本地系统控制，卸载应用或清除偏好即可移除。',
+            },
+            {
+              heading: '5. App 内购买与 Apple 账单处理',
+              body: '当你通过 Apple 原生 StoreKit 2 购买或恢复 CoreHUD Pro（一次性买断）时，支付结算、票据校验与家人共享授权全部由 Apple App Store 安全处理。开发者无法获取你的 Apple 账户信息、支付卡号或账单地址。',
+            },
+            {
+              heading: '6. 政策更新与联系方式',
+              body: '若未来因功能或合规要求需要修订本隐私政策，更新后的版本将同步发布于本页面及应用内“关于 → 隐私政策”中，并注明生效日期。如有任何隐私相关问题，请通过电子邮件 twn39@163.com 或 GitHub（@twn39）联系开发者。',
+            },
+          ],
+          termsSummary:
+            '下载、安装或使用 CoreHUD 即表示你同意遵守以下使用条款以及 Apple 官方标准许可应用程序最终用户许可协议（Standard EULA）。',
+          termsClauses: [
+            {
+              heading: '1. 软件许可与使用范围',
+              body: 'CoreHUD 依据 Apple 标准许可应用程序最终用户许可协议（Standard EULA）以许可而非出售的方式向你提供，仅限你在受支持的 macOS 设备上出于合法目的个人或商业使用。未经开发者书面授权，不得对应用进行反向工程、再分发或冒用品牌标识。',
+            },
+            {
+              heading: '2. 免费功能与 CoreHUD Pro 一次性买断',
+              body: 'CoreHUD 免费提供系统概览 HUD、菜单栏监控、明暗双主题、刷新频率调节及多语言支持。CoreHUD Pro 为非消耗型一次性买断内购项目（无自动续费订阅），支持通过同一 Apple 账户在多台 Mac 上恢复购买并支持 Apple 家人共享。所有付款、退款与账单事务均遵循 Apple App Store 服务条款。',
+            },
+            {
+              heading: '3. 硬件遥测数据参考说明',
+              body: 'CoreHUD 仅通过 macOS 公开系统接口（sysctl、Mach、IOKit 与 Metal）实时采集系统级硬件运行状态。由于不同芯片架构、macOS 版本及沙盒采样策略的客观差异，所展示的数值仅供状态参考与性能诊断辅助，不构成实验室计量精度承诺。',
+            },
+            {
+              heading: '4. 免责声明与责任限制',
+              body: '本应用按“现状（AS IS）”提供，不作任何明示或默示的适销性、特定用途适用性或不侵权担保。在适用法律允许的最大范围内，开发者不对因安装、使用或无法使用本应用而产生的任何直接、间接、附带或衍生损失承担责任。',
+            },
+            {
+              heading: '5. 知识产权与联系方式',
+              body: 'CoreHUD 的软件代码、视觉设计、图标与文档版权归 Weinan Tang（BitesBytes Lab）所有，Copyright © 2026 Weinan Tang，保留所有权利。Apple、macOS、Apple Silicon、Metal 与 App Store 为 Apple Inc. 的注册商标。如需支持或条款咨询，请联系 twn39@163.com。',
+            },
+          ],
+        },
+      },
+      en: {
+        displayName: 'CoreHUD — Mac System Monitor',
+        category: 'System Telemetry · macOS Floating HUD',
+        accessTier: 'macOS 15+ · Mac App Store',
+        tagline:
+          'Ultra-lightweight macOS floating desktop & menu bar hardware monitor powered by Swift 6 and a zero-allocation Rust telemetry core',
+        summary:
+          'A native real-time hardware monitor built for macOS 15+ and Apple Silicon. CoreHUD pairs a zero-allocation Rust telemetry engine bridged over C FFI (sampling public sysctl, Mach, IOKit, and Metal 3 APIs) with non-intrusive floating AppKit NSPanel cards and a live menu bar HUD—tracking per-core P-Core/E-Core CPU load, Metal 3 GPU utilization with Renderer/Tiler stages and unified VRAM, memory pressure and swap, live network throughput, and APFS multi-volume disk I/O. Strictly Mac App Store sandboxed with zero helper daemons, zero network entitlements, and zero process scanning. The Overview HUD, live menu bar monitor, Bright Sky & Deep Slate themes, and custom refresh rates are free forever; CoreHUD Pro is a one-time Lifetime unlock via StoreKit 2 (Family Sharing supported, no subscriptions) that adds 5 dedicated hardware detail panels, Mini HUD compact mode, and magnetic panel snapping.',
+        highlights: [
+          'Zero-allocation Rust telemetry engine (crates/corehud_core) bridged to Swift 6 via C FFI with in-place diff updates',
+          'Native Metal 3 GPU telemetry & single-pass Metal Canvas charts for per-core P-Core/E-Core CPU, Renderer/Tiler, and unified VRAM',
+          'Modular floating AppKit NSPanel architecture: 5 detachable hardware cards, edge-dockable Mini HUD, and magnetic snapping',
+          '100% Mac App Store Sandbox compliant: fully offline, zero third-party SDKs, zero process scanning, 8 languages & dual themes',
+        ],
+        faqs: [
+          {
+            q: 'Which macOS versions and Macs does CoreHUD support? Does it require a background daemon?',
+            a: 'CoreHUD natively targets macOS 15+, optimized for Apple Silicon and compatible with Intel Macs. It runs 100% inside the Mac App Store Sandbox using only public sysctl, Mach, IOKit, and Metal APIs—no external helper daemon, root privileges, or kernel extensions required.',
+          },
+          {
+            q: 'What is included for free vs. CoreHUD Pro? Is there a subscription?',
+            a: 'There is no subscription. The Overview desktop HUD, live menu bar monitor, Bright Sky (light) and Deep Slate (dark) themes, custom refresh intervals (0.5s / 1s / 2s / 5s), and all 8 languages are free forever. CoreHUD Pro is a one-time Lifetime purchase via StoreKit 2 (with Family Sharing) that unlocks the 5 dedicated detail panels (CPU, GPU, Memory, Network, Disk), Mini HUD compact mode, and magnetic panel snapping.',
+          },
+          {
+            q: 'Why combine Rust and Swift 6, and how lightweight is the runtime footprint?',
+            a: 'High-frequency hardware polling runs inside a zero-allocation Rust static library over C FFI, paired with in-place snapshot diffing in Swift 6 and single-pass Metal Canvas rendering to avoid per-tick heap allocations and redundant SwiftUI redraws—keeping CPU and energy impact minimal while docked on your desktop or menu bar.',
+          },
+          {
+            q: 'Does CoreHUD collect personal data or inspect other running applications?',
+            a: 'No. CoreHUD has no network entitlements, includes zero third-party analytics or crash-reporting SDKs, and never scans or inspects other applications’ PIDs, memory, or user activity. Every metric is sampled in local memory and never leaves your Mac.',
+          },
+        ],
+        legal: {
+          effectiveDate: '2026-12-03',
+          contactEmail: 'twn39@163.com',
+          privacySummary:
+            'CoreHUD is built on a strict Zero Data Collection, 100% local offline telemetry, and zero process-scanning architecture. The app runs entirely within the macOS App Sandbox without network permissions and never collects, stores, transmits, or shares personal data.',
+          privacyClauses: [
+            {
+              heading: '1. Zero Data Collection',
+              body: 'CoreHUD does not collect, store, transmit, sell, or share any personal information, usage analytics, telemetry reports, crash logs, IP addresses, or device identifiers with the developer or any third party.',
+            },
+            {
+              heading: '2. 100% Local & Offline Hardware Telemetry',
+              body: 'All CPU, Metal 3 GPU, unified VRAM, memory pressure and swap, thermal state, disk I/O, and network throughput metrics are sampled strictly in memory on your Mac using public macOS APIs (sysctl, Mach, IOKit, and Metal) and never leave your device.',
+            },
+            {
+              heading: '3. App Store Sandbox & Zero Process Scanning',
+              body: 'CoreHUD operates strictly inside the macOS App Sandbox with no network client/server entitlements, no third-party analytics or advertising SDKs, and zero process-level scanning of other applications, windows, or user activity.',
+            },
+            {
+              heading: '4. Local Preferences Only',
+              body: 'Only your local display and layout preferences (appearance theme, interface language, refresh interval, panel visibility toggles, and window coordinates) are stored locally in macOS UserDefaults on your device. Removing the app or clearing its preferences deletes these settings.',
+            },
+            {
+              heading: '5. In-App Purchases & Apple Billing',
+              body: 'When you purchase or restore CoreHUD Pro (Lifetime) via native StoreKit 2, payment processing, receipt verification, and Family Sharing entitlements are handled exclusively by Apple App Store. The developer never receives your Apple Account details, payment credentials, or billing address.',
+            },
+            {
+              heading: '6. Policy Updates & Contact',
+              body: 'If this Privacy Policy is updated in the future, the revised version and effective date will be published on this page and inside the app under About → Privacy Policy. For privacy questions, contact twn39@163.com or GitHub (@twn39).',
+            },
+          ],
+          termsSummary:
+            'By downloading, installing, or using CoreHUD, you agree to these Terms of Use together with the Apple Standard Licensed Application End User License Agreement (Standard EULA).',
+          termsClauses: [
+            {
+              heading: '1. License & Permitted Use',
+              body: 'CoreHUD is licensed, not sold, to you for lawful use on supported macOS devices under the Apple Standard Licensed Application End User License Agreement (Standard EULA). You may not reverse-engineer, redistribute, or misrepresent the application or its trademarks without prior written permission.',
+            },
+            {
+              heading: '2. Free Tier & CoreHUD Pro Lifetime Unlock',
+              body: 'CoreHUD provides the Overview HUD, live menu bar monitor, dual themes, refresh controls, and localization free of charge. CoreHUD Pro is an optional non-consumable one-time Lifetime in-app purchase (no recurring subscription) supporting purchase restoration across your Macs and Apple Family Sharing. All payments, refunds, and billing inquiries are governed by Apple App Store terms.',
+            },
+            {
+              heading: '3. Hardware Telemetry Informational Disclaimer',
+              body: 'CoreHUD displays real-time, system-wide hardware telemetry sampled via public macOS APIs (sysctl, Mach, IOKit, and Metal). Readings are provided for informational and diagnostic reference only and may vary across hardware architectures, macOS versions, and sandbox telemetry boundaries.',
+            },
+            {
+              heading: '4. No Warranty & Limitation of Liability',
+              body: 'CoreHUD is provided "as is" without warranties of any kind, express or implied, including merchantability, fitness for a particular purpose, or non-infringement. To the maximum extent permitted by applicable law, the developer shall not be liable for any direct, indirect, incidental, or consequential damages arising from your use of or inability to use the application.',
+            },
+            {
+              heading: '5. Intellectual Property & Contact',
+              body: 'All CoreHUD software code, visual assets, icons, and documentation are Copyright © 2026 Weinan Tang (BitesBytes Lab). All rights reserved. Apple, macOS, Apple Silicon, Metal, and App Store are trademarks of Apple Inc. For support or legal inquiries, contact twn39@163.com.',
+            },
+          ],
+        },
+      },
+    },
+  },
   {
     slug: 'espresso',
     name: 'Espresso',
