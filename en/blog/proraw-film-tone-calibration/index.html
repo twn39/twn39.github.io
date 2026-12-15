@@ -1,0 +1,1006 @@
+<!DOCTYPE html><html lang="en" class="dark"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1.0"><link rel="icon" type="image/svg+xml" href="/favicon.svg"><title>Calibrating Apple ProRAW for Film Simulation: Breaking Smart HDR Double Compression &amp; EV100 Three-Tier Scheduling — BitesBytes Lab</title><meta name="description" content="Quantifying why CIRAWFilter's default boost=1.0 / ltm=1.0 triggers double compression and spatial HDR warping under 3D film LUTs across 13 real 48 MP ProRAW scenes, and detailing Espresso's B3-NightAdapt C1 taper and three-tier tone intent architecture."><meta name="robots" content="index, follow, max-image-preview:large, max-snippet:-1, max-video-preview:-1"><meta name="generator" content="Astro v7.4.12"><link rel="canonical" href="https://twn39.github.io/en/blog/proraw-film-tone-calibration/"><!-- Bilingual hreflang SEO --><link rel="alternate" hreflang="zh-CN" href="https://twn39.github.io/blog/proraw-film-tone-calibration/"><link rel="alternate" hreflang="en" href="https://twn39.github.io/en/blog/proraw-film-tone-calibration/"><link rel="alternate" hreflang="x-default" href="https://twn39.github.io/blog/proraw-film-tone-calibration/"><!-- AI Agent & LLM Search Indexing Discovery --><link rel="describedby" href="/llms.txt"><link rel="alternate" type="text/plain" title="LLMs.txt" href="/llms.txt"><link rel="alternate" type="text/plain" title="LLMs Full Corpus" href="/llms-full.txt"><link rel="alternate" type="application/rss+xml" title="BitesBytes Lab RSS" href="/en/rss.xml"><link rel="alternate" type="text/markdown" title="Clean Markdown for AI" href="/en/blog/proraw-film-tone-calibration.md"><!-- OpenGraph --><meta property="og:type" content="article"><meta property="og:title" content="Calibrating Apple ProRAW for Film Simulation: Breaking Smart HDR Double Compression &amp; EV100 Three-Tier Scheduling — BitesBytes Lab"><meta property="og:description" content="Quantifying why CIRAWFilter's default boost=1.0 / ltm=1.0 triggers double compression and spatial HDR warping under 3D film LUTs across 13 real 48 MP ProRAW scenes, and detailing Espresso's B3-NightAdapt C1 taper and three-tier tone intent architecture."><meta property="og:url" content="https://twn39.github.io/en/blog/proraw-film-tone-calibration/"><meta property="og:site_name" content="BitesBytes Lab"><meta property="og:locale" content="en_US"><meta property="og:locale:alternate" content="zh_CN"><meta property="og:image" content="https://twn39.github.io/images/blog/proraw_fig1_pareto_and_shadow_crush.png"><meta property="og:image:alt" content="ProRAW CIRAWFilter calibration: Pre-LUT spatial HDR warp vs. EDR headroom Pareto frontier and Post-LUT deep shadow crush comparison"><meta property="article:published_time" content="2026-11-27T00:00:00.000Z"><meta property="article:modified_time" content="2026-11-27T00:00:00.000Z"><meta property="article:author" content="Tang Weinan (twn39)"><meta property="article:tag" content="Color Science"><meta property="article:tag" content="ProRAW"><meta property="article:tag" content="CIRAWFilter"><meta property="article:tag" content="ACES"><meta property="article:tag" content="LUT"><meta property="article:tag" content="iOS"><!-- Twitter / X Card --><meta name="twitter:card" content="summary_large_image"><meta name="twitter:title" content="Calibrating Apple ProRAW for Film Simulation: Breaking Smart HDR Double Compression &amp; EV100 Three-Tier Scheduling — BitesBytes Lab"><meta name="twitter:description" content="Quantifying why CIRAWFilter's default boost=1.0 / ltm=1.0 triggers double compression and spatial HDR warping under 3D film LUTs across 13 real 48 MP ProRAW scenes, and detailing Espresso's B3-NightAdapt C1 taper and three-tier tone intent architecture."><meta name="twitter:image" content="https://twn39.github.io/images/blog/proraw_fig1_pareto_and_shadow_crush.png"><meta name="twitter:image:alt" content="ProRAW CIRAWFilter calibration: Pre-LUT spatial HDR warp vs. EDR headroom Pareto frontier and Post-LUT deep shadow crush comparison"><!-- Fonts --><link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin><link href="https://fonts.googleapis.com/css2?family=Caveat:wght@600&family=Inter:ital,opsz,wght@0,14..32,400..700;1,14..32,400..700&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet"><!-- Zero-FOUC Theme Initialization --><script>
+      (function () {
+        const saved = localStorage.getItem('espresso-theme');
+        if (saved === 'light') {
+          document.documentElement.classList.remove('dark');
+        } else if (saved === 'dark') {
+          document.documentElement.classList.add('dark');
+        } else if (window.matchMedia('(prefers-color-scheme: light)').matches) {
+          document.documentElement.classList.remove('dark');
+        }
+      })();
+    </script><script type="application/ld+json">{"@context":"https://schema.org","@graph":[{"@type":"Person","@id":"https://twn39.github.io/#person","name":"Tang Weinan (twn39)","alternateName":"twn39","url":"https://twn39.github.io","image":"https://avatars.githubusercontent.com/u/1572872?u=84d9a0f4c72eaa93fd934968f9bc353db42f888b&v=4","sameAs":["https://github.com/twn39"]},{"@type":"WebSite","@id":"https://twn39.github.io/#website","url":"https://twn39.github.io","name":"BitesBytes Lab","inLanguage":["zh-CN","en"],"publisher":{"@id":"https://twn39.github.io/#person"}},{"@type":"BreadcrumbList","@id":"https://twn39.github.io/en/blog/proraw-film-tone-calibration/#breadcrumb","itemListElement":[{"@type":"ListItem","position":1,"name":"Overview","item":"https://twn39.github.io/en/"},{"@type":"ListItem","position":2,"name":"Blog","item":"https://twn39.github.io/en/blog/"},{"@type":"ListItem","position":3,"name":"Calibrating Apple ProRAW for Film Simulation: Breaking Smart HDR Double Compression & EV100 Three-Tier Scheduling","item":"https://twn39.github.io/en/blog/proraw-film-tone-calibration/"}]},{"@type":"WebPage","@id":"https://twn39.github.io/en/blog/proraw-film-tone-calibration/#webpage","url":"https://twn39.github.io/en/blog/proraw-film-tone-calibration/","name":"Calibrating Apple ProRAW for Film Simulation: Breaking Smart HDR Double Compression & EV100 Three-Tier Scheduling","description":"Quantifying why CIRAWFilter's default boost=1.0 / ltm=1.0 triggers double compression and spatial HDR warping under 3D film LUTs across 13 real 48 MP ProRAW scenes, and detailing Espresso's B3-NightAdapt C1 taper and three-tier tone intent architecture.","inLanguage":"en","isPartOf":{"@id":"https://twn39.github.io/#website"},"breadcrumb":{"@id":"https://twn39.github.io/en/blog/proraw-film-tone-calibration/#breadcrumb"},"mainEntity":{"@id":"https://twn39.github.io/en/blog/proraw-film-tone-calibration/#article"}},{"@type":"TechArticle","@id":"https://twn39.github.io/en/blog/proraw-film-tone-calibration/#article","isPartOf":{"@id":"https://twn39.github.io/en/blog/proraw-film-tone-calibration/#webpage"},"mainEntityOfPage":{"@id":"https://twn39.github.io/en/blog/proraw-film-tone-calibration/#webpage"},"headline":"Calibrating Apple ProRAW for Film Simulation: Breaking Smart HDR Double Compression & EV100 Three-Tier Scheduling","description":"Quantifying why CIRAWFilter's default boost=1.0 / ltm=1.0 triggers double compression and spatial HDR warping under 3D film LUTs across 13 real 48 MP ProRAW scenes, and detailing Espresso's B3-NightAdapt C1 taper and three-tier tone intent architecture.","image":"https://twn39.github.io/images/blog/proraw_fig1_pareto_and_shadow_crush.png","datePublished":"2026-11-27T00:00:00.000Z","dateModified":"2026-11-27T00:00:00.000Z","inLanguage":"en","keywords":"Color Science, ProRAW, CIRAWFilter, ACES, LUT, iOS","timeRequired":"PT14M","url":"https://twn39.github.io/en/blog/proraw-film-tone-calibration/","author":{"@id":"https://twn39.github.io/#person"},"publisher":{"@id":"https://twn39.github.io/#person"},"about":{"@type":"MobileApplication","@id":"https://twn39.github.io/en/closed-source/#espresso","name":"Espresso — True Color Film Cam","description":"Brings color-accurate film science (Bradford/CAT16 chromatic adaptation, halation, bloom, organic grain, and spline tone curves) to both a 60fps Metal live viewfinder and full-resolution Metal compute photo processing.","operatingSystem":"iOS","applicationCategory":"PhotoAndVideoApplication","softwareVersion":"v1.7.18","image":"https://twn39.github.io/images/apps/espresso.png","installUrl":"https://apps.apple.com/us/app/espresso-true-color-film-cam/id6802915035","url":"https://twn39.github.io/en/apps/espresso/","sameAs":"https://apps.apple.com/us/app/espresso-true-color-film-cam/id6802915035","author":{"@id":"https://twn39.github.io/#person"}}},{"@type":"FAQPage","@id":"https://twn39.github.io/en/blog/proraw-film-tone-calibration/#faq","mainEntity":[{"@type":"Question","name":"Why does feeding CIRAWFilter's default boost=1.0, ltm=1.0 directly into 3D film LUTs crush shadows and flatten lighting?","acceptedAnswer":{"@type":"Answer","text":"Apple's default settings target ready-to-share Smart HDR rendering by baking 100% ProfileGainTableMap local lift and a display-referred S-curve before the LUT runs. Across 7 paired 48 MP ProRAW scenes, this compresses Pre-LUT EDRMax to 1.94x, drives SpatialWarpEV to 0.240 EV, and pushes P90 C* to 27.2. Stacking a film print LUT's own S-curve on top triggers double compression, pushing deep shadow crush (L* < 5) to 14.97% on Genesis 5207 and 14.63% on Fuji ClassicNeg."}},{"@type":"Question","name":"How do you avoid dark, flat renders when lowering localToneMapAmount without locking exposure to 0 EV?","acceptedAnswer":{"@type":"Answer","text":"ProRAW intentionally underexposes linear frames by 1.0–1.5 EV to protect highlights and relies on ProfileGainTableMap to lift midtones. Keeping exposure=0 while dialing down boost (0.35 / 0.70) drops effective gamma to 0.696 and cancels film LUT contrast, while raising both (0.75 / 0.95) recreates Smart HDR flattening. Replacing the midtone lift lost from lowering ltm (0.95 to 0.50) with a pure scalar linear gain (exposure = +0.35 EV) restores contrast and EDR headroom with zero added spatial warping."}},{"@type":"Question","name":"Why does B3-NightAdapt apply a C1 smoothstep taper over EV100 in [1.5, 5.0]?","acceptedAnswer":{"@type":"Answer","text":"On a true night skyline (EV100 = 1.96, ISO 1250), fixed B3 (0.35 / 0.50 / +0.35 EV) pushes midtone gain to +0.61 EV, lifting night clouds to gray and amplifying shadow noise. Tapering ltm from 0.50 to 0.35 and exposure from +0.35 to +0.10 EV via a C1 Hermite smoothstep brings night midtone gain back to +0.24 EV, cuts SpatialWarpEV to 0.052 EV, and reduces shadow HF noise (ShNois) by another 10%, while keeping all EV100 >= 5.0 daylight and indoor scenes bit-identical to B3."}},{"@type":"Question","name":"Why does Espresso split ProRAW tone parameters into three downstream intents?","acceptedAnswer":{"@type":"Answer","text":"Downstream consumers have distinct transfer curves: ACEScct and film print LUTs embed full S-curves (γ = 1.09–1.67) and require a restrained B3-NightAdapt negative; display-referred overlay LUTs like Leica LUX are near-linear (γ = 0.93–1.13) and need 0.55 / 0.55 / +0.30 EV for solid blacks; unfiltered straight-out-of-camera ProRAW has no LUT to supply contrast, so NoLUT-B (0.85 / 0.65 / +0.25 EV) anchors crisp blacks (P05 = 5.3) while still cutting spatial HDR warp by 19% and shadow noise by 16% versus Apple defaults."}}]}]}</script><link rel="stylesheet" href="/_astro/BlueprintLayout.CaodqJx8.css"></head><body class="bg-white dark:bg-[#090d16] text-slate-900 dark:text-slate-50 antialiased selection:bg-espresso-500 selection:text-white"><!-- Sticky Minimalist Blueprint Header --><header class="sticky top-0 z-40 backdrop-blur-md bg-white/90 dark:bg-[#090d16]/90 border-b border-edge"><div class="max-w-7xl mx-auto px-4 sm:px-6 h-15 flex items-center justify-between gap-4 border-x border-edge"><!-- Left: Brand Identity --><a href="/en/" aria-label="BitesBytes Lab — Indie Dev &amp; Tech" class="flex items-center gap-2.5 group shrink-0"><span class="inline-flex items-center gap-2"><!-- Minimalist 2x2 Bit-Matrix Mark: 3 solid bytes + 1 lifted accent bite --><svg viewBox="0 0 22 22" fill="none" aria-hidden="true" class="shrink-0 text-slate-900 dark:text-slate-100 w-[19px] h-[19px]"><rect x="2" y="4" width="7" height="7" rx="1.8" fill="currentColor"></rect><rect x="2" y="13" width="7" height="7" rx="1.8" fill="currentColor"></rect><rect x="11" y="13" width="7" height="7" rx="1.8" fill="currentColor"></rect><rect x="13" y="2" width="7" height="7" rx="1.8" class="fill-espresso-500 dark:fill-espresso-400 transition-transform duration-200 ease-out group-hover:-translate-x-[1.5px] group-hover:translate-y-[1.5px]"></rect></svg><!-- Typographic Wordmark: Bold/Medium contrast + Precision Monospace LAB badge --><span class="inline-flex items-baseline leading-none select-none font-sans text-[16.5px] tracking-[-0.035em]"><span class="font-bold text-zinc-950 dark:text-zinc-50">Bites</span><span class="font-medium text-zinc-500 dark:text-zinc-400 group-hover:text-zinc-800 dark:group-hover:text-zinc-200 transition-colors">Bytes</span></span><span class="inline-flex items-center font-mono font-semibold uppercase leading-none rounded-[5px] border border-espresso-500/35 bg-espresso-500/[0.07] dark:bg-espresso-400/10 text-espresso-600 dark:text-espresso-400 text-[9.5px] tracking-[0.12em] px-1.5 py-[3px] -translate-y-[0.5px]">LAB</span></span><span class="hidden lg:inline-block h-3.5 w-px bg-zinc-200 dark:bg-zinc-800" aria-hidden="true"></span><span class="hidden lg:inline text-xs text-zinc-500 dark:text-zinc-400">Indie Dev &amp; Tech</span></a><!-- Center: Clean Pill Navigation --><nav aria-label="Primary" class="flex items-center gap-1 p-1 rounded-xl border border-edge bg-zinc-100/70 dark:bg-zinc-900/70"><a href="/en/" class="px-3 sm:px-3.5 py-1 rounded-lg text-xs sm:text-[13px] transition-all whitespace-nowrap text-zinc-600 dark:text-zinc-400 hover:text-zinc-950 dark:hover:text-zinc-100">Overview</a><a href="/en/projects/" class="px-3 sm:px-3.5 py-1 rounded-lg text-xs sm:text-[13px] transition-all whitespace-nowrap text-zinc-600 dark:text-zinc-400 hover:text-zinc-950 dark:hover:text-zinc-100">Open Source</a><a href="/en/closed-source/" class="px-3 sm:px-3.5 py-1 rounded-lg text-xs sm:text-[13px] transition-all whitespace-nowrap text-zinc-600 dark:text-zinc-400 hover:text-zinc-950 dark:hover:text-zinc-100">Closed Source</a><a href="/en/blog/" aria-current="page" class="px-3 sm:px-3.5 py-1 rounded-lg text-xs sm:text-[13px] transition-all whitespace-nowrap bg-white dark:bg-zinc-800 text-zinc-950 dark:text-zinc-50 font-semibold shadow-2xs ring-1 ring-zinc-950/5 dark:ring-white/10">Blog</a></nav><!-- Right Controls: Search ⌘K + Language Switcher + GitHub + Theme (Unified 32px h-8 grid) --><div class="flex items-center gap-2 shrink-0"><button type="button" data-open-search class="inline-flex items-center gap-1.5 h-8 px-2.5 rounded-lg border border-edge bg-zinc-50/70 dark:bg-zinc-900/60 text-xs text-zinc-500 dark:text-zinc-400 hover:text-zinc-950 dark:hover:text-zinc-100 hover:border-zinc-300 dark:hover:border-zinc-700 transition-colors cursor-pointer" aria-label="Search"><svg class="w-3.5 h-3.5 shrink-0 opacity-75" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="8"></circle><path d="m21 21-4.3-4.3"></path></svg><span class="hidden sm:inline text-[11.5px]">Search</span><kbd class="hidden sm:inline font-mono text-[10px] px-1 py-0.5 rounded bg-white dark:bg-zinc-800 border border-edge text-zinc-400 leading-none">⌘K</kbd></button><!-- Bilingual Segmented Control (Balanced pill geometry, subtle elevation) --><div role="group" aria-label="Language switcher" class="inline-grid grid-cols-2 items-center h-8 p-0.5 rounded-lg border border-edge bg-zinc-100/85 dark:bg-zinc-900/85 font-mono text-[11px]"><a href="/blog/proraw-film-tone-calibration/" class="h-full min-w-[30px] px-2 inline-flex items-center justify-center rounded-[6px] transition-all leading-none text-zinc-500 dark:text-zinc-400 hover:text-zinc-900 dark:hover:text-zinc-200">中</a><a href="/en/blog/proraw-film-tone-calibration/" aria-current="true" class="h-full min-w-[30px] px-2 inline-flex items-center justify-center rounded-[6px] transition-all leading-none bg-white text-zinc-950 font-semibold shadow-2xs ring-1 ring-zinc-950/5 dark:bg-zinc-800 dark:text-zinc-50 dark:ring-white/10">EN</a></div><!-- GitHub Link --><a href="https://github.com/twn39" target="_blank" rel="noopener noreferrer" aria-label="GitHub (@twn39)" class="inline-flex items-center justify-center w-8 h-8 rounded-lg border border-edge bg-white dark:bg-zinc-950 text-zinc-600 dark:text-zinc-400 hover:text-zinc-950 dark:hover:text-white hover:bg-zinc-100/80 dark:hover:bg-zinc-900 hover:border-zinc-300 dark:hover:border-zinc-700 transition-colors"><svg class="w-4 h-4" viewBox="0 0 16 16" fill="currentColor" aria-hidden="true"><path d="M8 0c4.42 0 8 3.58 8 8a8.013 8.013 0 0 1-5.45 7.59c-.4.08-.55-.17-.55-.38 0-.27.01-1.13.01-2.2 0-.75-.25-1.23-.54-1.48 1.78-.2 3.65-.88 3.65-3.95 0-.88-.31-1.59-.82-2.15.08-.2.36-1.02-.08-2.12 0 0-.67-.22-2.2.82-.64-.18-1.32-.27-2-.27-.68 0-1.36.09-2 .27-1.53-1.03-2.2-.82-2.2-.82-.44 1.1-.16 1.92-.08 2.12-.51.56-.82 1.28-.82 2.15 0 3.06 1.86 3.75 3.64 3.95-.23.2-.44.55-.51 1.07-.46.21-1.61.55-2.33-.66-.15-.24-.6-.83-1.23-.82-.67.01-.27.38.01.53.34.19.73.9.82 1.13.16.45.68 1.31 2.69.94 0 .67.01 1.3.01 1.49 0 .21-.15.45-.55.38A7.995 7.995 0 0 1 0 8c0-4.42 3.58-8 8-8Z"></path></svg></a><!-- Theme Toggle (Crisp Vector Sun & Moon SVGs) --><button id="theme-toggle" type="button" aria-label="Toggle Theme" title="Toggle Theme" class="inline-flex items-center justify-center w-8 h-8 rounded-lg border border-edge bg-white dark:bg-zinc-950 text-zinc-600 dark:text-zinc-400 hover:text-zinc-950 dark:hover:text-white hover:bg-zinc-100/80 dark:hover:bg-zinc-900 hover:border-zinc-300 dark:hover:border-zinc-700 transition-colors cursor-pointer group"><!-- Moon Icon (shown in Light Mode) --><svg class="w-4 h-4 dark:hidden transition-transform duration-200 group-hover:-rotate-12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z"></path></svg><!-- Sun Icon (shown in Dark Mode) --><svg class="w-4 h-4 hidden dark:block transition-transform duration-200 group-hover:rotate-45" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="4"></circle><path d="M12 2v2"></path><path d="M12 20v2"></path><path d="m4.93 4.93 1.41 1.41"></path><path d="m17.66 17.66 1.41 1.41"></path><path d="M2 12h2"></path><path d="M20 12h2"></path><path d="m6.34 17.66-1.41 1.41"></path><path d="m19.07 4.93-1.41 1.41"></path></svg></button></div></div></header><!-- Main Blueprint Rail Container --><main class="max-w-7xl mx-auto border-x border-edge min-h-[calc(100vh-3.75rem)] flex flex-col"><div><div class="screen-line-bottom px-6 sm:px-10 lg:px-12 py-3 bg-zinc-50/70 dark:bg-zinc-900/30 flex flex-wrap items-center justify-between gap-3 font-mono text-xs"><div class="flex items-center gap-2 text-zinc-500 dark:text-zinc-400"><a href="/en/blog/" class="hover:text-zinc-900 dark:hover:text-white transition-colors">← Back to Blog</a><span>/</span><a href="/en/apps/espresso/" class="inline-flex items-center gap-1.5 text-espresso-600 dark:text-espresso-400 hover:underline"><span class="w-1.5 h-1.5 rounded-full" style="background-color: #F05138;"></span>Espresso — True Color Film Cam</a></div><!-- Copy Markdown for LLM + Raw .md Endpoint --><div class="flex items-center gap-2"><button type="button" id="copy-llm-md-btn" data-copied-label="Markdown Copied!" data-default-label="Copy Markdown for LLM" class="px-2.5 py-1 rounded border border-zinc-200 dark:border-zinc-800 bg-white dark:bg-zinc-950 text-[11px] text-zinc-700 dark:text-zinc-300 hover:border-espresso-500 transition-colors cursor-pointer">✦ Copy Markdown for LLM</button><a href="/en/blog/proraw-film-tone-calibration.md" class="px-2.5 py-1 rounded border border-zinc-200 dark:border-zinc-800 bg-white dark:bg-zinc-950 text-[11px] text-zinc-500 hover:text-espresso-500 transition-colors">Raw .md Endpoint ↗</a></div></div><template id="llm-markdown-template"># Calibrating Apple ProRAW for Film Simulation: Breaking Smart HDR Double Compression &amp; EV100 Three-Tier Scheduling
+&gt; Quantifying why CIRAWFilter&#39;s default boost=1.0 / ltm=1.0 triggers double compression and spatial HDR warping under 3D film LUTs across 13 real 48 MP ProRAW scenes, and detailing Espresso&#39;s B3-NightAdapt C1 taper and three-tier tone intent architecture.
+
+- Canonical URL: https://twn39.github.io/en/blog/proraw-film-tone-calibration/
+- Related Project: Espresso — True Color Film Cam (Proprietary)
+- Published: 2026-11-27
+- Tags: Color Science, ProRAW, CIRAWFilter, ACES, LUT, iOS
+---
+
+&gt; **Context**: Espresso Color &amp; RAW Development Pipeline (iOS 18.2+, `CIRAWFilter` Linear DNG Decoding, Dual-Track Metal 3D LUT)  
+&gt; **Core Modules**: `SceneRadiometryMath.swift`, `RawDevelopmentStrategy.swift`, `FilmColorProfile.swift`  
+&gt; **Core Question**: Before feeding Apple ProRAW into 3D film print LUTs that already contain full photochemical S-curves, how should `CIRAWFilter`&#39;s `boostAmount`, `localToneMapAmount`, and `exposure` be calibrated to eliminate both Smart HDR double compression and flat midtone contrast?
+
+## TL;DR: Key Takeaways
+
+Apple `CIRAWFilter`&#39;s default `boost = 1.0 / ltm = 1.0` bakes a display-referred S-curve and full local tone mapping before the 3D LUT runs, inflating Post-LUT deep shadow crush by **+75%** and cutting linear `EDRMax` headroom to **1.94x**. Based on two rounds of calibration across **13 real 48 MP ProRAW scenes** (`EV100 = 1.96–15.04`) and 5 cross-track LUTs, Espresso deploys a **three-tier tone intent policy**: film simulation LUTs use **`B3-NightAdapt`** (`0.35 / 0.50 / +0.35 EV` at `EV100 &gt;= 5.0`, tapering smoothly via $C^1$ smoothstep over `EV100 ∈ [1.5, 5.0]` to `0.35 / 0.35 / +0.10 EV`), cutting 13-scene spatial HDR warp by **43%**, saturated hue shift by **64%**, and shadow noise by **23%**; display overlay LUTs (Leica LUX) use `0.55 / 0.55 / +0.30 EV`; unfiltered captures use `NoLUT-B` (`0.85 / 0.65 / +0.25 EV`).
+
+---
+
+## 1. Where ProRAW Sits in Espresso&#39;s Dual-Track Pipeline
+
+Unlike single-frame Bayer CFA RAW, Apple ProRAW is a 12/14-bit Linear DNG container (`PhotometricInterpretation == 34892`). It preserves scene-linear light and Extended Dynamic Range (EDR) highlight headroom while embedding Apple&#39;s multi-frame local gain map (DNG 1.6 `ProfileGainTableMap` / DNG 1.7 `ProfileGainTableMap2`) and global rendering intent inside container metadata.
+
+In Espresso&#39;s zero-copy capture pipeline, `CIRAWFilter` renders ProRAW directly into an `extendedLinearDisplayP3` floating-point Metal texture (`.rgba16Float`), feeding the dual-track 3D LUT shader (`LUTShader.metal`) losslessly:
+
+```text
+Apple ProRAW Linear DNG (12/14-bit + BaselineExposure + ProfileGainTableMap)
+  │
+  ├─► CIRAWFilter (boost / ltm / exposure, EDR = 1.0)
+  │     └─► extendedLinearDisplayP3 (.rgba16Float, preserves &gt; 1.0 EDR)
+  │
+  ├─► [Track B: ACEScct AP1]
+  │     preLUTExposureOffsetEV --&gt; ACEScct Log --&gt; 65³ Film Print LUT
+  │     (ARRI / DaVinci / Genesis / Fujifilm / Sony / Zero)
+  │     --&gt; applyShadowToeFlareDisplayP3 --&gt; Display P3 10-bit HEIC
+  │
+  └─► [Track A: Linear Display P3]
+        easeHighlightPathToWhiteP3 --&gt; 45³ Film LUT (Dehancer / Leica LUX)
+        --&gt; srgb_encode_oetf --&gt; Display P3 10-bit HEIC
+```
+
+Frontend `CIRAWFilter` decoding and backend 3D LUT grading form a cascaded nonlinear system. Any display curve or aggressive local compression baked in upstream distorts every film stock downstream.
+
+---
+
+## 2. What Breaks Under Default `boost = 1.0, ltm = 1.0`
+
+Opening ProRAW in `CIRAWFilter` defaults to `boostAmount = 1.0`, `localToneMapAmount = 1.0`, and `exposure = 0.0`—tuned so ungraded ProRAW resembles the stock Camera app&#39;s Smart HDR HEIC output.
+
+### 2.1 Physical Behavior of `ltm` and `boost`
+
+Per the Adobe DNG 1.6 specification and Apple WWDC21 Session 10160, neither parameter behaves like a simple brightness slider:
+
+1. **`localToneMapAmount` (`ltm`) scales `ProfileGainTableMap`**:  
+   ProRAW intentionally underexposes linear sensor frames by roughly `1.0–1.5 EV` to prevent highlight clipping, recording spatially varying gain recovery in a low-resolution 2D lookup table (`ProfileGainTableMap`). After `BaselineExposure`, the decoder evaluates a scalar gain $g(x, y, I)$ per pixel location $(x, y)$ and intensity metric $I$:
+   $$\mathbf{C}_{\text{out}} = g(x, y, I) \cdot \mathbf{C}_{\text{in}}, \quad I = \operatorname{clamp}\!\big((R, G, B, \min, \max) \cdot \mathbf{w}_{\text{map}},\, 0,\, 1\big)$$
+   Empirical regression shows `ltm` is a strongly concave dynamic-range compressor: `ltm = 0.95` (`boost = 0`) lifts deep shadows by `+2.15 EV` and midtones by `+1.16 EV` while nudging highlights only `+0.23 EV`, collapsing effective physical gamma from `1.000` down to `0.645`.
+2. **`boostAmount` (`boost`) scales Apple&#39;s global display-referred S-curve**:  
+   Contrary to its name, raising `boost` on ProRAW does not brighten shadows. It pushes LTM-lifted shadows back down toward black, steepens midtone contrast, and boosts RGB chroma through per-channel nonlinearity.
+
+### 2.2 Four Measured Failure Modes Under `1.0 / 1.0`
+
+Running all 7 paired 48 MP ProRAW captures through 5 cross-track film LUTs at `1.0 / 1.0` exposes four quantifiable defects:
+
+1. **Double S-Curve Compression &amp; Crushed Shadows**: `boost = 1.0` drives Pre-LUT shadow floor `P05` down to `5.2` (vs. `11.5` for `B3`). Passing that pre-crushed negative into film print LUTs with $\gamma = 1.09\text{–}1.67$ triggers secondary shadow collapse: deep shadow crush ($L^* &lt; 5$) hits **14.97%** on `Genesis 5207` (+75% over `B3`&#39;s `8.57%`), **14.63%** on `Fujifilm ClassicNeg`, **14.12%** on `ARRI Classic`, and **11.58%** on `Dehancer Portra 400` (vs. `5.59%` on `B3`).
+2. **Heavy Spatial HDR Warping &amp; Flattened Macro Lighting**: `ltm = 1.0` produces the highest spatial gain distortion in the entire benchmark (`SpatialWarpEV = 0.240 EV`, +63% higher than `B3`) and the worst macro-depth ratio (`Loc/Mac = 0.363`). Hard-sun shadows lift into gray while local edges look brittle.
+3. **Halved EDR Highlight Headroom**: Pre-LUT linear peak `EDRMax` drops to **1.94x** (only 32% of pure linear `+0.90 EV` and 38% below `B3`&#39;s `3.12x`), starving ACEScct cinema LUTs of their `+5.2` to `+11.3 L*` logarithmic shoulder roll-off.
+4. **Upstream Chroma Override**: `boost = 1.0` pushes Pre-LUT `P90 C*` from pure linear `18.9` up to **27.2** (+44%), overriding subtle photochemical dye differences between `Portra 400`, `ARRI Classic`, and `Classic Neg` with uniform digital saturation.
+
+### 2.3 Three Common Dead-End Parameter Traps
+
+While searching for alternatives to `1.0 / 1.0`, three intuitive candidates failed under objective measurement:
+
+- **Trap A — Lowering `boost` with `exposure = 0.0` (`0.35 / 0.70 / e0`)**: `ltm = 0.70` suppresses base contrast to $\gamma_{\text{eff}} = 0.696$. Multiplied by film LUT slopes (`ARRI Classic`: $0.696 \times 1.09 = 0.76$; `Genesis 5207`: $0.696 \times 1.33 = 0.93$), net contrast drops below unity and renders look washed out.
+- **Trap B — Raising both at `exposure = 0.0` (`0.70–0.75 / 0.95 / e0`)**: This flattens macro contrast with 95% Smart HDR and then yanks contrast and saturation back with a 75% display S-curve. Its `SpatialWarpEV = 0.214 EV`, `EDRMax = 1.99x`, and `Loc/Mac = 0.362` remain clustered right next to `1.0 / 1.0`.
+- **Trap C — Zeroing everything (`0.00 / 0.00 / +0.90 EV`)**: Despite `EffGam = 1.000` and `SpatialWarpEV = 0.000`, ProRAW&#39;s underexposed capture metering assumes partial `ProfileGainTableMap` assistance. Disabling `ltm` entirely drops backlit/harsh-sun midtones to `P50 = 23.3` (`11.7` on `S05`) and clips `0.83%` of highlights on `S03`.
+
+&gt; **Core Breakthrough**: The real bottleneck was locking `exposure = 0.0` and forcing `ltm` to carry all midtone lift. Replacing the midtone brightness lost when lowering `ltm` (`0.95` to `0.50`) with a **pure scalar linear multiplier (`exposure = +0.35 EV`)** breaks the false choice between flat renders and Smart HDR warping—preserving EDR headroom while cutting spatial distortion.
+
+---
+
+## 3. Four-Layer Decoupled Benchmark Methodology
+
+Inspecting one or two subjective frames—or checking only Post-LUT histograms—easily masks opposing distortions between `ltm` lift and `boost` crush. We built a four-layer, reproducible photometric protocol instead.
+
+### 3.1 Objective Triangulated Reference &amp; Stratified 7-Scene Set
+
+Fitting ProRAW pre-LUT curves to stock SDR HEIC targets (`RMS_L`, `P90 C*`) is a color-science trap: SDR HEIC has already discarded EDR highlights and baked full Smart HDR compression, so matching it drags ProRAW straight back to `1.0 / 1.0`.
+
+Our reference frame anchors on three independent baselines:
+1. **Pure Physical Linear Reference (`b=0, l=0, exp=0`)**: Regresses effective gamma $\gamma_{\text{eff}}$, `SpatialWarpEV`, and `EDRMax` retention;
+2. **Apple Default Baseline (`b=1.0, l=1.0, exp=0`)**: Anchors expected midtone placement (`P50`) and quantifies Smart HDR distortion and shadow crush;
+3. **Full-Library 1D LUT Sensitometry**: Measures `-6 EV` to `+4 EV` (relative to 18% gray `0.18`) curves across all 8 film LUT families.
+
+Round 1 used 7 paired 48 MP ProRAW captures spanning nearly 10 stops of scene illumination (anonymized as `S01`–`S07`):
+
+| Scene ID | Scenario &amp; Optical Challenge | `EV100` | ISO | Shutter | `BaselineExposure` | Linear `LinP50` | Dynamic Span (`P99/P05`) | Linear Peak `LinMax` | `LTM=1.0` Midtone Gain |
+| :--- | :--- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| `S01` | Indoor low-light portrait (specular floor) | `4.7` | 400 | 1/33 s | `+0.65` | `34.1` | `5.68 EV` | `6.33x` | `+1.35 EV` |
+| `S02` | Subway side portrait (skin + black coat + screen) | `6.6` | 200 | 1/60 s | `-0.06` | `14.4` | `6.60 EV` | `1.31x` | `+1.50 EV` |
+| `S03` | Subway portrait (overhead lamp + dark hair) | `6.9` | 160 | 1/60 s | `+0.25` | `15.4` | `8.56 EV` | `3.06x` | `+1.56 EV` |
+| `S04` | Extreme backlit window (dark desk + bright courtyard) | `7.3` | 100 | 1/50 s | `+0.09` | `23.2` | `9.95 EV` | `1.92x` | `+1.58 EV` |
+| `S05` | Midday high-rise (deep shaded trees + sunlit wall) | `13.7` | 64 | 1/2747 s | `+0.41` | `15.3` | `7.26 EV` | `2.07x` | `+1.15 EV` |
+| `S06` | Hard-sun street (hard bike shadow + dense canopy) | `13.8` | 80 | 1/3650 s | `+0.79` | `26.9` | `6.47 EV` | `6.67x` | `+1.56 EV` |
+| `S07` | Midday sunlit street (blue sky + shaded brick wall) | `14.2` | 64 | 1/3759 s | `+0.56` | `25.9` | `6.53 EV` | `1.04x` | `+1.33 EV` |
+
+### 3.2 Three LUT Curve Archetypes
+
+Measuring all 111 presets with production `preLUTExposureOffsetEV` and `shadowToeFlare` (`FilmColorProfile.swift`) partitions the library into three distinct tonal consumers:
+
+| Archetype &amp; Representative LUTs | Track | `0 EV` Gray $L^*$ | Midtone $\gamma_{\text{LUT}}$ | EDR Shoulder (`1.0x -&gt; +4 EV`) | Frontend Negative Requirement |
+| :--- | :---: | ---: | ---: | ---: | :--- |
+| **Archetype I: Scene-Referred ACEScct (35)** (`ARRI Classic`, `Genesis 5207`, `DaVinci 2383`, `Fuji ClassicNeg`, `Zero Zephyr`) | B | `49.0–50.4` (Zero: `42–43`) | `1.09–1.62` | `+5.2` to `+11.3 L*` | Full internal S-curve &amp; log shoulder; needs high EDR headroom, low spatial warp, low `boost` |
+| **Archetype II: Bounded Linear P3 Film (49)** (`Dehancer Portra 400`, `Gold 200`, `Vision3 250D`) | A | `39.0–46.3` | `1.26–1.67` | `+0.00` (`[0, 1]` bounded) | Steep internal S-curve with no log shoulder; needs moderate `ltm` for extreme highlights and low `boost` for shadows |
+| **Archetype III: Display Overlay (27)** (`Leica Natural`, `Classic`, `Vivid`) | A | `49.0–61.1` | `0.93–1.13` | `+0.00` (`[0, 1]` bounded) | Near-linear curve relying on upstream base contrast, still harmed by &gt;95% Smart HDR flattening |
+
+End-to-end validation spans 5 representative LUTs (`Genesis 5207`, `Fujifilm ClassicNeg`, `ARRI Classic`, `Dehancer Portra 400`, `Leica Classic`), matching production `preLUTExposureOffsetEV` (e.g., Genesis `+0.60 EV`, ARRI `+0.65 EV`) and `applyShadowToeFlareDisplayP3` while disabling stochastic spatial effects (grain, halation, bloom) for clean radiometric readings.
+
+### 3.3 Core Metric Definitions
+
+| Metric | Mathematical Definition | Physical &amp; Visual Meaning | Target Direction |
+| :--- | :--- | :--- | :--- |
+| **`EffGam`** | OLS slope of $\log_2 Y_{\text{dev}}$ vs. $\log_2 Y_{\text{lin}(0,0)}$ over $Y_0 \in [0.02, 0.45]$ | Contrast compression introduced by `CIRAWFilter` (`1.000` = pure optical; `&lt; 0.72` flattens film LUTs) | `&gt;= 0.75`, avoid `&lt; 0.70` |
+| **`MidEV`** | $\operatorname{mean}(\log_2(Y_{\text{dev}} / Y_{\text{lin}}))$ over $Y_0 \in [0.05, 0.25]$ | Net midtone lift applied to underexposed ProRAW linear data | Stable near `+1.05` to `+1.15 EV` |
+| **`SpatialWarpEV`** | Residual std $\operatorname{std}\!\big(\log_2 Y_{\text{dev}} - (\gamma_{\text{eff}}\log_2 Y_0 + b)\big)$ | Pure 2D spatial exposure non-uniformity from `ProfileGainTableMap` after removing global tone curve | Lower is cleaner (`&lt;= 0.15 EV`) |
+| **`EDRMax`** | Max channel peak $\max(R, G, B)$ in Pre-LUT `.rgba16Float` linear texture | Super-white highlight headroom available to ACEScct film shoulders | Higher is better (`&gt;= 3.0x`) |
+| **`Loc/Mac`** | $\operatorname{mean}(\lvert L^* - G_\sigma(L^*)\rvert) / \operatorname{std}(G_\sigma(L^*))$ ($\sigma \approx 5\%$ short side) | Heavy LTM shrinks macro lighting variance (denominator) while keeping local edges sharp, creating flat/brittle HDR look | Lower yields deeper 3D falloff |
+| **`P95 - P25`** | Difference between 95th and 25th CIE $L^*$ percentiles | Perceived tonal tension and punch, insensitive to extreme black noise | Match or beat `0.70 / 0.95` |
+| **`L* &lt; 5%` &amp; `MaxClip7`** | Deep shadow fraction ($L^* &lt; 5$) &amp; worst single-scene clip ($L^* &gt; 98$) across 7 scenes | Guards against double-compression shadow crush and highlight clipping | `MaxClip7 = 0.00%` (Track B / Dehancer) |
+| **`P90 C*`** | 90th percentile CIELAB chroma $C^* = \sqrt{a^{*2} + b^{*2}}$ | Detects premature upstream saturation overpowering LUT dye character | Restrained `21–23` Pre-LUT |
+
+---
+
+## 4. Seven-Scene Benchmark Results &amp; Pareto Optimum `B3`
+
+![Figure 1: ProRAW CIRAWFilter calibration: Pre-LUT spatial HDR warp vs. EDR headroom Pareto frontier and Post-LUT deep shadow crush comparison](/images/blog/proraw_fig1_pareto_and_shadow_crush.png)
+
+### 4.1 Pre-LUT Linear Negative Comparison (7-Scene Mean)
+
+| Candidate (`boost / ltm / exp`) | `EffGam` | `MidEV` | `WarpEV` | `EDRMax` | `P05 / P25 / P50 / P95` | `RMS_L` | `Loc/Mac` | `P90 C*` |
+| :--- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| `1.00 / 1.00 / e0.00` (Apple Default) | `0.785` | `+1.17` | `0.240` | `1.94x` | `5.2 / 21.8 / 39.5 / 80.3` | `24.1` | `0.363` | `27.2` |
+| `0.35 / 0.70 / e0.00` (Legacy Flat) | `0.696` | `+1.02` | `0.168` | `2.25x` | `11.6 / 25.1 / 39.4 / 75.1` | `20.6` | `0.353` | `21.7` |
+| `0.70 / 0.95 / e0.00` (Prior) | `0.720` | `+1.20` | `0.210` | `1.99x` | `9.7 / 25.0 / 41.2 / 79.3` | `22.4` | `0.362` | `25.0` |
+| `0.75 / 0.95 / e0.00` | `0.732` | `+1.19` | `0.214` | `1.99x` | `9.0 / 24.4 / 40.8 / 79.3` | `22.7` | `0.362` | `25.3` |
+| **`B3: 0.35 / 0.50 / +0.35` (Adopted)** | **`0.753`** | **`+1.11`** | **`0.147`** | **`3.12x`** | **`11.5 / 24.8 / 39.2 / 79.1`** | `21.8` | **`0.343`** | **`22.0`** |
+| `B4: 0.45 / 0.55 / +0.30` (Richer Alt) | `0.760` | `+1.09` | `0.158` | `2.93x` | `10.6 / 24.2 / 38.9 / 78.8` | `22.0` | `0.346` | `22.6` |
+| `B2: 0.35 / 0.40 / +0.45` (Hard-Light Alt) | `0.791` | `+1.05` | `0.132` | `3.50x` | `10.8 / 23.6 / 37.8 / 79.4` | `22.1` | `0.337` | `21.8` |
+| `C1: 0.00 / 0.00 / +0.90` (Pure Linear) | `1.000` | `+0.90` | `0.000` | `5.97x` | `8.7 / 18.6 / 31.0 / 82.0` | `24.1` | `0.299` | `18.9` |
+
+### 4.2 Post-LUT End-to-End Comparison Across 5 Film LUTs (7-Scene Mean)
+
+Cell format: **Tonal Span `P95-P25` / Shadow Crush `L* &lt; 5%` / Depth `Loc/Mac` / Worst Clip `MaxClip7`**.
+
+| Candidate | `Genesis 5207` (B) | `Fuji ClassicNeg` (B) | `ARRI Classic` (B) | `Dehancer Portra400` (A) | `Leica Classic` (A) |
+| :--- | :--- | :--- | :--- | :--- | :--- |
+| `1.00 / 1.00 / e0` (Default) | `66.6` / `14.97%` / `.344` / `0%` | `71.8` / `14.63%` / `.335` / `0%` | `58.6` / `14.12%` / `.354` / `0%` | `59.4` / `11.58%` / `.347` / `0%` | `67.2` / `9.12%` / `.357` / `1.06%` |
+| `0.35 / 0.70 / e0` (Legacy) | `60.3` / `8.37%` / `.340` / `0%` | `66.1` / `7.94%` / `.329` / `0%` | `51.8` / `7.50%` / `.348` / `0%` | `51.0` / `5.41%` / `.339` / `0%` | `59.5` / `3.40%` / `.351` / `1.04%` |
+| `0.70 / 0.95 / e0` (Prior) | `62.9` / `10.21%` / `.348` / `0%` | `68.6` / `9.76%` / `.336` / `0%` | `54.5` / `9.31%` / `.358` / `0%` | `55.8` / `6.99%` / `.348` / `0%` | `62.2` / `4.85%` / `.360` / `1.05%` |
+| `0.75 / 0.95 / e0` | `63.6` / `11.02%` / `.347` / `0%` | `69.2` / `10.58%` / `.336` / `0%` | `55.2` / `10.11%` / `.357` / `0%` | `56.3` / `7.67%` / `.347` / `0%` | `63.1` / `5.43%` / `.359` / `1.05%` |
+| **`B3: 0.35 / 0.50 / +0.35`** | **`63.1` / `8.57%` / `.331` / `0%`** | **`68.7` / `8.21%` / `.320` / `0%`** | **`54.7` / `7.69%` / `.341` / `0%`** | **`55.9` / `5.59%` / `.330` / `0%`** | **`62.5` / `3.49%` / `.343` / `1.08%`** |
+| `B4: 0.45 / 0.55 / +0.30` | `63.6` / `9.48%` / `.332` / `0%` | `69.2` / `9.05%` / `.321` / `0%` | `55.4` / `8.52%` / `.342` / `0%` | `56.0` / `6.28%` / `.332` / `0%` | `63.2` / `4.07%` / `.344` / `1.07%` |
+| `B2: 0.35 / 0.40 / +0.45` | `64.5` / `9.48%` / `.323` / `0.14%` | `70.0` / `9.02%` / `.312` / `0.08%` | `56.3` / `8.50%` / `.333` / `0%` | `57.3` / `6.27%` / `.324` / `0%` | `64.3` / `4.04%` / `.335` / `1.10%` |
+| `C1: 0.00 / 0.00 / +0.90` | `70.2` / `15.44%` / `.282` / `0.83%` | `75.1` / `14.51%` / `.274` / `0.36%` | `62.7` / `13.44%` / `.288` / `0%` | `64.1` / `9.74%` / `.288` / `0%` | `72.2` / `6.87%` / `.292` / `1.29%` |
+
+### 4.3 Per-Scene Stability Audit (`Genesis 5207`)
+
+Cell format: `P50` / `P95-P25` / `L* &gt; 98%` / `Loc/Mac`.
+
+| Scene | `0.75 / 0.95 / e0` | **`B3 (0.35 / 0.50 / +0.35)`** | `B2 (0.35 / 0.40 / +0.45)` | `C1 (0.00 / 0.00 / +0.90)` |
+| :--- | :--- | :--- | :--- | :--- |
+| `S01` (Indoor Low-Light) | `47.0 / 58.5 / 0.00% / .508` | **`46.7 / 56.3 / 0.00% / .497`** | `45.6 / 57.5 / 0.14% / .493` | `43.4 / 59.5 / 0.44% / .470` |
+| `S02` (Subway Side) | `19.4 / 69.5 / 0.00% / .308` | **`19.1 / 68.2 / 0.00% / .295`** | `17.3 / 69.5 / 0.00% / .286` | `10.9 / 74.4 / 0.00% / .244` |
+| `S03` (Subway Portrait) | `25.3 / 68.5 / 0.00% / .358` | **`23.8 / 67.4 / 0.00% / .340`** | `21.4 / 68.9 / 0.00% / .330` | `12.1 / 74.8 / 0.83% / .279` |
+| `S04` (10-Stop Backlit) | `47.6 / 77.1 / 0.00% / .333` | **`43.3 / 78.7 / 0.00% / .312`** | `40.7 / 79.7 / 0.00% / .304` | `24.7 / 83.8 / 0.00% / .254` |
+| `S05` (Midday High-Rise) | `30.3 / 58.6 / 0.00% / .243` | **`26.8 / 59.8 / 0.00% / .224`** | `24.2 / 61.8 / 0.00% / .216` | `11.7 / 71.7 / 0.00% / .170` |
+| `S06` (Hard-Sun Street) | `44.1 / 57.9 / 0.00% / .418` | **`41.6 / 56.4 / 0.00% / .402`** | `39.5 / 57.9 / 0.00% / .394` | `30.8 / 63.1 / 0.00% / .349` |
+| `S07` (Midday Blue Sky) | `44.9 / 54.8 / 0.00% / .261` | **`41.7 / 54.8 / 0.00% / .247`** | `39.5 / 56.4 / 0.00% / .241` | `29.5 / 63.9 / 0.00% / .206` |
+
+`B3` (`0.35 / 0.50 / +0.35 EV`) sits cleanly at the Pareto knee:
+- Relative to flat `0.35 / 0.70`, `EffGam` recovers from `0.696` to `0.753` and `P95 - P25` matches or exceeds `0.70 / 0.95` across all 5 LUTs;
+- Relative to Apple default `1.0 / 1.0`, `SpatialWarpEV` drops **39%** (`0.240 -&gt; 0.147 EV`), `EDRMax` rises **+61%** (`1.94x -&gt; 3.12x`), and Track B / Dehancer hold `0.00%` highlight hard clipping across every scene (`B2` begins clipping `0.14%` on `S01`);
+- Deep shadow crush falls **43%–52%** vs. `1.0 / 1.0` without triggering `C1`&#39;s shadow underexposure;
+- Pre-LUT `P90 C*` settles at `22.0`, handing color personality back to each film LUT.
+
+---
+
+## 5. 13-Scene Extension &amp; Three-Tier Intent Architecture
+
+Round 1 stopped at `EV100 = 4.7`, leaving true high-ISO night skies, narrow chromatic hue constancy, and unfiltered ProRAW captures untested. Round 2 expanded the dataset to **13 scenes (`EV100 = 1.96–15.04`)** by adding 6 boundary captures:
+- `S08`: True night skyline (`EV100 = 1.96`, ISO 1250)
+- `S09`: Blue-hour streetlamps (`EV100 = 4.02`)
+- `S10`: Portrait skin + saturated red vest (`EV100 = 5.06`)
+- `S11`: Crowded subway interior (`EV100 = 6.23`)
+- `S12`: Full-spectrum pen display rack (`EV100 = 9.34`)
+- `S13`: Extreme midday sunlit storefront (`EV100 = 15.04`)
+
+We also added two diagnostic metrics: **Saturated Hue Shift (`HueDeg`)** and **Shadow High-Frequency Noise (`ShNois`)**.
+
+![Figure 2: 13-scene validation: B3-NightAdapt C1 smoothstep schedule alongside Pre-LUT saturated hue shift and shadow HF noise](/images/blog/proraw_fig2_night_adapt_and_13scene.png)
+
+| 13-Scene Pre-LUT Mean | `EffGam` | `MidEV` | `WarpEV` | `EDRMax` | `P05 / P50 / P95` | `Loc/Mac` | `P90 C*` | `HueDeg` | `ShNois` |
+| :--- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| `Default (1.00/1.00/e0)` | `0.919` | `+1.10` | `0.222` | `2.13x` | `4.8 / 39.0 / 78.4` | `0.380` | `27.5` | `2.22°` | `6.426` |
+| `B3 (0.35/0.50/+0.35)` | `0.835` | `+1.07` | `0.128` | `4.08x` | `11.2 / 39.7 / 77.0` | `0.366` | `22.8` | `0.81°` | `4.979` |
+| **`B3-NightAdapt`** | `0.836` | `+1.03` | **`0.126`** | **`4.14x`** | `11.1 / 39.4 / 76.4` | `0.366` | `22.7` | **`0.81°`** | **`4.949`** |
+| **`Leica (0.55/0.55/+0.30)`** | `0.876` | `+1.00` | `0.144` | `3.69x` | `9.1 / 38.2 / 76.4` | `0.367` | `23.7` | `1.28°` | `5.047` |
+| **`NoLUT-B (0.85/0.65/+0.25)`** | `0.945` | `+0.90` | `0.179` | `3.09x` | `5.3 / 36.0 / 75.6` | `0.370` | `25.4` | `1.98°` | `5.405` |
+
+Three findings drove the final three-tier architecture:
+
+1. **Decisive Hue Constancy Advantage**: On `S10` (skin + red vest), `Default` shifts hue by **3.92°** vs. **1.08°** on `B3` (-72%); on `S12` (full-spectrum pens), `Default` shifts `2.13°` vs. `0.87°` on `B3`. Across all 13 scenes, mean `HueDeg` falls from `2.22°` to `0.81°` (-64%).
+2. **`EV100` Night Adaptation (`B3-NightAdapt`)**: On `S08` (`EV100 = 1.96`, ISO 1250), fixed `B3`&#39;s `+0.35 EV` linear lift pushes `MidEV` to `+0.61 EV`, fogging dark night clouds. Applying a $C^1$ cubic Hermite smoothstep over `EV100 ∈ [1.5, 5.0]` (`ltm: 0.50 -&gt; 0.35`, `exposure: +0.35 -&gt; +0.10 EV`) restores `S08`&#39;s `MidEV` to `+0.24 EV`, cuts `WarpEV` to `0.052`, and drops `ShNois` by another 10% (`3.268 -&gt; 2.931`), while every `EV100 &gt;= 5.0` daylight/indoor scene stays identical to `B3`.
+3. **Decoupling Display Overlays &amp; Unfiltered Captures**:
+   - Without a downstream film LUT (`simulation == nil`), raw `B3` leaves shadows lifted (`P05 = 11.2`). **`NoLUT-B` (`0.85 / 0.65 / +0.25 EV`)** restores crisp blacks (`P05 = 5.3`) while cutting Apple default spatial HDR warp by **19%** (`0.222 -&gt; 0.179`) and shadow noise by **16%** (`6.426 -&gt; 5.405`).
+   - Near-linear display overlays (Leica LUX, Archetype III, $\gamma \approx 0.93\text{–}1.13$) use **`0.55 / 0.55 / +0.30 EV`**, tightening blacks (`P05: 8.2 -&gt; 6.5`) while holding shadow crush at `6.52%`—half of Apple default&#39;s `12.19%`.
+
+The complete resolver lives inside the headless `EspressoCore` color package:
+
+```swift
+// Packages/EspressoCore/Sources/EspressoColor/Color/SceneRadiometryMath.swift
+public static func resolveProRawToneParameters(
+    intent: ProRawToneIntent,
+    sceneEV100: Float?
+) -&gt; ProRawToneParameters {
+    switch intent {
+    case .unfiltered:
+        return ProRawToneParameters(
+            boostAmount: 0.85,
+            localToneMapAmount: 0.65,
+            exposureEV: 0.25
+        )
+    case .displayOverlay:
+        return ProRawToneParameters(
+            boostAmount: 0.55,
+            localToneMapAmount: 0.55,
+            exposureEV: 0.30
+        )
+    case .filmSimulation:
+        guard let ev = sceneEV100, ev.isFinite else {
+            return ProRawToneParameters(
+                boostAmount: 0.35,
+                localToneMapAmount: 0.50,
+                exposureEV: 0.35
+            )
+        }
+        let t = min(max((ev - 1.5) / 3.5, 0.0), 1.0)
+        let w = t * t * (3.0 - 2.0 * t)
+        let ltm = 0.35 + (0.50 - 0.35) * w
+        let exp = 0.10 + (0.35 - 0.10) * w
+        return ProRawToneParameters(
+            boostAmount: 0.35,
+            localToneMapAmount: ltm,
+            exposureEV: exp
+        )
+    }
+}
+```
+
+Upstream, `ProRawDevelopmentStrategy.resolveToneIntent(for:)` maps `nil -&gt; .unfiltered`, `.leica -&gt; .displayOverlay`, and all other film stocks to `.filmSimulation`.
+
+---
+
+## 6. Operational Boundaries &amp; References
+
+Three explicit constraints bound this calibration:
+- **EXIF Radiometry Fallback**: `B3-NightAdapt` computes $EV_{100} = \log_2(N^2 / t) - \log_2(\text{ISO} / 100)$. If an imported DNG omits aperture, shutter, or ISO metadata, the resolver falls back safely to fixed `B3` (`0.35 / 0.50 / +0.35 EV`).
+- **Separate Single-Frame Bayer Strategy**: Single-frame Bayer CFA RAW lacks `ProfileGainTableMap` (`isLocalToneMapSupported == false`) and runs through `NativeBayerRawDevelopmentStrategy` with its own noise-aware boost (`0.12–0.25`) and adaptive shadow toe bias.
+- **No Double Exposure Bias Injection**: User `ExposureBiasValue` is already baked into hardware AE shutter/ISO during capture and is never re-injected into `CIRAWFilter.exposure`.
+
+### References &amp; Standards
+
+1. **Apple Inc. (WWDC21 Session 10160)** — *Capture and process ProRAW images*: ProRAW Linear DNG container, `BaselineExposure` anchoring, and `CIRAWFilter` linear extraction.
+2. **Apple Developer Documentation** — [`CIRAWFilter`](https://developer.apple.com/documentation/coreimage/cirawfilter) (`boostAmount`, `localToneMapAmount`, `extendedDynamicRangeAmount`, `isGamutMappingEnabled`).
+3. **Adobe Inc.** — *Digital Negative (DNG) Specification v1.6 (`ProfileGainTableMap`) &amp; v1.7 / 1.7.1 (`ProfileGainTableMap2`, Tag `52544`)*.
+4. **AMPAS** — *ACES 2.0 Output Transform* &amp; Hellwig, L., &amp; Fairchild, M. D. (2022), *Brightness, lightness, colorfulness, and chroma in CIECAM02 and CAM16*, Color Research &amp; Application.
+5. **Hasinoff, S. W. et al. (ACM SIGGRAPH Asia 2016)** — *Burst photography for high dynamic range and low-light imaging on mobile cameras*.
+6. **Paris, S., Hasinoff, S. W., &amp; Kautz, J. (SIGGRAPH 2011)** / **Aubry, M. et al. (ACM TOG 2014)** — *Local Laplacian Filters*.
+7. **Yeganeh, H., &amp; Wang, Z. (IEEE TIP 2013)** — *Objective Quality Assessment of Tone-Mapped Images (TMQI)*.
+
+---
+
+## FAQ
+
+### Why does feeding CIRAWFilter&#39;s default boost=1.0, ltm=1.0 directly into 3D film LUTs crush shadows and flatten lighting?
+Apple&#39;s default settings target ready-to-share Smart HDR rendering by baking 100% `ProfileGainTableMap` local lift and a display-referred S-curve before the LUT runs. Across 7 paired 48 MP ProRAW scenes, this compresses Pre-LUT `EDRMax` to 1.94x, drives `SpatialWarpEV` to 0.240 EV, and pushes `P90 C*` to 27.2. Stacking a film print LUT&#39;s own S-curve on top triggers double compression, pushing deep shadow crush ($L^* &lt; 5$) to 14.97% on `Genesis 5207` and 14.63% on `Fuji ClassicNeg`.
+
+### How do you avoid dark, flat renders when lowering localToneMapAmount without locking exposure to 0 EV?
+ProRAW intentionally underexposes linear frames by 1.0–1.5 EV to protect highlights and relies on `ProfileGainTableMap` to lift midtones. Keeping `exposure=0` while dialing down `boost` (`0.35 / 0.70`) drops effective gamma to 0.696 and cancels film LUT contrast, while raising both (`0.75 / 0.95`) recreates Smart HDR flattening. Replacing the midtone lift lost from lowering `ltm` (0.95 to 0.50) with a pure scalar linear gain (`exposure = +0.35 EV`) restores contrast and EDR headroom with zero added spatial warping.
+
+### Why does B3-NightAdapt apply a C1 smoothstep taper over EV100 in [1.5, 5.0]?
+On a true night skyline (`EV100 = 1.96`, ISO 1250), fixed `B3` (`0.35 / 0.50 / +0.35 EV`) pushes midtone gain to +0.61 EV, lifting night clouds to gray and amplifying shadow noise. Tapering `ltm` from 0.50 to 0.35 and `exposure` from +0.35 to +0.10 EV via a $C^1$ Hermite smoothstep brings night midtone gain back to +0.24 EV, cuts `SpatialWarpEV` to 0.052 EV, and reduces shadow HF noise (`ShNois`) by another 10%, while keeping all `EV100 &gt;= 5.0` daylight and indoor scenes bit-identical to `B3`.
+
+### Why does Espresso split ProRAW tone parameters into three downstream intents?
+Downstream consumers have distinct transfer curves: ACEScct and film print LUTs embed full S-curves ($\gamma = 1.09\text{–}1.67$) and require a restrained `B3-NightAdapt` negative; display-referred overlay LUTs like Leica LUX are near-linear ($\gamma = 0.93\text{–}1.13$) and need `0.55 / 0.55 / +0.30 EV` for solid blacks; unfiltered straight-out-of-camera ProRAW has no LUT to supply contrast, so `NoLUT-B` (`0.85 / 0.65 / +0.25 EV`) anchors crisp blacks (`P05 = 5.3`) while still cutting spatial HDR warp by 19% and shadow noise by 16% versus Apple defaults.</template><header class="screen-line-bottom px-6 sm:px-10 lg:px-12 py-10 sm:py-12 bg-dot-grid"><div class="flex flex-wrap items-center gap-2.5 font-mono text-xs text-zinc-500 dark:text-zinc-400 mb-3.5 tabular-nums"><time datetime="2026-11-27T00:00:00.000Z">Published Nov 27, 2026</time><span>·</span><span>14 min read</span></div><h1 class="text-2xl sm:text-3xl lg:text-[2.15rem] font-bold tracking-tight text-zinc-950 dark:text-zinc-50 leading-[1.28] max-w-5xl text-balance">Calibrating Apple ProRAW for Film Simulation: Breaking Smart HDR Double Compression &amp; EV100 Three-Tier Scheduling</h1><p class="mt-4 text-[15px] sm:text-base text-zinc-600 dark:text-zinc-400 max-w-4xl leading-[1.7] text-pretty">Quantifying why CIRAWFilter&#39;s default boost=1.0 / ltm=1.0 triggers double compression and spatial HDR warping under 3D film LUTs across 13 real 48 MP ProRAW scenes, and detailing Espresso&#39;s B3-NightAdapt C1 taper and three-tier tone intent architecture.</p><div class="mt-5 flex flex-wrap items-center gap-2"><span class="font-mono text-[11px] px-2.5 py-0.5 rounded-full border border-zinc-200 dark:border-zinc-800 bg-white dark:bg-zinc-950 text-zinc-600 dark:text-zinc-300">#Color Science</span><span class="font-mono text-[11px] px-2.5 py-0.5 rounded-full border border-zinc-200 dark:border-zinc-800 bg-white dark:bg-zinc-950 text-zinc-600 dark:text-zinc-300">#ProRAW</span><span class="font-mono text-[11px] px-2.5 py-0.5 rounded-full border border-zinc-200 dark:border-zinc-800 bg-white dark:bg-zinc-950 text-zinc-600 dark:text-zinc-300">#CIRAWFilter</span><span class="font-mono text-[11px] px-2.5 py-0.5 rounded-full border border-zinc-200 dark:border-zinc-800 bg-white dark:bg-zinc-950 text-zinc-600 dark:text-zinc-300">#ACES</span><span class="font-mono text-[11px] px-2.5 py-0.5 rounded-full border border-zinc-200 dark:border-zinc-800 bg-white dark:bg-zinc-950 text-zinc-600 dark:text-zinc-300">#LUT</span><span class="font-mono text-[11px] px-2.5 py-0.5 rounded-full border border-zinc-200 dark:border-zinc-800 bg-white dark:bg-zinc-950 text-zinc-600 dark:text-zinc-300">#iOS</span></div></header><div class="screen-line-bottom grid grid-cols-1 lg:grid-cols-[minmax(0,1fr)_300px] xl:grid-cols-[minmax(0,1fr)_340px] divide-y lg:divide-y-0 lg:divide-x divide-edge"><!-- Left Column: Illustrated Essay Content --><div class="px-6 sm:px-10 lg:px-14 py-9 sm:py-10 min-w-0"><!-- Mobile Collapsible TOC --><details class="lg:hidden mb-6 rounded-lg border border-zinc-200 dark:border-zinc-800 bg-zinc-50/70 dark:bg-zinc-900/40 overflow-hidden group"><summary class="px-4 py-2.5 cursor-pointer list-none flex items-center justify-between font-mono text-xs font-medium text-zinc-700 dark:text-zinc-200"><span class="flex items-center gap-2"><span class="w-1.5 h-1.5 rounded-full bg-espresso-500"></span>On This Page (22)</span><span class="text-zinc-400 transition-transform group-open:rotate-180">▾</span></summary><nav class="px-4 pb-3 pt-1 border-t border-zinc-200/80 dark:border-zinc-800/80 space-y-1.5 text-xs"><a href="#tldr-key-takeaways" class="block py-1 text-zinc-600 dark:text-zinc-300 hover:text-espresso-500 font-medium">TL;DR: Key Takeaways</a><a href="#1-where-proraw-sits-in-espressos-dual-track-pipeline" class="block py-1 text-zinc-600 dark:text-zinc-300 hover:text-espresso-500 font-medium">1. Where ProRAW Sits in Espresso’s Dual-Track Pipeline</a><a href="#2-what-breaks-under-default-boost--10-ltm--10" class="block py-1 text-zinc-600 dark:text-zinc-300 hover:text-espresso-500 font-medium">2. What Breaks Under Default boost = 1.0, ltm = 1.0</a><a href="#21-physical-behavior-of-ltm-and-boost" class="block py-1 text-zinc-600 dark:text-zinc-300 hover:text-espresso-500 pl-4 text-[11px] text-zinc-500">2.1 Physical Behavior of ltm and boost</a><a href="#22-four-measured-failure-modes-under-10--10" class="block py-1 text-zinc-600 dark:text-zinc-300 hover:text-espresso-500 pl-4 text-[11px] text-zinc-500">2.2 Four Measured Failure Modes Under 1.0 / 1.0</a><a href="#23-three-common-dead-end-parameter-traps" class="block py-1 text-zinc-600 dark:text-zinc-300 hover:text-espresso-500 pl-4 text-[11px] text-zinc-500">2.3 Three Common Dead-End Parameter Traps</a><a href="#3-four-layer-decoupled-benchmark-methodology" class="block py-1 text-zinc-600 dark:text-zinc-300 hover:text-espresso-500 font-medium">3. Four-Layer Decoupled Benchmark Methodology</a><a href="#31-objective-triangulated-reference--stratified-7-scene-set" class="block py-1 text-zinc-600 dark:text-zinc-300 hover:text-espresso-500 pl-4 text-[11px] text-zinc-500">3.1 Objective Triangulated Reference &amp; Stratified 7-Scene Set</a><a href="#32-three-lut-curve-archetypes" class="block py-1 text-zinc-600 dark:text-zinc-300 hover:text-espresso-500 pl-4 text-[11px] text-zinc-500">3.2 Three LUT Curve Archetypes</a><a href="#33-core-metric-definitions" class="block py-1 text-zinc-600 dark:text-zinc-300 hover:text-espresso-500 pl-4 text-[11px] text-zinc-500">3.3 Core Metric Definitions</a><a href="#4-seven-scene-benchmark-results--pareto-optimum-b3" class="block py-1 text-zinc-600 dark:text-zinc-300 hover:text-espresso-500 font-medium">4. Seven-Scene Benchmark Results &amp; Pareto Optimum B3</a><a href="#41-pre-lut-linear-negative-comparison-7-scene-mean" class="block py-1 text-zinc-600 dark:text-zinc-300 hover:text-espresso-500 pl-4 text-[11px] text-zinc-500">4.1 Pre-LUT Linear Negative Comparison (7-Scene Mean)</a><a href="#42-post-lut-end-to-end-comparison-across-5-film-luts-7-scene-mean" class="block py-1 text-zinc-600 dark:text-zinc-300 hover:text-espresso-500 pl-4 text-[11px] text-zinc-500">4.2 Post-LUT End-to-End Comparison Across 5 Film LUTs (7-Scene Mean)</a><a href="#43-per-scene-stability-audit-genesis-5207" class="block py-1 text-zinc-600 dark:text-zinc-300 hover:text-espresso-500 pl-4 text-[11px] text-zinc-500">4.3 Per-Scene Stability Audit (Genesis 5207)</a><a href="#5-13-scene-extension--three-tier-intent-architecture" class="block py-1 text-zinc-600 dark:text-zinc-300 hover:text-espresso-500 font-medium">5. 13-Scene Extension &amp; Three-Tier Intent Architecture</a><a href="#6-operational-boundaries--references" class="block py-1 text-zinc-600 dark:text-zinc-300 hover:text-espresso-500 font-medium">6. Operational Boundaries &amp; References</a><a href="#references--standards" class="block py-1 text-zinc-600 dark:text-zinc-300 hover:text-espresso-500 pl-4 text-[11px] text-zinc-500">References &amp; Standards</a><a href="#faq" class="block py-1 text-zinc-600 dark:text-zinc-300 hover:text-espresso-500 font-medium">FAQ</a><a href="#why-does-feeding-cirawfilters-default-boost10-ltm10-directly-into-3d-film-luts-crush-shadows-and-flatten-lighting" class="block py-1 text-zinc-600 dark:text-zinc-300 hover:text-espresso-500 pl-4 text-[11px] text-zinc-500">Why does feeding CIRAWFilter’s default boost=1.0, ltm=1.0 directly into 3D film LUTs crush shadows and flatten lighting?</a><a href="#how-do-you-avoid-dark-flat-renders-when-lowering-localtonemapamount-without-locking-exposure-to-0-ev" class="block py-1 text-zinc-600 dark:text-zinc-300 hover:text-espresso-500 pl-4 text-[11px] text-zinc-500">How do you avoid dark, flat renders when lowering localToneMapAmount without locking exposure to 0 EV?</a><a href="#why-does-b3-nightadapt-apply-a-c1-smoothstep-taper-over-ev100-in-15-50" class="block py-1 text-zinc-600 dark:text-zinc-300 hover:text-espresso-500 pl-4 text-[11px] text-zinc-500">Why does B3-NightAdapt apply a C1 smoothstep taper over EV100 in [1.5, 5.0]?</a><a href="#why-does-espresso-split-proraw-tone-parameters-into-three-downstream-intents" class="block py-1 text-zinc-600 dark:text-zinc-300 hover:text-espresso-500 pl-4 text-[11px] text-zinc-500">Why does Espresso split ProRAW tone parameters into three downstream intents?</a></nav></details><script type="module">function e(){let e=document.querySelector(`[data-toc-minimap]`);if(!e||e.dataset.bound===`true`)return;e.dataset.bound=`true`;let t=Array.from(e.querySelectorAll(`[data-toc-link]`)),n=Array.from(e.querySelectorAll(`[data-toc-bar]`)),r=e.querySelector(`[data-toc-progress]`),i=t.map(e=>e.dataset.tocLink||``).filter(Boolean),a=i.map(e=>document.getElementById(e)).filter(e=>!!e);function o(e){t.forEach(t=>{let n=t.dataset.tocLink===e;t.classList.toggle(`border-espresso-500`,n),t.classList.toggle(`text-zinc-950`,n),t.classList.toggle(`dark:text-zinc-50`,n),t.classList.toggle(`border-transparent`,!n),t.classList.toggle(`text-zinc-500`,!n),t.classList.toggle(`dark:text-zinc-400`,!n)}),n.forEach(t=>{let n=t.querySelector(`span`);if(!n)return;let r=t.dataset.tocBar===e;n.classList.toggle(`bg-espresso-500`,r),n.classList.toggle(`h-[3.5px]`,r),n.classList.toggle(`bg-zinc-300`,!r),n.classList.toggle(`dark:bg-zinc-700`,!r)})}function s(){let e=document.querySelector(`[data-article-body]`);if(e&&r){let t=e.getBoundingClientRect(),n=Math.max(1,e.offsetHeight-window.innerHeight*.55),i=Math.min(n,Math.max(0,-t.top+120)),a=Math.round(i/n*100);r.textContent=`${a}%`}let t=i[0]||``;for(let e of a)if(e.getBoundingClientRect().top<=130)t=e.id;else break;t&&o(t)}window.addEventListener(`scroll`,s,{passive:!0}),s()}e(),document.addEventListener(`astro:page-load`,e);</script><!-- Cover Architectural Figure with Lightbox --><div class="mb-7"><figure data-dai-lightbox class="group/fig rounded-xl border border-edge bg-zinc-50/80 dark:bg-zinc-950/90 p-2 sm:p-2.5 overflow-hidden transition-colors hover:border-espresso-500/45"><div class="relative overflow-hidden rounded-lg border border-edge bg-white dark:bg-zinc-900"><picture class="block"><source srcset="/images/blog/proraw_fig1_pareto_and_shadow_crush.webp" type="image/webp"><img src="/images/blog/proraw_fig1_pareto_and_shadow_crush.png" alt="ProRAW CIRAWFilter calibration: Pre-LUT spatial HDR warp vs. EDR headroom Pareto frontier and Post-LUT deep shadow crush comparison" width="2800" height="1300" decoding="async" data-lightbox-src="/images/blog/proraw_fig1_pareto_and_shadow_crush.png" data-lightbox-spec="FIG 01 · PRORAW CIRAWFILTER PARETO &amp; SHADOW CRUSH · 13-SCENE BENCHMARK" class="w-full h-auto block cursor-zoom-in transition-transform duration-300 ease-out group-hover/fig:scale-[1.008]" loading="eager"></picture><span aria-hidden="true" class="pointer-events-none absolute right-2.5 bottom-2.5 inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-zinc-950/75 text-zinc-100 backdrop-blur-md border border-white/15 font-mono text-[10px] opacity-0 translate-y-1 group-hover/fig:opacity-100 group-hover/fig:translate-y-0 transition-all duration-200 shadow-sm"><svg class="w-3 h-3" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="7"></circle><path d="m21 21-4.3-4.3"></path><path d="M11 8v6M8 11h6"></path></svg>Inspect</span></div><figcaption class="px-1.5 pt-2.5 pb-0.5 flex items-center justify-between gap-3 font-mono text-[10.5px] text-zinc-500 dark:text-zinc-400"><span class="truncate">ProRAW CIRAWFilter calibration: Pre-LUT spatial HDR warp vs. EDR headroom Pareto frontier and Post-LUT deep shadow crush comparison</span><span class="text-espresso-600 dark:text-espresso-400 shrink-0">FIG 01 · PRORAW CIRAWFILTER PARETO &amp; SHADOW CRUSH · 13-SCENE BENCHMARK</span></figcaption></figure><p class="mt-1.5 font-mono text-[10px] text-zinc-400 text-right">⌕ Click any diagram to inspect in full-resolution Blueprint Lightbox</p></div><!-- Rendered Markdown Body --><article data-article-body class="espresso-prose max-w-none"><blockquote>
+<p><strong>Context</strong>: Espresso Color &#x26; RAW Development Pipeline (iOS 18.2+, <code>CIRAWFilter</code> Linear DNG Decoding, Dual-Track Metal 3D LUT)<br>
+<strong>Core Modules</strong>: <code>SceneRadiometryMath.swift</code>, <code>RawDevelopmentStrategy.swift</code>, <code>FilmColorProfile.swift</code><br>
+<strong>Core Question</strong>: Before feeding Apple ProRAW into 3D film print LUTs that already contain full photochemical S-curves, how should <code>CIRAWFilter</code>’s <code>boostAmount</code>, <code>localToneMapAmount</code>, and <code>exposure</code> be calibrated to eliminate both Smart HDR double compression and flat midtone contrast?</p>
+</blockquote>
+<h2 id="tldr-key-takeaways">TL;DR: Key Takeaways</h2>
+<p>Apple <code>CIRAWFilter</code>’s default <code>boost = 1.0 / ltm = 1.0</code> bakes a display-referred S-curve and full local tone mapping before the 3D LUT runs, inflating Post-LUT deep shadow crush by <strong>+75%</strong> and cutting linear <code>EDRMax</code> headroom to <strong>1.94x</strong>. Based on two rounds of calibration across <strong>13 real 48 MP ProRAW scenes</strong> (<code>EV100 = 1.96–15.04</code>) and 5 cross-track LUTs, Espresso deploys a <strong>three-tier tone intent policy</strong>: film simulation LUTs use <strong><code>B3-NightAdapt</code></strong> (<code>0.35 / 0.50 / +0.35 EV</code> at <code>EV100 >= 5.0</code>, tapering smoothly via <math xmlns="http://www.w3.org/1998/Math/MathML"><msup><mi>C</mi><mn>1</mn></msup></math> smoothstep over <code>EV100 ∈ [1.5, 5.0]</code> to <code>0.35 / 0.35 / +0.10 EV</code>), cutting 13-scene spatial HDR warp by <strong>43%</strong>, saturated hue shift by <strong>64%</strong>, and shadow noise by <strong>23%</strong>; display overlay LUTs (Leica LUX) use <code>0.55 / 0.55 / +0.30 EV</code>; unfiltered captures use <code>NoLUT-B</code> (<code>0.85 / 0.65 / +0.25 EV</code>).</p>
+<hr>
+<h2 id="1-where-proraw-sits-in-espressos-dual-track-pipeline">1. Where ProRAW Sits in Espresso’s Dual-Track Pipeline</h2>
+<p>Unlike single-frame Bayer CFA RAW, Apple ProRAW is a 12/14-bit Linear DNG container (<code>PhotometricInterpretation == 34892</code>). It preserves scene-linear light and Extended Dynamic Range (EDR) highlight headroom while embedding Apple’s multi-frame local gain map (DNG 1.6 <code>ProfileGainTableMap</code> / DNG 1.7 <code>ProfileGainTableMap2</code>) and global rendering intent inside container metadata.</p>
+<p>In Espresso’s zero-copy capture pipeline, <code>CIRAWFilter</code> renders ProRAW directly into an <code>extendedLinearDisplayP3</code> floating-point Metal texture (<code>.rgba16Float</code>), feeding the dual-track 3D LUT shader (<code>LUTShader.metal</code>) losslessly:</p>
+<pre class="astro-code astro-code-themes github-light-default github-dark-default" style="background-color:#ffffff;--shiki-dark-bg:#0d1117;color:#1f2328;--shiki-dark:#e6edf3; overflow-x: auto;" tabindex="0" data-language="text"><code><span class="line"><span>Apple ProRAW Linear DNG (12/14-bit + BaselineExposure + ProfileGainTableMap)</span></span>
+<span class="line"><span>  │</span></span>
+<span class="line"><span>  ├─► CIRAWFilter (boost / ltm / exposure, EDR = 1.0)</span></span>
+<span class="line"><span>  │     └─► extendedLinearDisplayP3 (.rgba16Float, preserves > 1.0 EDR)</span></span>
+<span class="line"><span>  │</span></span>
+<span class="line"><span>  ├─► [Track B: ACEScct AP1]</span></span>
+<span class="line"><span>  │     preLUTExposureOffsetEV --> ACEScct Log --> 65³ Film Print LUT</span></span>
+<span class="line"><span>  │     (ARRI / DaVinci / Genesis / Fujifilm / Sony / Zero)</span></span>
+<span class="line"><span>  │     --> applyShadowToeFlareDisplayP3 --> Display P3 10-bit HEIC</span></span>
+<span class="line"><span>  │</span></span>
+<span class="line"><span>  └─► [Track A: Linear Display P3]</span></span>
+<span class="line"><span>        easeHighlightPathToWhiteP3 --> 45³ Film LUT (Dehancer / Leica LUX)</span></span>
+<span class="line"><span>        --> srgb_encode_oetf --> Display P3 10-bit HEIC</span></span></code></pre>
+<p>Frontend <code>CIRAWFilter</code> decoding and backend 3D LUT grading form a cascaded nonlinear system. Any display curve or aggressive local compression baked in upstream distorts every film stock downstream.</p>
+<hr>
+<h2 id="2-what-breaks-under-default-boost--10-ltm--10">2. What Breaks Under Default <code>boost = 1.0, ltm = 1.0</code></h2>
+<p>Opening ProRAW in <code>CIRAWFilter</code> defaults to <code>boostAmount = 1.0</code>, <code>localToneMapAmount = 1.0</code>, and <code>exposure = 0.0</code>—tuned so ungraded ProRAW resembles the stock Camera app’s Smart HDR HEIC output.</p>
+<h3 id="21-physical-behavior-of-ltm-and-boost">2.1 Physical Behavior of <code>ltm</code> and <code>boost</code></h3>
+<p>Per the Adobe DNG 1.6 specification and Apple WWDC21 Session 10160, neither parameter behaves like a simple brightness slider:</p>
+<ol>
+<li><strong><code>localToneMapAmount</code> (<code>ltm</code>) scales <code>ProfileGainTableMap</code></strong>:<br>
+ProRAW intentionally underexposes linear sensor frames by roughly <code>1.0–1.5 EV</code> to prevent highlight clipping, recording spatially varying gain recovery in a low-resolution 2D lookup table (<code>ProfileGainTableMap</code>). After <code>BaselineExposure</code>, the decoder evaluates a scalar gain <math xmlns="http://www.w3.org/1998/Math/MathML"><mrow><mi>g</mi><mo>(</mo><mi>x</mi><mo>,</mo><mi>y</mi><mo>,</mo><mi>I</mi><mo>)</mo></mrow></math> per pixel location <math xmlns="http://www.w3.org/1998/Math/MathML"><mrow><mo>(</mo><mi>x</mi><mo>,</mo><mi>y</mi><mo>)</mo></mrow></math> and intensity metric <math xmlns="http://www.w3.org/1998/Math/MathML"><mi>I</mi></math>:
+<math xmlns="http://www.w3.org/1998/Math/MathML"><mrow><msub><mstyle mathvariant="bold"><mi>C</mi></mstyle><mtext>out</mtext></msub><mo>=</mo><mi>g</mi><mo>(</mo><mi>x</mi><mo>,</mo><mi>y</mi><mo>,</mo><mi>I</mi><mo>)</mo><mo>⋅</mo><msub><mstyle mathvariant="bold"><mi>C</mi></mstyle><mtext>in</mtext></msub><mo>,</mo><mspace width="1em"></mspace><mi>I</mi><mo>=</mo><mi mathvariant="normal">clamp</mi><mspace width="-0.1667em"></mspace><mo minsize="1.2em" maxsize="1.2em">(</mo><mo>(</mo><mi>R</mi><mo>,</mo><mi>G</mi><mo>,</mo><mi>B</mi><mo>,</mo><mi mathvariant="normal">min</mi><mo>,</mo><mi mathvariant="normal">max</mi><mo>)</mo><mo>⋅</mo><msub><mstyle mathvariant="bold"><mi>w</mi></mstyle><mtext>map</mtext></msub><mo>,</mo><mspace width="0.1667em"></mspace><mn>0</mn><mo>,</mo><mspace width="0.1667em"></mspace><mn>1</mn><mo minsize="1.2em" maxsize="1.2em">)</mo></mrow></math>
+Empirical regression shows <code>ltm</code> is a strongly concave dynamic-range compressor: <code>ltm = 0.95</code> (<code>boost = 0</code>) lifts deep shadows by <code>+2.15 EV</code> and midtones by <code>+1.16 EV</code> while nudging highlights only <code>+0.23 EV</code>, collapsing effective physical gamma from <code>1.000</code> down to <code>0.645</code>.</li>
+<li><strong><code>boostAmount</code> (<code>boost</code>) scales Apple’s global display-referred S-curve</strong>:<br>
+Contrary to its name, raising <code>boost</code> on ProRAW does not brighten shadows. It pushes LTM-lifted shadows back down toward black, steepens midtone contrast, and boosts RGB chroma through per-channel nonlinearity.</li>
+</ol>
+<h3 id="22-four-measured-failure-modes-under-10--10">2.2 Four Measured Failure Modes Under <code>1.0 / 1.0</code></h3>
+<p>Running all 7 paired 48 MP ProRAW captures through 5 cross-track film LUTs at <code>1.0 / 1.0</code> exposes four quantifiable defects:</p>
+<ol>
+<li><strong>Double S-Curve Compression &#x26; Crushed Shadows</strong>: <code>boost = 1.0</code> drives Pre-LUT shadow floor <code>P05</code> down to <code>5.2</code> (vs. <code>11.5</code> for <code>B3</code>). Passing that pre-crushed negative into film print LUTs with <math xmlns="http://www.w3.org/1998/Math/MathML"><mrow><mi>γ</mi><mo>=</mo><mn>1.09</mn><mtext>–</mtext><mn>1.67</mn></mrow></math> triggers secondary shadow collapse: deep shadow crush (<math xmlns="http://www.w3.org/1998/Math/MathML"><mrow><msup><mi>L</mi><mo>*</mo></msup><mo>&#x3C;</mo><mn>5</mn></mrow></math>) hits <strong>14.97%</strong> on <code>Genesis 5207</code> (+75% over <code>B3</code>’s <code>8.57%</code>), <strong>14.63%</strong> on <code>Fujifilm ClassicNeg</code>, <strong>14.12%</strong> on <code>ARRI Classic</code>, and <strong>11.58%</strong> on <code>Dehancer Portra 400</code> (vs. <code>5.59%</code> on <code>B3</code>).</li>
+<li><strong>Heavy Spatial HDR Warping &#x26; Flattened Macro Lighting</strong>: <code>ltm = 1.0</code> produces the highest spatial gain distortion in the entire benchmark (<code>SpatialWarpEV = 0.240 EV</code>, +63% higher than <code>B3</code>) and the worst macro-depth ratio (<code>Loc/Mac = 0.363</code>). Hard-sun shadows lift into gray while local edges look brittle.</li>
+<li><strong>Halved EDR Highlight Headroom</strong>: Pre-LUT linear peak <code>EDRMax</code> drops to <strong>1.94x</strong> (only 32% of pure linear <code>+0.90 EV</code> and 38% below <code>B3</code>’s <code>3.12x</code>), starving ACEScct cinema LUTs of their <code>+5.2</code> to <code>+11.3 L*</code> logarithmic shoulder roll-off.</li>
+<li><strong>Upstream Chroma Override</strong>: <code>boost = 1.0</code> pushes Pre-LUT <code>P90 C*</code> from pure linear <code>18.9</code> up to <strong>27.2</strong> (+44%), overriding subtle photochemical dye differences between <code>Portra 400</code>, <code>ARRI Classic</code>, and <code>Classic Neg</code> with uniform digital saturation.</li>
+</ol>
+<h3 id="23-three-common-dead-end-parameter-traps">2.3 Three Common Dead-End Parameter Traps</h3>
+<p>While searching for alternatives to <code>1.0 / 1.0</code>, three intuitive candidates failed under objective measurement:</p>
+<ul>
+<li><strong>Trap A — Lowering <code>boost</code> with <code>exposure = 0.0</code> (<code>0.35 / 0.70 / e0</code>)</strong>: <code>ltm = 0.70</code> suppresses base contrast to <math xmlns="http://www.w3.org/1998/Math/MathML"><mrow><msub><mi>γ</mi><mtext>eff</mtext></msub><mo>=</mo><mn>0.696</mn></mrow></math>. Multiplied by film LUT slopes (<code>ARRI Classic</code>: <math xmlns="http://www.w3.org/1998/Math/MathML"><mrow><mn>0.696</mn><mo>×</mo><mn>1.09</mn><mo>=</mo><mn>0.76</mn></mrow></math>; <code>Genesis 5207</code>: <math xmlns="http://www.w3.org/1998/Math/MathML"><mrow><mn>0.696</mn><mo>×</mo><mn>1.33</mn><mo>=</mo><mn>0.93</mn></mrow></math>), net contrast drops below unity and renders look washed out.</li>
+<li><strong>Trap B — Raising both at <code>exposure = 0.0</code> (<code>0.70–0.75 / 0.95 / e0</code>)</strong>: This flattens macro contrast with 95% Smart HDR and then yanks contrast and saturation back with a 75% display S-curve. Its <code>SpatialWarpEV = 0.214 EV</code>, <code>EDRMax = 1.99x</code>, and <code>Loc/Mac = 0.362</code> remain clustered right next to <code>1.0 / 1.0</code>.</li>
+<li><strong>Trap C — Zeroing everything (<code>0.00 / 0.00 / +0.90 EV</code>)</strong>: Despite <code>EffGam = 1.000</code> and <code>SpatialWarpEV = 0.000</code>, ProRAW’s underexposed capture metering assumes partial <code>ProfileGainTableMap</code> assistance. Disabling <code>ltm</code> entirely drops backlit/harsh-sun midtones to <code>P50 = 23.3</code> (<code>11.7</code> on <code>S05</code>) and clips <code>0.83%</code> of highlights on <code>S03</code>.</li>
+</ul>
+<blockquote>
+<p><strong>Core Breakthrough</strong>: The real bottleneck was locking <code>exposure = 0.0</code> and forcing <code>ltm</code> to carry all midtone lift. Replacing the midtone brightness lost when lowering <code>ltm</code> (<code>0.95</code> to <code>0.50</code>) with a <strong>pure scalar linear multiplier (<code>exposure = +0.35 EV</code>)</strong> breaks the false choice between flat renders and Smart HDR warping—preserving EDR headroom while cutting spatial distortion.</p>
+</blockquote>
+<hr>
+<h2 id="3-four-layer-decoupled-benchmark-methodology">3. Four-Layer Decoupled Benchmark Methodology</h2>
+<p>Inspecting one or two subjective frames—or checking only Post-LUT histograms—easily masks opposing distortions between <code>ltm</code> lift and <code>boost</code> crush. We built a four-layer, reproducible photometric protocol instead.</p>
+<h3 id="31-objective-triangulated-reference--stratified-7-scene-set">3.1 Objective Triangulated Reference &#x26; Stratified 7-Scene Set</h3>
+<p>Fitting ProRAW pre-LUT curves to stock SDR HEIC targets (<code>RMS_L</code>, <code>P90 C*</code>) is a color-science trap: SDR HEIC has already discarded EDR highlights and baked full Smart HDR compression, so matching it drags ProRAW straight back to <code>1.0 / 1.0</code>.</p>
+<p>Our reference frame anchors on three independent baselines:</p>
+<ol>
+<li><strong>Pure Physical Linear Reference (<code>b=0, l=0, exp=0</code>)</strong>: Regresses effective gamma <math xmlns="http://www.w3.org/1998/Math/MathML"><msub><mi>γ</mi><mtext>eff</mtext></msub></math>, <code>SpatialWarpEV</code>, and <code>EDRMax</code> retention;</li>
+<li><strong>Apple Default Baseline (<code>b=1.0, l=1.0, exp=0</code>)</strong>: Anchors expected midtone placement (<code>P50</code>) and quantifies Smart HDR distortion and shadow crush;</li>
+<li><strong>Full-Library 1D LUT Sensitometry</strong>: Measures <code>-6 EV</code> to <code>+4 EV</code> (relative to 18% gray <code>0.18</code>) curves across all 8 film LUT families.</li>
+</ol>
+<p>Round 1 used 7 paired 48 MP ProRAW captures spanning nearly 10 stops of scene illumination (anonymized as <code>S01</code>–<code>S07</code>):</p>
+<table>
+<thead>
+<tr>
+<th align="left">Scene ID</th>
+<th align="left">Scenario &#x26; Optical Challenge</th>
+<th align="right"><code>EV100</code></th>
+<th align="right">ISO</th>
+<th align="right">Shutter</th>
+<th align="right"><code>BaselineExposure</code></th>
+<th align="right">Linear <code>LinP50</code></th>
+<th align="right">Dynamic Span (<code>P99/P05</code>)</th>
+<th align="right">Linear Peak <code>LinMax</code></th>
+<th align="right"><code>LTM=1.0</code> Midtone Gain</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td align="left"><code>S01</code></td>
+<td align="left">Indoor low-light portrait (specular floor)</td>
+<td align="right"><code>4.7</code></td>
+<td align="right">400</td>
+<td align="right">1/33 s</td>
+<td align="right"><code>+0.65</code></td>
+<td align="right"><code>34.1</code></td>
+<td align="right"><code>5.68 EV</code></td>
+<td align="right"><code>6.33x</code></td>
+<td align="right"><code>+1.35 EV</code></td>
+</tr>
+<tr>
+<td align="left"><code>S02</code></td>
+<td align="left">Subway side portrait (skin + black coat + screen)</td>
+<td align="right"><code>6.6</code></td>
+<td align="right">200</td>
+<td align="right">1/60 s</td>
+<td align="right"><code>-0.06</code></td>
+<td align="right"><code>14.4</code></td>
+<td align="right"><code>6.60 EV</code></td>
+<td align="right"><code>1.31x</code></td>
+<td align="right"><code>+1.50 EV</code></td>
+</tr>
+<tr>
+<td align="left"><code>S03</code></td>
+<td align="left">Subway portrait (overhead lamp + dark hair)</td>
+<td align="right"><code>6.9</code></td>
+<td align="right">160</td>
+<td align="right">1/60 s</td>
+<td align="right"><code>+0.25</code></td>
+<td align="right"><code>15.4</code></td>
+<td align="right"><code>8.56 EV</code></td>
+<td align="right"><code>3.06x</code></td>
+<td align="right"><code>+1.56 EV</code></td>
+</tr>
+<tr>
+<td align="left"><code>S04</code></td>
+<td align="left">Extreme backlit window (dark desk + bright courtyard)</td>
+<td align="right"><code>7.3</code></td>
+<td align="right">100</td>
+<td align="right">1/50 s</td>
+<td align="right"><code>+0.09</code></td>
+<td align="right"><code>23.2</code></td>
+<td align="right"><code>9.95 EV</code></td>
+<td align="right"><code>1.92x</code></td>
+<td align="right"><code>+1.58 EV</code></td>
+</tr>
+<tr>
+<td align="left"><code>S05</code></td>
+<td align="left">Midday high-rise (deep shaded trees + sunlit wall)</td>
+<td align="right"><code>13.7</code></td>
+<td align="right">64</td>
+<td align="right">1/2747 s</td>
+<td align="right"><code>+0.41</code></td>
+<td align="right"><code>15.3</code></td>
+<td align="right"><code>7.26 EV</code></td>
+<td align="right"><code>2.07x</code></td>
+<td align="right"><code>+1.15 EV</code></td>
+</tr>
+<tr>
+<td align="left"><code>S06</code></td>
+<td align="left">Hard-sun street (hard bike shadow + dense canopy)</td>
+<td align="right"><code>13.8</code></td>
+<td align="right">80</td>
+<td align="right">1/3650 s</td>
+<td align="right"><code>+0.79</code></td>
+<td align="right"><code>26.9</code></td>
+<td align="right"><code>6.47 EV</code></td>
+<td align="right"><code>6.67x</code></td>
+<td align="right"><code>+1.56 EV</code></td>
+</tr>
+<tr>
+<td align="left"><code>S07</code></td>
+<td align="left">Midday sunlit street (blue sky + shaded brick wall)</td>
+<td align="right"><code>14.2</code></td>
+<td align="right">64</td>
+<td align="right">1/3759 s</td>
+<td align="right"><code>+0.56</code></td>
+<td align="right"><code>25.9</code></td>
+<td align="right"><code>6.53 EV</code></td>
+<td align="right"><code>1.04x</code></td>
+<td align="right"><code>+1.33 EV</code></td>
+</tr>
+</tbody>
+</table>
+<h3 id="32-three-lut-curve-archetypes">3.2 Three LUT Curve Archetypes</h3>
+<p>Measuring all 111 presets with production <code>preLUTExposureOffsetEV</code> and <code>shadowToeFlare</code> (<code>FilmColorProfile.swift</code>) partitions the library into three distinct tonal consumers:</p>
+<table>
+<thead>
+<tr>
+<th align="left">Archetype &#x26; Representative LUTs</th>
+<th align="center">Track</th>
+<th align="right"><code>0 EV</code> Gray <math xmlns="http://www.w3.org/1998/Math/MathML"><msup><mi>L</mi><mo>*</mo></msup></math></th>
+<th align="right">Midtone <math xmlns="http://www.w3.org/1998/Math/MathML"><msub><mi>γ</mi><mtext>LUT</mtext></msub></math></th>
+<th align="right">EDR Shoulder (<code>1.0x -> +4 EV</code>)</th>
+<th align="left">Frontend Negative Requirement</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td align="left"><strong>Archetype I: Scene-Referred ACEScct (35)</strong> (<code>ARRI Classic</code>, <code>Genesis 5207</code>, <code>DaVinci 2383</code>, <code>Fuji ClassicNeg</code>, <code>Zero Zephyr</code>)</td>
+<td align="center">B</td>
+<td align="right"><code>49.0–50.4</code> (Zero: <code>42–43</code>)</td>
+<td align="right"><code>1.09–1.62</code></td>
+<td align="right"><code>+5.2</code> to <code>+11.3 L*</code></td>
+<td align="left">Full internal S-curve &#x26; log shoulder; needs high EDR headroom, low spatial warp, low <code>boost</code></td>
+</tr>
+<tr>
+<td align="left"><strong>Archetype II: Bounded Linear P3 Film (49)</strong> (<code>Dehancer Portra 400</code>, <code>Gold 200</code>, <code>Vision3 250D</code>)</td>
+<td align="center">A</td>
+<td align="right"><code>39.0–46.3</code></td>
+<td align="right"><code>1.26–1.67</code></td>
+<td align="right"><code>+0.00</code> (<code>[0, 1]</code> bounded)</td>
+<td align="left">Steep internal S-curve with no log shoulder; needs moderate <code>ltm</code> for extreme highlights and low <code>boost</code> for shadows</td>
+</tr>
+<tr>
+<td align="left"><strong>Archetype III: Display Overlay (27)</strong> (<code>Leica Natural</code>, <code>Classic</code>, <code>Vivid</code>)</td>
+<td align="center">A</td>
+<td align="right"><code>49.0–61.1</code></td>
+<td align="right"><code>0.93–1.13</code></td>
+<td align="right"><code>+0.00</code> (<code>[0, 1]</code> bounded)</td>
+<td align="left">Near-linear curve relying on upstream base contrast, still harmed by >95% Smart HDR flattening</td>
+</tr>
+</tbody>
+</table>
+<p>End-to-end validation spans 5 representative LUTs (<code>Genesis 5207</code>, <code>Fujifilm ClassicNeg</code>, <code>ARRI Classic</code>, <code>Dehancer Portra 400</code>, <code>Leica Classic</code>), matching production <code>preLUTExposureOffsetEV</code> (e.g., Genesis <code>+0.60 EV</code>, ARRI <code>+0.65 EV</code>) and <code>applyShadowToeFlareDisplayP3</code> while disabling stochastic spatial effects (grain, halation, bloom) for clean radiometric readings.</p>
+<h3 id="33-core-metric-definitions">3.3 Core Metric Definitions</h3>
+<table>
+<thead>
+<tr>
+<th align="left">Metric</th>
+<th align="left">Mathematical Definition</th>
+<th align="left">Physical &#x26; Visual Meaning</th>
+<th align="left">Target Direction</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td align="left"><strong><code>EffGam</code></strong></td>
+<td align="left">OLS slope of <math xmlns="http://www.w3.org/1998/Math/MathML"><mrow><msub><mi mathvariant="normal">log</mi><mn>2</mn></msub><msub><mi>Y</mi><mtext>dev</mtext></msub></mrow></math> vs. <math xmlns="http://www.w3.org/1998/Math/MathML"><mrow><msub><mi mathvariant="normal">log</mi><mn>2</mn></msub><msub><mi>Y</mi><mrow><mtext>lin</mtext><mo>(</mo><mn>0</mn><mo>,</mo><mn>0</mn><mo>)</mo></mrow></msub></mrow></math> over <math xmlns="http://www.w3.org/1998/Math/MathML"><mrow><msub><mi>Y</mi><mn>0</mn></msub><mo>∈</mo><mo>[</mo><mn>0.02</mn><mo>,</mo><mn>0.45</mn><mo>]</mo></mrow></math></td>
+<td align="left">Contrast compression introduced by <code>CIRAWFilter</code> (<code>1.000</code> = pure optical; <code>&#x3C; 0.72</code> flattens film LUTs)</td>
+<td align="left"><code>>= 0.75</code>, avoid <code>&#x3C; 0.70</code></td>
+</tr>
+<tr>
+<td align="left"><strong><code>MidEV</code></strong></td>
+<td align="left"><math xmlns="http://www.w3.org/1998/Math/MathML"><mrow><mi mathvariant="normal">mean</mi><mo>(</mo><msub><mi mathvariant="normal">log</mi><mn>2</mn></msub><mo>(</mo><msub><mi>Y</mi><mtext>dev</mtext></msub><mo>/</mo><msub><mi>Y</mi><mtext>lin</mtext></msub><mo>)</mo><mo>)</mo></mrow></math> over <math xmlns="http://www.w3.org/1998/Math/MathML"><mrow><msub><mi>Y</mi><mn>0</mn></msub><mo>∈</mo><mo>[</mo><mn>0.05</mn><mo>,</mo><mn>0.25</mn><mo>]</mo></mrow></math></td>
+<td align="left">Net midtone lift applied to underexposed ProRAW linear data</td>
+<td align="left">Stable near <code>+1.05</code> to <code>+1.15 EV</code></td>
+</tr>
+<tr>
+<td align="left"><strong><code>SpatialWarpEV</code></strong></td>
+<td align="left">Residual std <math xmlns="http://www.w3.org/1998/Math/MathML"><mrow><mi mathvariant="normal">std</mi><mspace width="-0.1667em"></mspace><mo minsize="1.2em" maxsize="1.2em">(</mo><msub><mi mathvariant="normal">log</mi><mn>2</mn></msub><msub><mi>Y</mi><mtext>dev</mtext></msub><mo>-</mo><mo>(</mo><msub><mi>γ</mi><mtext>eff</mtext></msub><msub><mi mathvariant="normal">log</mi><mn>2</mn></msub><msub><mi>Y</mi><mn>0</mn></msub><mo>+</mo><mi>b</mi><mo>)</mo><mo minsize="1.2em" maxsize="1.2em">)</mo></mrow></math></td>
+<td align="left">Pure 2D spatial exposure non-uniformity from <code>ProfileGainTableMap</code> after removing global tone curve</td>
+<td align="left">Lower is cleaner (<code>&#x3C;= 0.15 EV</code>)</td>
+</tr>
+<tr>
+<td align="left"><strong><code>EDRMax</code></strong></td>
+<td align="left">Max channel peak <math xmlns="http://www.w3.org/1998/Math/MathML"><mrow><mi mathvariant="normal">max</mi><mo>(</mo><mi>R</mi><mo>,</mo><mi>G</mi><mo>,</mo><mi>B</mi><mo>)</mo></mrow></math> in Pre-LUT <code>.rgba16Float</code> linear texture</td>
+<td align="left">Super-white highlight headroom available to ACEScct film shoulders</td>
+<td align="left">Higher is better (<code>>= 3.0x</code>)</td>
+</tr>
+<tr>
+<td align="left"><strong><code>Loc/Mac</code></strong></td>
+<td align="left"><math xmlns="http://www.w3.org/1998/Math/MathML"><mrow><mi mathvariant="normal">mean</mi><mo>(</mo><mo>∣</mo><msup><mi>L</mi><mo>*</mo></msup><mo>-</mo><msub><mi>G</mi><mi>σ</mi></msub><mo>(</mo><msup><mi>L</mi><mo>*</mo></msup><mo>)</mo><mo>∣</mo><mo>)</mo><mo>/</mo><mi mathvariant="normal">std</mi><mo>(</mo><msub><mi>G</mi><mi>σ</mi></msub><mo>(</mo><msup><mi>L</mi><mo>*</mo></msup><mo>)</mo><mo>)</mo></mrow></math> (<math xmlns="http://www.w3.org/1998/Math/MathML"><mrow><mi>σ</mi><mo>≈</mo><mn>5</mn><mi>%</mi></mrow></math> short side)</td>
+<td align="left">Heavy LTM shrinks macro lighting variance (denominator) while keeping local edges sharp, creating flat/brittle HDR look</td>
+<td align="left">Lower yields deeper 3D falloff</td>
+</tr>
+<tr>
+<td align="left"><strong><code>P95 - P25</code></strong></td>
+<td align="left">Difference between 95th and 25th CIE <math xmlns="http://www.w3.org/1998/Math/MathML"><msup><mi>L</mi><mo>*</mo></msup></math> percentiles</td>
+<td align="left">Perceived tonal tension and punch, insensitive to extreme black noise</td>
+<td align="left">Match or beat <code>0.70 / 0.95</code></td>
+</tr>
+<tr>
+<td align="left"><strong><code>L* &#x3C; 5%</code> &#x26; <code>MaxClip7</code></strong></td>
+<td align="left">Deep shadow fraction (<math xmlns="http://www.w3.org/1998/Math/MathML"><mrow><msup><mi>L</mi><mo>*</mo></msup><mo>&#x3C;</mo><mn>5</mn></mrow></math>) &#x26; worst single-scene clip (<math xmlns="http://www.w3.org/1998/Math/MathML"><mrow><msup><mi>L</mi><mo>*</mo></msup><mo>></mo><mn>98</mn></mrow></math>) across 7 scenes</td>
+<td align="left">Guards against double-compression shadow crush and highlight clipping</td>
+<td align="left"><code>MaxClip7 = 0.00%</code> (Track B / Dehancer)</td>
+</tr>
+<tr>
+<td align="left"><strong><code>P90 C*</code></strong></td>
+<td align="left">90th percentile CIELAB chroma <math xmlns="http://www.w3.org/1998/Math/MathML"><mrow><msup><mi>C</mi><mo>*</mo></msup><mo>=</mo><msqrt><mrow><msup><mi>a</mi><mrow><mo>*</mo><mn>2</mn></mrow></msup><mo>+</mo><msup><mi>b</mi><mrow><mo>*</mo><mn>2</mn></mrow></msup></mrow></msqrt></mrow></math></td>
+<td align="left">Detects premature upstream saturation overpowering LUT dye character</td>
+<td align="left">Restrained <code>21–23</code> Pre-LUT</td>
+</tr>
+</tbody>
+</table>
+<hr>
+<h2 id="4-seven-scene-benchmark-results--pareto-optimum-b3">4. Seven-Scene Benchmark Results &#x26; Pareto Optimum <code>B3</code></h2>
+<figure class="prose-figure"><picture><source srcset="/images/blog/proraw_fig1_pareto_and_shadow_crush.webp" type="image/webp"><img src="/images/blog/proraw_fig1_pareto_and_shadow_crush.png" alt="Figure 1: ProRAW CIRAWFilter calibration: Pre-LUT spatial HDR warp vs. EDR headroom Pareto frontier and Post-LUT deep shadow crush comparison" loading="lazy" decoding="async" width="2800" height="1300"></picture><figcaption>Figure 1: ProRAW CIRAWFilter calibration: Pre-LUT spatial HDR warp vs. EDR headroom Pareto frontier and Post-LUT deep shadow crush comparison</figcaption></figure>
+<h3 id="41-pre-lut-linear-negative-comparison-7-scene-mean">4.1 Pre-LUT Linear Negative Comparison (7-Scene Mean)</h3>
+<table>
+<thead>
+<tr>
+<th align="left">Candidate (<code>boost / ltm / exp</code>)</th>
+<th align="right"><code>EffGam</code></th>
+<th align="right"><code>MidEV</code></th>
+<th align="right"><code>WarpEV</code></th>
+<th align="right"><code>EDRMax</code></th>
+<th align="right"><code>P05 / P25 / P50 / P95</code></th>
+<th align="right"><code>RMS_L</code></th>
+<th align="right"><code>Loc/Mac</code></th>
+<th align="right"><code>P90 C*</code></th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td align="left"><code>1.00 / 1.00 / e0.00</code> (Apple Default)</td>
+<td align="right"><code>0.785</code></td>
+<td align="right"><code>+1.17</code></td>
+<td align="right"><code>0.240</code></td>
+<td align="right"><code>1.94x</code></td>
+<td align="right"><code>5.2 / 21.8 / 39.5 / 80.3</code></td>
+<td align="right"><code>24.1</code></td>
+<td align="right"><code>0.363</code></td>
+<td align="right"><code>27.2</code></td>
+</tr>
+<tr>
+<td align="left"><code>0.35 / 0.70 / e0.00</code> (Legacy Flat)</td>
+<td align="right"><code>0.696</code></td>
+<td align="right"><code>+1.02</code></td>
+<td align="right"><code>0.168</code></td>
+<td align="right"><code>2.25x</code></td>
+<td align="right"><code>11.6 / 25.1 / 39.4 / 75.1</code></td>
+<td align="right"><code>20.6</code></td>
+<td align="right"><code>0.353</code></td>
+<td align="right"><code>21.7</code></td>
+</tr>
+<tr>
+<td align="left"><code>0.70 / 0.95 / e0.00</code> (Prior)</td>
+<td align="right"><code>0.720</code></td>
+<td align="right"><code>+1.20</code></td>
+<td align="right"><code>0.210</code></td>
+<td align="right"><code>1.99x</code></td>
+<td align="right"><code>9.7 / 25.0 / 41.2 / 79.3</code></td>
+<td align="right"><code>22.4</code></td>
+<td align="right"><code>0.362</code></td>
+<td align="right"><code>25.0</code></td>
+</tr>
+<tr>
+<td align="left"><code>0.75 / 0.95 / e0.00</code></td>
+<td align="right"><code>0.732</code></td>
+<td align="right"><code>+1.19</code></td>
+<td align="right"><code>0.214</code></td>
+<td align="right"><code>1.99x</code></td>
+<td align="right"><code>9.0 / 24.4 / 40.8 / 79.3</code></td>
+<td align="right"><code>22.7</code></td>
+<td align="right"><code>0.362</code></td>
+<td align="right"><code>25.3</code></td>
+</tr>
+<tr>
+<td align="left"><strong><code>B3: 0.35 / 0.50 / +0.35</code> (Adopted)</strong></td>
+<td align="right"><strong><code>0.753</code></strong></td>
+<td align="right"><strong><code>+1.11</code></strong></td>
+<td align="right"><strong><code>0.147</code></strong></td>
+<td align="right"><strong><code>3.12x</code></strong></td>
+<td align="right"><strong><code>11.5 / 24.8 / 39.2 / 79.1</code></strong></td>
+<td align="right"><code>21.8</code></td>
+<td align="right"><strong><code>0.343</code></strong></td>
+<td align="right"><strong><code>22.0</code></strong></td>
+</tr>
+<tr>
+<td align="left"><code>B4: 0.45 / 0.55 / +0.30</code> (Richer Alt)</td>
+<td align="right"><code>0.760</code></td>
+<td align="right"><code>+1.09</code></td>
+<td align="right"><code>0.158</code></td>
+<td align="right"><code>2.93x</code></td>
+<td align="right"><code>10.6 / 24.2 / 38.9 / 78.8</code></td>
+<td align="right"><code>22.0</code></td>
+<td align="right"><code>0.346</code></td>
+<td align="right"><code>22.6</code></td>
+</tr>
+<tr>
+<td align="left"><code>B2: 0.35 / 0.40 / +0.45</code> (Hard-Light Alt)</td>
+<td align="right"><code>0.791</code></td>
+<td align="right"><code>+1.05</code></td>
+<td align="right"><code>0.132</code></td>
+<td align="right"><code>3.50x</code></td>
+<td align="right"><code>10.8 / 23.6 / 37.8 / 79.4</code></td>
+<td align="right"><code>22.1</code></td>
+<td align="right"><code>0.337</code></td>
+<td align="right"><code>21.8</code></td>
+</tr>
+<tr>
+<td align="left"><code>C1: 0.00 / 0.00 / +0.90</code> (Pure Linear)</td>
+<td align="right"><code>1.000</code></td>
+<td align="right"><code>+0.90</code></td>
+<td align="right"><code>0.000</code></td>
+<td align="right"><code>5.97x</code></td>
+<td align="right"><code>8.7 / 18.6 / 31.0 / 82.0</code></td>
+<td align="right"><code>24.1</code></td>
+<td align="right"><code>0.299</code></td>
+<td align="right"><code>18.9</code></td>
+</tr>
+</tbody>
+</table>
+<h3 id="42-post-lut-end-to-end-comparison-across-5-film-luts-7-scene-mean">4.2 Post-LUT End-to-End Comparison Across 5 Film LUTs (7-Scene Mean)</h3>
+<p>Cell format: <strong>Tonal Span <code>P95-P25</code> / Shadow Crush <code>L* &#x3C; 5%</code> / Depth <code>Loc/Mac</code> / Worst Clip <code>MaxClip7</code></strong>.</p>
+<table>
+<thead>
+<tr>
+<th align="left">Candidate</th>
+<th align="left"><code>Genesis 5207</code> (B)</th>
+<th align="left"><code>Fuji ClassicNeg</code> (B)</th>
+<th align="left"><code>ARRI Classic</code> (B)</th>
+<th align="left"><code>Dehancer Portra400</code> (A)</th>
+<th align="left"><code>Leica Classic</code> (A)</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td align="left"><code>1.00 / 1.00 / e0</code> (Default)</td>
+<td align="left"><code>66.6</code> / <code>14.97%</code> / <code>.344</code> / <code>0%</code></td>
+<td align="left"><code>71.8</code> / <code>14.63%</code> / <code>.335</code> / <code>0%</code></td>
+<td align="left"><code>58.6</code> / <code>14.12%</code> / <code>.354</code> / <code>0%</code></td>
+<td align="left"><code>59.4</code> / <code>11.58%</code> / <code>.347</code> / <code>0%</code></td>
+<td align="left"><code>67.2</code> / <code>9.12%</code> / <code>.357</code> / <code>1.06%</code></td>
+</tr>
+<tr>
+<td align="left"><code>0.35 / 0.70 / e0</code> (Legacy)</td>
+<td align="left"><code>60.3</code> / <code>8.37%</code> / <code>.340</code> / <code>0%</code></td>
+<td align="left"><code>66.1</code> / <code>7.94%</code> / <code>.329</code> / <code>0%</code></td>
+<td align="left"><code>51.8</code> / <code>7.50%</code> / <code>.348</code> / <code>0%</code></td>
+<td align="left"><code>51.0</code> / <code>5.41%</code> / <code>.339</code> / <code>0%</code></td>
+<td align="left"><code>59.5</code> / <code>3.40%</code> / <code>.351</code> / <code>1.04%</code></td>
+</tr>
+<tr>
+<td align="left"><code>0.70 / 0.95 / e0</code> (Prior)</td>
+<td align="left"><code>62.9</code> / <code>10.21%</code> / <code>.348</code> / <code>0%</code></td>
+<td align="left"><code>68.6</code> / <code>9.76%</code> / <code>.336</code> / <code>0%</code></td>
+<td align="left"><code>54.5</code> / <code>9.31%</code> / <code>.358</code> / <code>0%</code></td>
+<td align="left"><code>55.8</code> / <code>6.99%</code> / <code>.348</code> / <code>0%</code></td>
+<td align="left"><code>62.2</code> / <code>4.85%</code> / <code>.360</code> / <code>1.05%</code></td>
+</tr>
+<tr>
+<td align="left"><code>0.75 / 0.95 / e0</code></td>
+<td align="left"><code>63.6</code> / <code>11.02%</code> / <code>.347</code> / <code>0%</code></td>
+<td align="left"><code>69.2</code> / <code>10.58%</code> / <code>.336</code> / <code>0%</code></td>
+<td align="left"><code>55.2</code> / <code>10.11%</code> / <code>.357</code> / <code>0%</code></td>
+<td align="left"><code>56.3</code> / <code>7.67%</code> / <code>.347</code> / <code>0%</code></td>
+<td align="left"><code>63.1</code> / <code>5.43%</code> / <code>.359</code> / <code>1.05%</code></td>
+</tr>
+<tr>
+<td align="left"><strong><code>B3: 0.35 / 0.50 / +0.35</code></strong></td>
+<td align="left"><strong><code>63.1</code> / <code>8.57%</code> / <code>.331</code> / <code>0%</code></strong></td>
+<td align="left"><strong><code>68.7</code> / <code>8.21%</code> / <code>.320</code> / <code>0%</code></strong></td>
+<td align="left"><strong><code>54.7</code> / <code>7.69%</code> / <code>.341</code> / <code>0%</code></strong></td>
+<td align="left"><strong><code>55.9</code> / <code>5.59%</code> / <code>.330</code> / <code>0%</code></strong></td>
+<td align="left"><strong><code>62.5</code> / <code>3.49%</code> / <code>.343</code> / <code>1.08%</code></strong></td>
+</tr>
+<tr>
+<td align="left"><code>B4: 0.45 / 0.55 / +0.30</code></td>
+<td align="left"><code>63.6</code> / <code>9.48%</code> / <code>.332</code> / <code>0%</code></td>
+<td align="left"><code>69.2</code> / <code>9.05%</code> / <code>.321</code> / <code>0%</code></td>
+<td align="left"><code>55.4</code> / <code>8.52%</code> / <code>.342</code> / <code>0%</code></td>
+<td align="left"><code>56.0</code> / <code>6.28%</code> / <code>.332</code> / <code>0%</code></td>
+<td align="left"><code>63.2</code> / <code>4.07%</code> / <code>.344</code> / <code>1.07%</code></td>
+</tr>
+<tr>
+<td align="left"><code>B2: 0.35 / 0.40 / +0.45</code></td>
+<td align="left"><code>64.5</code> / <code>9.48%</code> / <code>.323</code> / <code>0.14%</code></td>
+<td align="left"><code>70.0</code> / <code>9.02%</code> / <code>.312</code> / <code>0.08%</code></td>
+<td align="left"><code>56.3</code> / <code>8.50%</code> / <code>.333</code> / <code>0%</code></td>
+<td align="left"><code>57.3</code> / <code>6.27%</code> / <code>.324</code> / <code>0%</code></td>
+<td align="left"><code>64.3</code> / <code>4.04%</code> / <code>.335</code> / <code>1.10%</code></td>
+</tr>
+<tr>
+<td align="left"><code>C1: 0.00 / 0.00 / +0.90</code></td>
+<td align="left"><code>70.2</code> / <code>15.44%</code> / <code>.282</code> / <code>0.83%</code></td>
+<td align="left"><code>75.1</code> / <code>14.51%</code> / <code>.274</code> / <code>0.36%</code></td>
+<td align="left"><code>62.7</code> / <code>13.44%</code> / <code>.288</code> / <code>0%</code></td>
+<td align="left"><code>64.1</code> / <code>9.74%</code> / <code>.288</code> / <code>0%</code></td>
+<td align="left"><code>72.2</code> / <code>6.87%</code> / <code>.292</code> / <code>1.29%</code></td>
+</tr>
+</tbody>
+</table>
+<h3 id="43-per-scene-stability-audit-genesis-5207">4.3 Per-Scene Stability Audit (<code>Genesis 5207</code>)</h3>
+<p>Cell format: <code>P50</code> / <code>P95-P25</code> / <code>L* > 98%</code> / <code>Loc/Mac</code>.</p>
+<table>
+<thead>
+<tr>
+<th align="left">Scene</th>
+<th align="left"><code>0.75 / 0.95 / e0</code></th>
+<th align="left"><strong><code>B3 (0.35 / 0.50 / +0.35)</code></strong></th>
+<th align="left"><code>B2 (0.35 / 0.40 / +0.45)</code></th>
+<th align="left"><code>C1 (0.00 / 0.00 / +0.90)</code></th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td align="left"><code>S01</code> (Indoor Low-Light)</td>
+<td align="left"><code>47.0 / 58.5 / 0.00% / .508</code></td>
+<td align="left"><strong><code>46.7 / 56.3 / 0.00% / .497</code></strong></td>
+<td align="left"><code>45.6 / 57.5 / 0.14% / .493</code></td>
+<td align="left"><code>43.4 / 59.5 / 0.44% / .470</code></td>
+</tr>
+<tr>
+<td align="left"><code>S02</code> (Subway Side)</td>
+<td align="left"><code>19.4 / 69.5 / 0.00% / .308</code></td>
+<td align="left"><strong><code>19.1 / 68.2 / 0.00% / .295</code></strong></td>
+<td align="left"><code>17.3 / 69.5 / 0.00% / .286</code></td>
+<td align="left"><code>10.9 / 74.4 / 0.00% / .244</code></td>
+</tr>
+<tr>
+<td align="left"><code>S03</code> (Subway Portrait)</td>
+<td align="left"><code>25.3 / 68.5 / 0.00% / .358</code></td>
+<td align="left"><strong><code>23.8 / 67.4 / 0.00% / .340</code></strong></td>
+<td align="left"><code>21.4 / 68.9 / 0.00% / .330</code></td>
+<td align="left"><code>12.1 / 74.8 / 0.83% / .279</code></td>
+</tr>
+<tr>
+<td align="left"><code>S04</code> (10-Stop Backlit)</td>
+<td align="left"><code>47.6 / 77.1 / 0.00% / .333</code></td>
+<td align="left"><strong><code>43.3 / 78.7 / 0.00% / .312</code></strong></td>
+<td align="left"><code>40.7 / 79.7 / 0.00% / .304</code></td>
+<td align="left"><code>24.7 / 83.8 / 0.00% / .254</code></td>
+</tr>
+<tr>
+<td align="left"><code>S05</code> (Midday High-Rise)</td>
+<td align="left"><code>30.3 / 58.6 / 0.00% / .243</code></td>
+<td align="left"><strong><code>26.8 / 59.8 / 0.00% / .224</code></strong></td>
+<td align="left"><code>24.2 / 61.8 / 0.00% / .216</code></td>
+<td align="left"><code>11.7 / 71.7 / 0.00% / .170</code></td>
+</tr>
+<tr>
+<td align="left"><code>S06</code> (Hard-Sun Street)</td>
+<td align="left"><code>44.1 / 57.9 / 0.00% / .418</code></td>
+<td align="left"><strong><code>41.6 / 56.4 / 0.00% / .402</code></strong></td>
+<td align="left"><code>39.5 / 57.9 / 0.00% / .394</code></td>
+<td align="left"><code>30.8 / 63.1 / 0.00% / .349</code></td>
+</tr>
+<tr>
+<td align="left"><code>S07</code> (Midday Blue Sky)</td>
+<td align="left"><code>44.9 / 54.8 / 0.00% / .261</code></td>
+<td align="left"><strong><code>41.7 / 54.8 / 0.00% / .247</code></strong></td>
+<td align="left"><code>39.5 / 56.4 / 0.00% / .241</code></td>
+<td align="left"><code>29.5 / 63.9 / 0.00% / .206</code></td>
+</tr>
+</tbody>
+</table>
+<p><code>B3</code> (<code>0.35 / 0.50 / +0.35 EV</code>) sits cleanly at the Pareto knee:</p>
+<ul>
+<li>Relative to flat <code>0.35 / 0.70</code>, <code>EffGam</code> recovers from <code>0.696</code> to <code>0.753</code> and <code>P95 - P25</code> matches or exceeds <code>0.70 / 0.95</code> across all 5 LUTs;</li>
+<li>Relative to Apple default <code>1.0 / 1.0</code>, <code>SpatialWarpEV</code> drops <strong>39%</strong> (<code>0.240 -> 0.147 EV</code>), <code>EDRMax</code> rises <strong>+61%</strong> (<code>1.94x -> 3.12x</code>), and Track B / Dehancer hold <code>0.00%</code> highlight hard clipping across every scene (<code>B2</code> begins clipping <code>0.14%</code> on <code>S01</code>);</li>
+<li>Deep shadow crush falls <strong>43%–52%</strong> vs. <code>1.0 / 1.0</code> without triggering <code>C1</code>’s shadow underexposure;</li>
+<li>Pre-LUT <code>P90 C*</code> settles at <code>22.0</code>, handing color personality back to each film LUT.</li>
+</ul>
+<hr>
+<h2 id="5-13-scene-extension--three-tier-intent-architecture">5. 13-Scene Extension &#x26; Three-Tier Intent Architecture</h2>
+<p>Round 1 stopped at <code>EV100 = 4.7</code>, leaving true high-ISO night skies, narrow chromatic hue constancy, and unfiltered ProRAW captures untested. Round 2 expanded the dataset to <strong>13 scenes (<code>EV100 = 1.96–15.04</code>)</strong> by adding 6 boundary captures:</p>
+<ul>
+<li><code>S08</code>: True night skyline (<code>EV100 = 1.96</code>, ISO 1250)</li>
+<li><code>S09</code>: Blue-hour streetlamps (<code>EV100 = 4.02</code>)</li>
+<li><code>S10</code>: Portrait skin + saturated red vest (<code>EV100 = 5.06</code>)</li>
+<li><code>S11</code>: Crowded subway interior (<code>EV100 = 6.23</code>)</li>
+<li><code>S12</code>: Full-spectrum pen display rack (<code>EV100 = 9.34</code>)</li>
+<li><code>S13</code>: Extreme midday sunlit storefront (<code>EV100 = 15.04</code>)</li>
+</ul>
+<p>We also added two diagnostic metrics: <strong>Saturated Hue Shift (<code>HueDeg</code>)</strong> and <strong>Shadow High-Frequency Noise (<code>ShNois</code>)</strong>.</p>
+<figure class="prose-figure"><picture><source srcset="/images/blog/proraw_fig2_night_adapt_and_13scene.webp" type="image/webp"><img src="/images/blog/proraw_fig2_night_adapt_and_13scene.png" alt="Figure 2: 13-scene validation: B3-NightAdapt C1 smoothstep schedule alongside Pre-LUT saturated hue shift and shadow HF noise" loading="lazy" decoding="async" width="2800" height="1240"></picture><figcaption>Figure 2: 13-scene validation: B3-NightAdapt C1 smoothstep schedule alongside Pre-LUT saturated hue shift and shadow HF noise</figcaption></figure>
+<table>
+<thead>
+<tr>
+<th align="left">13-Scene Pre-LUT Mean</th>
+<th align="right"><code>EffGam</code></th>
+<th align="right"><code>MidEV</code></th>
+<th align="right"><code>WarpEV</code></th>
+<th align="right"><code>EDRMax</code></th>
+<th align="right"><code>P05 / P50 / P95</code></th>
+<th align="right"><code>Loc/Mac</code></th>
+<th align="right"><code>P90 C*</code></th>
+<th align="right"><code>HueDeg</code></th>
+<th align="right"><code>ShNois</code></th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td align="left"><code>Default (1.00/1.00/e0)</code></td>
+<td align="right"><code>0.919</code></td>
+<td align="right"><code>+1.10</code></td>
+<td align="right"><code>0.222</code></td>
+<td align="right"><code>2.13x</code></td>
+<td align="right"><code>4.8 / 39.0 / 78.4</code></td>
+<td align="right"><code>0.380</code></td>
+<td align="right"><code>27.5</code></td>
+<td align="right"><code>2.22°</code></td>
+<td align="right"><code>6.426</code></td>
+</tr>
+<tr>
+<td align="left"><code>B3 (0.35/0.50/+0.35)</code></td>
+<td align="right"><code>0.835</code></td>
+<td align="right"><code>+1.07</code></td>
+<td align="right"><code>0.128</code></td>
+<td align="right"><code>4.08x</code></td>
+<td align="right"><code>11.2 / 39.7 / 77.0</code></td>
+<td align="right"><code>0.366</code></td>
+<td align="right"><code>22.8</code></td>
+<td align="right"><code>0.81°</code></td>
+<td align="right"><code>4.979</code></td>
+</tr>
+<tr>
+<td align="left"><strong><code>B3-NightAdapt</code></strong></td>
+<td align="right"><code>0.836</code></td>
+<td align="right"><code>+1.03</code></td>
+<td align="right"><strong><code>0.126</code></strong></td>
+<td align="right"><strong><code>4.14x</code></strong></td>
+<td align="right"><code>11.1 / 39.4 / 76.4</code></td>
+<td align="right"><code>0.366</code></td>
+<td align="right"><code>22.7</code></td>
+<td align="right"><strong><code>0.81°</code></strong></td>
+<td align="right"><strong><code>4.949</code></strong></td>
+</tr>
+<tr>
+<td align="left"><strong><code>Leica (0.55/0.55/+0.30)</code></strong></td>
+<td align="right"><code>0.876</code></td>
+<td align="right"><code>+1.00</code></td>
+<td align="right"><code>0.144</code></td>
+<td align="right"><code>3.69x</code></td>
+<td align="right"><code>9.1 / 38.2 / 76.4</code></td>
+<td align="right"><code>0.367</code></td>
+<td align="right"><code>23.7</code></td>
+<td align="right"><code>1.28°</code></td>
+<td align="right"><code>5.047</code></td>
+</tr>
+<tr>
+<td align="left"><strong><code>NoLUT-B (0.85/0.65/+0.25)</code></strong></td>
+<td align="right"><code>0.945</code></td>
+<td align="right"><code>+0.90</code></td>
+<td align="right"><code>0.179</code></td>
+<td align="right"><code>3.09x</code></td>
+<td align="right"><code>5.3 / 36.0 / 75.6</code></td>
+<td align="right"><code>0.370</code></td>
+<td align="right"><code>25.4</code></td>
+<td align="right"><code>1.98°</code></td>
+<td align="right"><code>5.405</code></td>
+</tr>
+</tbody>
+</table>
+<p>Three findings drove the final three-tier architecture:</p>
+<ol>
+<li><strong>Decisive Hue Constancy Advantage</strong>: On <code>S10</code> (skin + red vest), <code>Default</code> shifts hue by <strong>3.92°</strong> vs. <strong>1.08°</strong> on <code>B3</code> (-72%); on <code>S12</code> (full-spectrum pens), <code>Default</code> shifts <code>2.13°</code> vs. <code>0.87°</code> on <code>B3</code>. Across all 13 scenes, mean <code>HueDeg</code> falls from <code>2.22°</code> to <code>0.81°</code> (-64%).</li>
+<li><strong><code>EV100</code> Night Adaptation (<code>B3-NightAdapt</code>)</strong>: On <code>S08</code> (<code>EV100 = 1.96</code>, ISO 1250), fixed <code>B3</code>’s <code>+0.35 EV</code> linear lift pushes <code>MidEV</code> to <code>+0.61 EV</code>, fogging dark night clouds. Applying a <math xmlns="http://www.w3.org/1998/Math/MathML"><msup><mi>C</mi><mn>1</mn></msup></math> cubic Hermite smoothstep over <code>EV100 ∈ [1.5, 5.0]</code> (<code>ltm: 0.50 -> 0.35</code>, <code>exposure: +0.35 -> +0.10 EV</code>) restores <code>S08</code>’s <code>MidEV</code> to <code>+0.24 EV</code>, cuts <code>WarpEV</code> to <code>0.052</code>, and drops <code>ShNois</code> by another 10% (<code>3.268 -> 2.931</code>), while every <code>EV100 >= 5.0</code> daylight/indoor scene stays identical to <code>B3</code>.</li>
+<li><strong>Decoupling Display Overlays &#x26; Unfiltered Captures</strong>:
+<ul>
+<li>Without a downstream film LUT (<code>simulation == nil</code>), raw <code>B3</code> leaves shadows lifted (<code>P05 = 11.2</code>). <strong><code>NoLUT-B</code> (<code>0.85 / 0.65 / +0.25 EV</code>)</strong> restores crisp blacks (<code>P05 = 5.3</code>) while cutting Apple default spatial HDR warp by <strong>19%</strong> (<code>0.222 -> 0.179</code>) and shadow noise by <strong>16%</strong> (<code>6.426 -> 5.405</code>).</li>
+<li>Near-linear display overlays (Leica LUX, Archetype III, <math xmlns="http://www.w3.org/1998/Math/MathML"><mrow><mi>γ</mi><mo>≈</mo><mn>0.93</mn><mtext>–</mtext><mn>1.13</mn></mrow></math>) use <strong><code>0.55 / 0.55 / +0.30 EV</code></strong>, tightening blacks (<code>P05: 8.2 -> 6.5</code>) while holding shadow crush at <code>6.52%</code>—half of Apple default’s <code>12.19%</code>.</li>
+</ul>
+</li>
+</ol>
+<p>The complete resolver lives inside the headless <code>EspressoCore</code> color package:</p>
+<pre class="astro-code astro-code-themes github-light-default github-dark-default" style="background-color:#ffffff;--shiki-dark-bg:#0d1117;color:#1f2328;--shiki-dark:#e6edf3; overflow-x: auto;" tabindex="0" data-language="swift"><code><span class="line"><span style="color:#6E7781;--shiki-dark:#8B949E">// Packages/EspressoCore/Sources/EspressoColor/Color/SceneRadiometryMath.swift</span></span>
+<span class="line"><span style="color:#CF222E;--shiki-dark:#FF7B72">public</span><span style="color:#CF222E;--shiki-dark:#FF7B72"> static</span><span style="color:#CF222E;--shiki-dark:#FF7B72"> func</span><span style="color:#8250DF;--shiki-dark:#D2A8FF"> resolveProRawToneParameters</span><span style="color:#1F2328;--shiki-dark:#E6EDF3">(</span></span>
+<span class="line"><span style="color:#8250DF;--shiki-dark:#D2A8FF">    intent</span><span style="color:#1F2328;--shiki-dark:#E6EDF3">: ProRawToneIntent,</span></span>
+<span class="line"><span style="color:#8250DF;--shiki-dark:#D2A8FF">    sceneEV100</span><span style="color:#1F2328;--shiki-dark:#E6EDF3">: </span><span style="color:#0550AE;--shiki-dark:#79C0FF">Float</span><span style="color:#CF222E;--shiki-dark:#FF7B72">?</span></span>
+<span class="line"><span style="color:#1F2328;--shiki-dark:#E6EDF3">) </span><span style="color:#CF222E;--shiki-dark:#FF7B72">-></span><span style="color:#1F2328;--shiki-dark:#E6EDF3"> ProRawToneParameters {</span></span>
+<span class="line"><span style="color:#CF222E;--shiki-dark:#FF7B72">    switch</span><span style="color:#1F2328;--shiki-dark:#E6EDF3"> intent {</span></span>
+<span class="line"><span style="color:#CF222E;--shiki-dark:#FF7B72">    case</span><span style="color:#1F2328;--shiki-dark:#E6EDF3"> .unfiltered</span><span style="color:#CF222E;--shiki-dark:#FF7B72">:</span></span>
+<span class="line"><span style="color:#CF222E;--shiki-dark:#FF7B72">        return</span><span style="color:#0550AE;--shiki-dark:#79C0FF"> ProRawToneParameters</span><span style="color:#1F2328;--shiki-dark:#E6EDF3">(</span></span>
+<span class="line"><span style="color:#0550AE;--shiki-dark:#79C0FF">            boostAmount</span><span style="color:#1F2328;--shiki-dark:#E6EDF3">: </span><span style="color:#0550AE;--shiki-dark:#79C0FF">0.85</span><span style="color:#1F2328;--shiki-dark:#E6EDF3">,</span></span>
+<span class="line"><span style="color:#0550AE;--shiki-dark:#79C0FF">            localToneMapAmount</span><span style="color:#1F2328;--shiki-dark:#E6EDF3">: </span><span style="color:#0550AE;--shiki-dark:#79C0FF">0.65</span><span style="color:#1F2328;--shiki-dark:#E6EDF3">,</span></span>
+<span class="line"><span style="color:#0550AE;--shiki-dark:#79C0FF">            exposureEV</span><span style="color:#1F2328;--shiki-dark:#E6EDF3">: </span><span style="color:#0550AE;--shiki-dark:#79C0FF">0.25</span></span>
+<span class="line"><span style="color:#1F2328;--shiki-dark:#E6EDF3">        )</span></span>
+<span class="line"><span style="color:#CF222E;--shiki-dark:#FF7B72">    case</span><span style="color:#1F2328;--shiki-dark:#E6EDF3"> .displayOverlay</span><span style="color:#CF222E;--shiki-dark:#FF7B72">:</span></span>
+<span class="line"><span style="color:#CF222E;--shiki-dark:#FF7B72">        return</span><span style="color:#0550AE;--shiki-dark:#79C0FF"> ProRawToneParameters</span><span style="color:#1F2328;--shiki-dark:#E6EDF3">(</span></span>
+<span class="line"><span style="color:#0550AE;--shiki-dark:#79C0FF">            boostAmount</span><span style="color:#1F2328;--shiki-dark:#E6EDF3">: </span><span style="color:#0550AE;--shiki-dark:#79C0FF">0.55</span><span style="color:#1F2328;--shiki-dark:#E6EDF3">,</span></span>
+<span class="line"><span style="color:#0550AE;--shiki-dark:#79C0FF">            localToneMapAmount</span><span style="color:#1F2328;--shiki-dark:#E6EDF3">: </span><span style="color:#0550AE;--shiki-dark:#79C0FF">0.55</span><span style="color:#1F2328;--shiki-dark:#E6EDF3">,</span></span>
+<span class="line"><span style="color:#0550AE;--shiki-dark:#79C0FF">            exposureEV</span><span style="color:#1F2328;--shiki-dark:#E6EDF3">: </span><span style="color:#0550AE;--shiki-dark:#79C0FF">0.30</span></span>
+<span class="line"><span style="color:#1F2328;--shiki-dark:#E6EDF3">        )</span></span>
+<span class="line"><span style="color:#CF222E;--shiki-dark:#FF7B72">    case</span><span style="color:#1F2328;--shiki-dark:#E6EDF3"> .filmSimulation</span><span style="color:#CF222E;--shiki-dark:#FF7B72">:</span></span>
+<span class="line"><span style="color:#CF222E;--shiki-dark:#FF7B72">        guard</span><span style="color:#CF222E;--shiki-dark:#FF7B72"> let</span><span style="color:#1F2328;--shiki-dark:#E6EDF3"> ev </span><span style="color:#CF222E;--shiki-dark:#FF7B72">=</span><span style="color:#1F2328;--shiki-dark:#E6EDF3"> sceneEV100, ev.</span><span style="color:#0550AE;--shiki-dark:#79C0FF">isFinite</span><span style="color:#CF222E;--shiki-dark:#FF7B72"> else</span><span style="color:#1F2328;--shiki-dark:#E6EDF3"> {</span></span>
+<span class="line"><span style="color:#CF222E;--shiki-dark:#FF7B72">            return</span><span style="color:#0550AE;--shiki-dark:#79C0FF"> ProRawToneParameters</span><span style="color:#1F2328;--shiki-dark:#E6EDF3">(</span></span>
+<span class="line"><span style="color:#0550AE;--shiki-dark:#79C0FF">                boostAmount</span><span style="color:#1F2328;--shiki-dark:#E6EDF3">: </span><span style="color:#0550AE;--shiki-dark:#79C0FF">0.35</span><span style="color:#1F2328;--shiki-dark:#E6EDF3">,</span></span>
+<span class="line"><span style="color:#0550AE;--shiki-dark:#79C0FF">                localToneMapAmount</span><span style="color:#1F2328;--shiki-dark:#E6EDF3">: </span><span style="color:#0550AE;--shiki-dark:#79C0FF">0.50</span><span style="color:#1F2328;--shiki-dark:#E6EDF3">,</span></span>
+<span class="line"><span style="color:#0550AE;--shiki-dark:#79C0FF">                exposureEV</span><span style="color:#1F2328;--shiki-dark:#E6EDF3">: </span><span style="color:#0550AE;--shiki-dark:#79C0FF">0.35</span></span>
+<span class="line"><span style="color:#1F2328;--shiki-dark:#E6EDF3">            )</span></span>
+<span class="line"><span style="color:#1F2328;--shiki-dark:#E6EDF3">        }</span></span>
+<span class="line"><span style="color:#CF222E;--shiki-dark:#FF7B72">        let</span><span style="color:#1F2328;--shiki-dark:#E6EDF3"> t </span><span style="color:#CF222E;--shiki-dark:#FF7B72">=</span><span style="color:#0550AE;--shiki-dark:#79C0FF"> min</span><span style="color:#1F2328;--shiki-dark:#E6EDF3">(</span><span style="color:#0550AE;--shiki-dark:#79C0FF">max</span><span style="color:#1F2328;--shiki-dark:#E6EDF3">((ev </span><span style="color:#CF222E;--shiki-dark:#FF7B72">-</span><span style="color:#0550AE;--shiki-dark:#79C0FF"> 1.5</span><span style="color:#1F2328;--shiki-dark:#E6EDF3">) </span><span style="color:#CF222E;--shiki-dark:#FF7B72">/</span><span style="color:#0550AE;--shiki-dark:#79C0FF"> 3.5</span><span style="color:#1F2328;--shiki-dark:#E6EDF3">, </span><span style="color:#0550AE;--shiki-dark:#79C0FF">0.0</span><span style="color:#1F2328;--shiki-dark:#E6EDF3">), </span><span style="color:#0550AE;--shiki-dark:#79C0FF">1.0</span><span style="color:#1F2328;--shiki-dark:#E6EDF3">)</span></span>
+<span class="line"><span style="color:#CF222E;--shiki-dark:#FF7B72">        let</span><span style="color:#1F2328;--shiki-dark:#E6EDF3"> w </span><span style="color:#CF222E;--shiki-dark:#FF7B72">=</span><span style="color:#1F2328;--shiki-dark:#E6EDF3"> t </span><span style="color:#CF222E;--shiki-dark:#FF7B72">*</span><span style="color:#1F2328;--shiki-dark:#E6EDF3"> t </span><span style="color:#CF222E;--shiki-dark:#FF7B72">*</span><span style="color:#1F2328;--shiki-dark:#E6EDF3"> (</span><span style="color:#0550AE;--shiki-dark:#79C0FF">3.0</span><span style="color:#CF222E;--shiki-dark:#FF7B72"> -</span><span style="color:#0550AE;--shiki-dark:#79C0FF"> 2.0</span><span style="color:#CF222E;--shiki-dark:#FF7B72"> *</span><span style="color:#1F2328;--shiki-dark:#E6EDF3"> t)</span></span>
+<span class="line"><span style="color:#CF222E;--shiki-dark:#FF7B72">        let</span><span style="color:#1F2328;--shiki-dark:#E6EDF3"> ltm </span><span style="color:#CF222E;--shiki-dark:#FF7B72">=</span><span style="color:#0550AE;--shiki-dark:#79C0FF"> 0.35</span><span style="color:#CF222E;--shiki-dark:#FF7B72"> +</span><span style="color:#1F2328;--shiki-dark:#E6EDF3"> (</span><span style="color:#0550AE;--shiki-dark:#79C0FF">0.50</span><span style="color:#CF222E;--shiki-dark:#FF7B72"> -</span><span style="color:#0550AE;--shiki-dark:#79C0FF"> 0.35</span><span style="color:#1F2328;--shiki-dark:#E6EDF3">) </span><span style="color:#CF222E;--shiki-dark:#FF7B72">*</span><span style="color:#1F2328;--shiki-dark:#E6EDF3"> w</span></span>
+<span class="line"><span style="color:#CF222E;--shiki-dark:#FF7B72">        let</span><span style="color:#1F2328;--shiki-dark:#E6EDF3"> exp </span><span style="color:#CF222E;--shiki-dark:#FF7B72">=</span><span style="color:#0550AE;--shiki-dark:#79C0FF"> 0.10</span><span style="color:#CF222E;--shiki-dark:#FF7B72"> +</span><span style="color:#1F2328;--shiki-dark:#E6EDF3"> (</span><span style="color:#0550AE;--shiki-dark:#79C0FF">0.35</span><span style="color:#CF222E;--shiki-dark:#FF7B72"> -</span><span style="color:#0550AE;--shiki-dark:#79C0FF"> 0.10</span><span style="color:#1F2328;--shiki-dark:#E6EDF3">) </span><span style="color:#CF222E;--shiki-dark:#FF7B72">*</span><span style="color:#1F2328;--shiki-dark:#E6EDF3"> w</span></span>
+<span class="line"><span style="color:#CF222E;--shiki-dark:#FF7B72">        return</span><span style="color:#0550AE;--shiki-dark:#79C0FF"> ProRawToneParameters</span><span style="color:#1F2328;--shiki-dark:#E6EDF3">(</span></span>
+<span class="line"><span style="color:#0550AE;--shiki-dark:#79C0FF">            boostAmount</span><span style="color:#1F2328;--shiki-dark:#E6EDF3">: </span><span style="color:#0550AE;--shiki-dark:#79C0FF">0.35</span><span style="color:#1F2328;--shiki-dark:#E6EDF3">,</span></span>
+<span class="line"><span style="color:#0550AE;--shiki-dark:#79C0FF">            localToneMapAmount</span><span style="color:#1F2328;--shiki-dark:#E6EDF3">: ltm,</span></span>
+<span class="line"><span style="color:#0550AE;--shiki-dark:#79C0FF">            exposureEV</span><span style="color:#1F2328;--shiki-dark:#E6EDF3">: exp</span></span>
+<span class="line"><span style="color:#1F2328;--shiki-dark:#E6EDF3">        )</span></span>
+<span class="line"><span style="color:#1F2328;--shiki-dark:#E6EDF3">    }</span></span>
+<span class="line"><span style="color:#1F2328;--shiki-dark:#E6EDF3">}</span></span></code></pre>
+<p>Upstream, <code>ProRawDevelopmentStrategy.resolveToneIntent(for:)</code> maps <code>nil -> .unfiltered</code>, <code>.leica -> .displayOverlay</code>, and all other film stocks to <code>.filmSimulation</code>.</p>
+<hr>
+<h2 id="6-operational-boundaries--references">6. Operational Boundaries &#x26; References</h2>
+<p>Three explicit constraints bound this calibration:</p>
+<ul>
+<li><strong>EXIF Radiometry Fallback</strong>: <code>B3-NightAdapt</code> computes <math xmlns="http://www.w3.org/1998/Math/MathML"><mrow><mi>E</mi><msub><mi>V</mi><mn>100</mn></msub><mo>=</mo><msub><mi mathvariant="normal">log</mi><mn>2</mn></msub><mo>(</mo><msup><mi>N</mi><mn>2</mn></msup><mo>/</mo><mi>t</mi><mo>)</mo><mo>-</mo><msub><mi mathvariant="normal">log</mi><mn>2</mn></msub><mo>(</mo><mtext>ISO</mtext><mo>/</mo><mn>100</mn><mo>)</mo></mrow></math>. If an imported DNG omits aperture, shutter, or ISO metadata, the resolver falls back safely to fixed <code>B3</code> (<code>0.35 / 0.50 / +0.35 EV</code>).</li>
+<li><strong>Separate Single-Frame Bayer Strategy</strong>: Single-frame Bayer CFA RAW lacks <code>ProfileGainTableMap</code> (<code>isLocalToneMapSupported == false</code>) and runs through <code>NativeBayerRawDevelopmentStrategy</code> with its own noise-aware boost (<code>0.12–0.25</code>) and adaptive shadow toe bias.</li>
+<li><strong>No Double Exposure Bias Injection</strong>: User <code>ExposureBiasValue</code> is already baked into hardware AE shutter/ISO during capture and is never re-injected into <code>CIRAWFilter.exposure</code>.</li>
+</ul>
+<h3 id="references--standards">References &#x26; Standards</h3>
+<ol>
+<li><strong>Apple Inc. (WWDC21 Session 10160)</strong> — <em>Capture and process ProRAW images</em>: ProRAW Linear DNG container, <code>BaselineExposure</code> anchoring, and <code>CIRAWFilter</code> linear extraction.</li>
+<li><strong>Apple Developer Documentation</strong> — <a href="https://developer.apple.com/documentation/coreimage/cirawfilter"><code>CIRAWFilter</code></a> (<code>boostAmount</code>, <code>localToneMapAmount</code>, <code>extendedDynamicRangeAmount</code>, <code>isGamutMappingEnabled</code>).</li>
+<li><strong>Adobe Inc.</strong> — <em>Digital Negative (DNG) Specification v1.6 (<code>ProfileGainTableMap</code>) &#x26; v1.7 / 1.7.1 (<code>ProfileGainTableMap2</code>, Tag <code>52544</code>)</em>.</li>
+<li><strong>AMPAS</strong> — <em>ACES 2.0 Output Transform</em> &#x26; Hellwig, L., &#x26; Fairchild, M. D. (2022), <em>Brightness, lightness, colorfulness, and chroma in CIECAM02 and CAM16</em>, Color Research &#x26; Application.</li>
+<li><strong>Hasinoff, S. W. et al. (ACM SIGGRAPH Asia 2016)</strong> — <em>Burst photography for high dynamic range and low-light imaging on mobile cameras</em>.</li>
+<li><strong>Paris, S., Hasinoff, S. W., &#x26; Kautz, J. (SIGGRAPH 2011)</strong> / <strong>Aubry, M. et al. (ACM TOG 2014)</strong> — <em>Local Laplacian Filters</em>.</li>
+<li><strong>Yeganeh, H., &#x26; Wang, Z. (IEEE TIP 2013)</strong> — <em>Objective Quality Assessment of Tone-Mapped Images (TMQI)</em>.</li>
+</ol>
+<hr>
+<h2 id="faq">FAQ</h2>
+<h3 id="why-does-feeding-cirawfilters-default-boost10-ltm10-directly-into-3d-film-luts-crush-shadows-and-flatten-lighting">Why does feeding CIRAWFilter’s default boost=1.0, ltm=1.0 directly into 3D film LUTs crush shadows and flatten lighting?</h3>
+<p>Apple’s default settings target ready-to-share Smart HDR rendering by baking 100% <code>ProfileGainTableMap</code> local lift and a display-referred S-curve before the LUT runs. Across 7 paired 48 MP ProRAW scenes, this compresses Pre-LUT <code>EDRMax</code> to 1.94x, drives <code>SpatialWarpEV</code> to 0.240 EV, and pushes <code>P90 C*</code> to 27.2. Stacking a film print LUT’s own S-curve on top triggers double compression, pushing deep shadow crush (<math xmlns="http://www.w3.org/1998/Math/MathML"><mrow><msup><mi>L</mi><mo>*</mo></msup><mo>&#x3C;</mo><mn>5</mn></mrow></math>) to 14.97% on <code>Genesis 5207</code> and 14.63% on <code>Fuji ClassicNeg</code>.</p>
+<h3 id="how-do-you-avoid-dark-flat-renders-when-lowering-localtonemapamount-without-locking-exposure-to-0-ev">How do you avoid dark, flat renders when lowering localToneMapAmount without locking exposure to 0 EV?</h3>
+<p>ProRAW intentionally underexposes linear frames by 1.0–1.5 EV to protect highlights and relies on <code>ProfileGainTableMap</code> to lift midtones. Keeping <code>exposure=0</code> while dialing down <code>boost</code> (<code>0.35 / 0.70</code>) drops effective gamma to 0.696 and cancels film LUT contrast, while raising both (<code>0.75 / 0.95</code>) recreates Smart HDR flattening. Replacing the midtone lift lost from lowering <code>ltm</code> (0.95 to 0.50) with a pure scalar linear gain (<code>exposure = +0.35 EV</code>) restores contrast and EDR headroom with zero added spatial warping.</p>
+<h3 id="why-does-b3-nightadapt-apply-a-c1-smoothstep-taper-over-ev100-in-15-50">Why does B3-NightAdapt apply a C1 smoothstep taper over EV100 in [1.5, 5.0]?</h3>
+<p>On a true night skyline (<code>EV100 = 1.96</code>, ISO 1250), fixed <code>B3</code> (<code>0.35 / 0.50 / +0.35 EV</code>) pushes midtone gain to +0.61 EV, lifting night clouds to gray and amplifying shadow noise. Tapering <code>ltm</code> from 0.50 to 0.35 and <code>exposure</code> from +0.35 to +0.10 EV via a <math xmlns="http://www.w3.org/1998/Math/MathML"><msup><mi>C</mi><mn>1</mn></msup></math> Hermite smoothstep brings night midtone gain back to +0.24 EV, cuts <code>SpatialWarpEV</code> to 0.052 EV, and reduces shadow HF noise (<code>ShNois</code>) by another 10%, while keeping all <code>EV100 >= 5.0</code> daylight and indoor scenes bit-identical to <code>B3</code>.</p>
+<h3 id="why-does-espresso-split-proraw-tone-parameters-into-three-downstream-intents">Why does Espresso split ProRAW tone parameters into three downstream intents?</h3>
+<p>Downstream consumers have distinct transfer curves: ACEScct and film print LUTs embed full S-curves (<math xmlns="http://www.w3.org/1998/Math/MathML"><mrow><mi>γ</mi><mo>=</mo><mn>1.09</mn><mtext>–</mtext><mn>1.67</mn></mrow></math>) and require a restrained <code>B3-NightAdapt</code> negative; display-referred overlay LUTs like Leica LUX are near-linear (<math xmlns="http://www.w3.org/1998/Math/MathML"><mrow><mi>γ</mi><mo>=</mo><mn>0.93</mn><mtext>–</mtext><mn>1.13</mn></mrow></math>) and need <code>0.55 / 0.55 / +0.30 EV</code> for solid blacks; unfiltered straight-out-of-camera ProRAW has no LUT to supply contrast, so <code>NoLUT-B</code> (<code>0.85 / 0.65 / +0.25 EV</code>) anchors crisp blacks (<code>P05 = 5.3</code>) while still cutting spatial HDR warp by 19% and shadow noise by 16% versus Apple defaults.</p></article><!-- Prev / Next Navigation --><nav class="mt-12 pt-6 border-t border-edge grid grid-cols-1 sm:grid-cols-2 gap-4"><a href="/en/blog/cross-camera-metamerism-analysis/" class="p-4 rounded-lg border border-edge hover:border-espresso-500 transition-colors"><span class="font-mono text-[10px] uppercase tracking-wider text-zinc-400">← Previous</span><div class="mt-1 text-xs sm:text-sm font-semibold text-zinc-900 dark:text-zinc-100 line-clamp-2">Cross-Camera Metamerism: Quantitative Colorimetric &amp; Visual Analysis</div></a><a href="/en/blog/ppocrv6-coreml-migration/" class="p-4 rounded-lg border border-edge hover:border-espresso-500 transition-colors sm:text-right"><span class="font-mono text-[10px] uppercase tracking-wider text-zinc-400">Next →</span><div class="mt-1 text-xs sm:text-sm font-semibold text-zinc-900 dark:text-zinc-100 line-clamp-2">Migrating PP-OCRv6 from ONNX Runtime to Apple Core ML: Graph Rewrites, Parity Audit, and Counterintuitive Tuning</div></a></nav></div><!-- Right Rail: Sticky TOC Minimap + Linked GitHub Repository Card --><div class="p-6 sm:p-7 bg-zinc-50/35 dark:bg-zinc-950"><div class="lg:sticky lg:top-20 flex flex-col gap-6 lg:max-h-[calc(100vh-6.5rem)] lg:overflow-y-auto"><aside data-toc-minimap aria-label="On This Page" class="flex flex-col gap-4 min-h-0 font-sans"><!-- Header & Live Scroll Progress --><div class="shrink-0 flex items-center justify-between border-b border-edge pb-2.5"><span class="font-mono text-[11px] font-semibold uppercase tracking-widest text-zinc-500 dark:text-zinc-400">On This Page</span><span data-toc-progress class="font-mono text-[10px] px-1.5 py-0.5 rounded border border-edge text-espresso-600 dark:text-espresso-400">0%</span></div><!-- ChanhDai Signature Proportional Minimap Scale Bars --><div class="shrink-0 p-3 rounded-lg border border-edge bg-zinc-50/70 dark:bg-zinc-900/40 space-y-1.5" aria-hidden="true"><div class="flex items-center justify-between font-mono text-[9px] uppercase tracking-wider text-zinc-400 mb-2"><span>TOC Minimap</span><span>22 SEC</span></div><div class="flex flex-col gap-1.5"><a href="#tldr-key-takeaways" data-toc-bar="tldr-key-takeaways" title="TL;DR: Key Takeaways" class="group/bar flex items-center py-0.5"><span style="width: 64%" class="block h-[2.5px] rounded-full transition-all duration-200 bg-espresso-500"></span></a><a href="#1-where-proraw-sits-in-espressos-dual-track-pipeline" data-toc-bar="1-where-proraw-sits-in-espressos-dual-track-pipeline" title="1. Where ProRAW Sits in Espresso’s Dual-Track Pipeline" class="group/bar flex items-center py-0.5"><span style="width: 92%" class="block h-[2.5px] rounded-full transition-all duration-200 bg-zinc-300 dark:bg-zinc-700 group-hover/bar:bg-zinc-500"></span></a><a href="#2-what-breaks-under-default-boost--10-ltm--10" data-toc-bar="2-what-breaks-under-default-boost--10-ltm--10" title="2. What Breaks Under Default boost = 1.0, ltm = 1.0" class="group/bar flex items-center py-0.5"><span style="width: 92%" class="block h-[2.5px] rounded-full transition-all duration-200 bg-zinc-300 dark:bg-zinc-700 group-hover/bar:bg-zinc-500"></span></a><a href="#21-physical-behavior-of-ltm-and-boost" data-toc-bar="21-physical-behavior-of-ltm-and-boost" title="2.1 Physical Behavior of ltm and boost" class="group/bar flex items-center py-0.5"><span style="width: 68%" class="block h-[2.5px] rounded-full transition-all duration-200 ml-3 bg-zinc-300 dark:bg-zinc-700 group-hover/bar:bg-zinc-500"></span></a><a href="#22-four-measured-failure-modes-under-10--10" data-toc-bar="22-four-measured-failure-modes-under-10--10" title="2.2 Four Measured Failure Modes Under 1.0 / 1.0" class="group/bar flex items-center py-0.5"><span style="width: 68%" class="block h-[2.5px] rounded-full transition-all duration-200 ml-3 bg-zinc-300 dark:bg-zinc-700 group-hover/bar:bg-zinc-500"></span></a><a href="#23-three-common-dead-end-parameter-traps" data-toc-bar="23-three-common-dead-end-parameter-traps" title="2.3 Three Common Dead-End Parameter Traps" class="group/bar flex items-center py-0.5"><span style="width: 68%" class="block h-[2.5px] rounded-full transition-all duration-200 ml-3 bg-zinc-300 dark:bg-zinc-700 group-hover/bar:bg-zinc-500"></span></a><a href="#3-four-layer-decoupled-benchmark-methodology" data-toc-bar="3-four-layer-decoupled-benchmark-methodology" title="3. Four-Layer Decoupled Benchmark Methodology" class="group/bar flex items-center py-0.5"><span style="width: 92%" class="block h-[2.5px] rounded-full transition-all duration-200 bg-zinc-300 dark:bg-zinc-700 group-hover/bar:bg-zinc-500"></span></a><a href="#31-objective-triangulated-reference--stratified-7-scene-set" data-toc-bar="31-objective-triangulated-reference--stratified-7-scene-set" title="3.1 Objective Triangulated Reference &amp; Stratified 7-Scene Set" class="group/bar flex items-center py-0.5"><span style="width: 68%" class="block h-[2.5px] rounded-full transition-all duration-200 ml-3 bg-zinc-300 dark:bg-zinc-700 group-hover/bar:bg-zinc-500"></span></a><a href="#32-three-lut-curve-archetypes" data-toc-bar="32-three-lut-curve-archetypes" title="3.2 Three LUT Curve Archetypes" class="group/bar flex items-center py-0.5"><span style="width: 68%" class="block h-[2.5px] rounded-full transition-all duration-200 ml-3 bg-zinc-300 dark:bg-zinc-700 group-hover/bar:bg-zinc-500"></span></a><a href="#33-core-metric-definitions" data-toc-bar="33-core-metric-definitions" title="3.3 Core Metric Definitions" class="group/bar flex items-center py-0.5"><span style="width: 64.8%" class="block h-[2.5px] rounded-full transition-all duration-200 ml-3 bg-zinc-300 dark:bg-zinc-700 group-hover/bar:bg-zinc-500"></span></a><a href="#4-seven-scene-benchmark-results--pareto-optimum-b3" data-toc-bar="4-seven-scene-benchmark-results--pareto-optimum-b3" title="4. Seven-Scene Benchmark Results &amp; Pareto Optimum B3" class="group/bar flex items-center py-0.5"><span style="width: 92%" class="block h-[2.5px] rounded-full transition-all duration-200 bg-zinc-300 dark:bg-zinc-700 group-hover/bar:bg-zinc-500"></span></a><a href="#41-pre-lut-linear-negative-comparison-7-scene-mean" data-toc-bar="41-pre-lut-linear-negative-comparison-7-scene-mean" title="4.1 Pre-LUT Linear Negative Comparison (7-Scene Mean)" class="group/bar flex items-center py-0.5"><span style="width: 68%" class="block h-[2.5px] rounded-full transition-all duration-200 ml-3 bg-zinc-300 dark:bg-zinc-700 group-hover/bar:bg-zinc-500"></span></a><a href="#42-post-lut-end-to-end-comparison-across-5-film-luts-7-scene-mean" data-toc-bar="42-post-lut-end-to-end-comparison-across-5-film-luts-7-scene-mean" title="4.2 Post-LUT End-to-End Comparison Across 5 Film LUTs (7-Scene Mean)" class="group/bar flex items-center py-0.5"><span style="width: 68%" class="block h-[2.5px] rounded-full transition-all duration-200 ml-3 bg-zinc-300 dark:bg-zinc-700 group-hover/bar:bg-zinc-500"></span></a><a href="#43-per-scene-stability-audit-genesis-5207" data-toc-bar="43-per-scene-stability-audit-genesis-5207" title="4.3 Per-Scene Stability Audit (Genesis 5207)" class="group/bar flex items-center py-0.5"><span style="width: 68%" class="block h-[2.5px] rounded-full transition-all duration-200 ml-3 bg-zinc-300 dark:bg-zinc-700 group-hover/bar:bg-zinc-500"></span></a><a href="#5-13-scene-extension--three-tier-intent-architecture" data-toc-bar="5-13-scene-extension--three-tier-intent-architecture" title="5. 13-Scene Extension &amp; Three-Tier Intent Architecture" class="group/bar flex items-center py-0.5"><span style="width: 92%" class="block h-[2.5px] rounded-full transition-all duration-200 bg-zinc-300 dark:bg-zinc-700 group-hover/bar:bg-zinc-500"></span></a><a href="#6-operational-boundaries--references" data-toc-bar="6-operational-boundaries--references" title="6. Operational Boundaries &amp; References" class="group/bar flex items-center py-0.5"><span style="width: 92%" class="block h-[2.5px] rounded-full transition-all duration-200 bg-zinc-300 dark:bg-zinc-700 group-hover/bar:bg-zinc-500"></span></a><a href="#references--standards" data-toc-bar="references--standards" title="References &amp; Standards" class="group/bar flex items-center py-0.5"><span style="width: 52.8%" class="block h-[2.5px] rounded-full transition-all duration-200 ml-3 bg-zinc-300 dark:bg-zinc-700 group-hover/bar:bg-zinc-500"></span></a><a href="#faq" data-toc-bar="faq" title="FAQ" class="group/bar flex items-center py-0.5"><span style="width: 58%" class="block h-[2.5px] rounded-full transition-all duration-200 bg-zinc-300 dark:bg-zinc-700 group-hover/bar:bg-zinc-500"></span></a><a href="#why-does-feeding-cirawfilters-default-boost10-ltm10-directly-into-3d-film-luts-crush-shadows-and-flatten-lighting" data-toc-bar="why-does-feeding-cirawfilters-default-boost10-ltm10-directly-into-3d-film-luts-crush-shadows-and-flatten-lighting" title="Why does feeding CIRAWFilter’s default boost=1.0, ltm=1.0 directly into 3D film LUTs crush shadows and flatten lighting?" class="group/bar flex items-center py-0.5"><span style="width: 68%" class="block h-[2.5px] rounded-full transition-all duration-200 ml-3 bg-zinc-300 dark:bg-zinc-700 group-hover/bar:bg-zinc-500"></span></a><a href="#how-do-you-avoid-dark-flat-renders-when-lowering-localtonemapamount-without-locking-exposure-to-0-ev" data-toc-bar="how-do-you-avoid-dark-flat-renders-when-lowering-localtonemapamount-without-locking-exposure-to-0-ev" title="How do you avoid dark, flat renders when lowering localToneMapAmount without locking exposure to 0 EV?" class="group/bar flex items-center py-0.5"><span style="width: 68%" class="block h-[2.5px] rounded-full transition-all duration-200 ml-3 bg-zinc-300 dark:bg-zinc-700 group-hover/bar:bg-zinc-500"></span></a><a href="#why-does-b3-nightadapt-apply-a-c1-smoothstep-taper-over-ev100-in-15-50" data-toc-bar="why-does-b3-nightadapt-apply-a-c1-smoothstep-taper-over-ev100-in-15-50" title="Why does B3-NightAdapt apply a C1 smoothstep taper over EV100 in [1.5, 5.0]?" class="group/bar flex items-center py-0.5"><span style="width: 68%" class="block h-[2.5px] rounded-full transition-all duration-200 ml-3 bg-zinc-300 dark:bg-zinc-700 group-hover/bar:bg-zinc-500"></span></a><a href="#why-does-espresso-split-proraw-tone-parameters-into-three-downstream-intents" data-toc-bar="why-does-espresso-split-proraw-tone-parameters-into-three-downstream-intents" title="Why does Espresso split ProRAW tone parameters into three downstream intents?" class="group/bar flex items-center py-0.5"><span style="width: 68%" class="block h-[2.5px] rounded-full transition-all duration-200 ml-3 bg-zinc-300 dark:bg-zinc-700 group-hover/bar:bg-zinc-500"></span></a></div></div><!-- Full Textual Section Links --><nav class="space-y-1 text-[12.5px] min-h-24 flex-1 max-h-[52vh] lg:max-h-none overflow-y-auto pr-1"><a href="#tldr-key-takeaways" data-toc-link="tldr-key-takeaways" class="block py-1.5 border-l-2 transition-colors leading-[1.45] text-pretty pl-3 font-medium border-espresso-500 text-zinc-950 dark:text-zinc-50">TL;DR: Key Takeaways</a><a href="#1-where-proraw-sits-in-espressos-dual-track-pipeline" data-toc-link="1-where-proraw-sits-in-espressos-dual-track-pipeline" class="block py-1.5 border-l-2 transition-colors leading-[1.45] text-pretty pl-3 font-medium border-transparent text-zinc-500 dark:text-zinc-400 hover:text-zinc-900 dark:hover:text-zinc-200 hover:border-zinc-300 dark:hover:border-zinc-700">1. Where ProRAW Sits in Espresso’s Dual-Track Pipeline</a><a href="#2-what-breaks-under-default-boost--10-ltm--10" data-toc-link="2-what-breaks-under-default-boost--10-ltm--10" class="block py-1.5 border-l-2 transition-colors leading-[1.45] text-pretty pl-3 font-medium border-transparent text-zinc-500 dark:text-zinc-400 hover:text-zinc-900 dark:hover:text-zinc-200 hover:border-zinc-300 dark:hover:border-zinc-700">2. What Breaks Under Default boost = 1.0, ltm = 1.0</a><a href="#21-physical-behavior-of-ltm-and-boost" data-toc-link="21-physical-behavior-of-ltm-and-boost" class="block py-1.5 border-l-2 transition-colors leading-[1.45] text-pretty pl-5 text-[12px] border-transparent text-zinc-500 dark:text-zinc-400 hover:text-zinc-900 dark:hover:text-zinc-200 hover:border-zinc-300 dark:hover:border-zinc-700">2.1 Physical Behavior of ltm and boost</a><a href="#22-four-measured-failure-modes-under-10--10" data-toc-link="22-four-measured-failure-modes-under-10--10" class="block py-1.5 border-l-2 transition-colors leading-[1.45] text-pretty pl-5 text-[12px] border-transparent text-zinc-500 dark:text-zinc-400 hover:text-zinc-900 dark:hover:text-zinc-200 hover:border-zinc-300 dark:hover:border-zinc-700">2.2 Four Measured Failure Modes Under 1.0 / 1.0</a><a href="#23-three-common-dead-end-parameter-traps" data-toc-link="23-three-common-dead-end-parameter-traps" class="block py-1.5 border-l-2 transition-colors leading-[1.45] text-pretty pl-5 text-[12px] border-transparent text-zinc-500 dark:text-zinc-400 hover:text-zinc-900 dark:hover:text-zinc-200 hover:border-zinc-300 dark:hover:border-zinc-700">2.3 Three Common Dead-End Parameter Traps</a><a href="#3-four-layer-decoupled-benchmark-methodology" data-toc-link="3-four-layer-decoupled-benchmark-methodology" class="block py-1.5 border-l-2 transition-colors leading-[1.45] text-pretty pl-3 font-medium border-transparent text-zinc-500 dark:text-zinc-400 hover:text-zinc-900 dark:hover:text-zinc-200 hover:border-zinc-300 dark:hover:border-zinc-700">3. Four-Layer Decoupled Benchmark Methodology</a><a href="#31-objective-triangulated-reference--stratified-7-scene-set" data-toc-link="31-objective-triangulated-reference--stratified-7-scene-set" class="block py-1.5 border-l-2 transition-colors leading-[1.45] text-pretty pl-5 text-[12px] border-transparent text-zinc-500 dark:text-zinc-400 hover:text-zinc-900 dark:hover:text-zinc-200 hover:border-zinc-300 dark:hover:border-zinc-700">3.1 Objective Triangulated Reference &amp; Stratified 7-Scene Set</a><a href="#32-three-lut-curve-archetypes" data-toc-link="32-three-lut-curve-archetypes" class="block py-1.5 border-l-2 transition-colors leading-[1.45] text-pretty pl-5 text-[12px] border-transparent text-zinc-500 dark:text-zinc-400 hover:text-zinc-900 dark:hover:text-zinc-200 hover:border-zinc-300 dark:hover:border-zinc-700">3.2 Three LUT Curve Archetypes</a><a href="#33-core-metric-definitions" data-toc-link="33-core-metric-definitions" class="block py-1.5 border-l-2 transition-colors leading-[1.45] text-pretty pl-5 text-[12px] border-transparent text-zinc-500 dark:text-zinc-400 hover:text-zinc-900 dark:hover:text-zinc-200 hover:border-zinc-300 dark:hover:border-zinc-700">3.3 Core Metric Definitions</a><a href="#4-seven-scene-benchmark-results--pareto-optimum-b3" data-toc-link="4-seven-scene-benchmark-results--pareto-optimum-b3" class="block py-1.5 border-l-2 transition-colors leading-[1.45] text-pretty pl-3 font-medium border-transparent text-zinc-500 dark:text-zinc-400 hover:text-zinc-900 dark:hover:text-zinc-200 hover:border-zinc-300 dark:hover:border-zinc-700">4. Seven-Scene Benchmark Results &amp; Pareto Optimum B3</a><a href="#41-pre-lut-linear-negative-comparison-7-scene-mean" data-toc-link="41-pre-lut-linear-negative-comparison-7-scene-mean" class="block py-1.5 border-l-2 transition-colors leading-[1.45] text-pretty pl-5 text-[12px] border-transparent text-zinc-500 dark:text-zinc-400 hover:text-zinc-900 dark:hover:text-zinc-200 hover:border-zinc-300 dark:hover:border-zinc-700">4.1 Pre-LUT Linear Negative Comparison (7-Scene Mean)</a><a href="#42-post-lut-end-to-end-comparison-across-5-film-luts-7-scene-mean" data-toc-link="42-post-lut-end-to-end-comparison-across-5-film-luts-7-scene-mean" class="block py-1.5 border-l-2 transition-colors leading-[1.45] text-pretty pl-5 text-[12px] border-transparent text-zinc-500 dark:text-zinc-400 hover:text-zinc-900 dark:hover:text-zinc-200 hover:border-zinc-300 dark:hover:border-zinc-700">4.2 Post-LUT End-to-End Comparison Across 5 Film LUTs (7-Scene Mean)</a><a href="#43-per-scene-stability-audit-genesis-5207" data-toc-link="43-per-scene-stability-audit-genesis-5207" class="block py-1.5 border-l-2 transition-colors leading-[1.45] text-pretty pl-5 text-[12px] border-transparent text-zinc-500 dark:text-zinc-400 hover:text-zinc-900 dark:hover:text-zinc-200 hover:border-zinc-300 dark:hover:border-zinc-700">4.3 Per-Scene Stability Audit (Genesis 5207)</a><a href="#5-13-scene-extension--three-tier-intent-architecture" data-toc-link="5-13-scene-extension--three-tier-intent-architecture" class="block py-1.5 border-l-2 transition-colors leading-[1.45] text-pretty pl-3 font-medium border-transparent text-zinc-500 dark:text-zinc-400 hover:text-zinc-900 dark:hover:text-zinc-200 hover:border-zinc-300 dark:hover:border-zinc-700">5. 13-Scene Extension &amp; Three-Tier Intent Architecture</a><a href="#6-operational-boundaries--references" data-toc-link="6-operational-boundaries--references" class="block py-1.5 border-l-2 transition-colors leading-[1.45] text-pretty pl-3 font-medium border-transparent text-zinc-500 dark:text-zinc-400 hover:text-zinc-900 dark:hover:text-zinc-200 hover:border-zinc-300 dark:hover:border-zinc-700">6. Operational Boundaries &amp; References</a><a href="#references--standards" data-toc-link="references--standards" class="block py-1.5 border-l-2 transition-colors leading-[1.45] text-pretty pl-5 text-[12px] border-transparent text-zinc-500 dark:text-zinc-400 hover:text-zinc-900 dark:hover:text-zinc-200 hover:border-zinc-300 dark:hover:border-zinc-700">References &amp; Standards</a><a href="#faq" data-toc-link="faq" class="block py-1.5 border-l-2 transition-colors leading-[1.45] text-pretty pl-3 font-medium border-transparent text-zinc-500 dark:text-zinc-400 hover:text-zinc-900 dark:hover:text-zinc-200 hover:border-zinc-300 dark:hover:border-zinc-700">FAQ</a><a href="#why-does-feeding-cirawfilters-default-boost10-ltm10-directly-into-3d-film-luts-crush-shadows-and-flatten-lighting" data-toc-link="why-does-feeding-cirawfilters-default-boost10-ltm10-directly-into-3d-film-luts-crush-shadows-and-flatten-lighting" class="block py-1.5 border-l-2 transition-colors leading-[1.45] text-pretty pl-5 text-[12px] border-transparent text-zinc-500 dark:text-zinc-400 hover:text-zinc-900 dark:hover:text-zinc-200 hover:border-zinc-300 dark:hover:border-zinc-700">Why does feeding CIRAWFilter’s default boost=1.0, ltm=1.0 directly into 3D film LUTs crush shadows and flatten lighting?</a><a href="#how-do-you-avoid-dark-flat-renders-when-lowering-localtonemapamount-without-locking-exposure-to-0-ev" data-toc-link="how-do-you-avoid-dark-flat-renders-when-lowering-localtonemapamount-without-locking-exposure-to-0-ev" class="block py-1.5 border-l-2 transition-colors leading-[1.45] text-pretty pl-5 text-[12px] border-transparent text-zinc-500 dark:text-zinc-400 hover:text-zinc-900 dark:hover:text-zinc-200 hover:border-zinc-300 dark:hover:border-zinc-700">How do you avoid dark, flat renders when lowering localToneMapAmount without locking exposure to 0 EV?</a><a href="#why-does-b3-nightadapt-apply-a-c1-smoothstep-taper-over-ev100-in-15-50" data-toc-link="why-does-b3-nightadapt-apply-a-c1-smoothstep-taper-over-ev100-in-15-50" class="block py-1.5 border-l-2 transition-colors leading-[1.45] text-pretty pl-5 text-[12px] border-transparent text-zinc-500 dark:text-zinc-400 hover:text-zinc-900 dark:hover:text-zinc-200 hover:border-zinc-300 dark:hover:border-zinc-700">Why does B3-NightAdapt apply a C1 smoothstep taper over EV100 in [1.5, 5.0]?</a><a href="#why-does-espresso-split-proraw-tone-parameters-into-three-downstream-intents" data-toc-link="why-does-espresso-split-proraw-tone-parameters-into-three-downstream-intents" class="block py-1.5 border-l-2 transition-colors leading-[1.45] text-pretty pl-5 text-[12px] border-transparent text-zinc-500 dark:text-zinc-400 hover:text-zinc-900 dark:hover:text-zinc-200 hover:border-zinc-300 dark:hover:border-zinc-700">Why does Espresso split ProRAW tone parameters into three downstream intents?</a></nav></aside><div class="shrink-0 p-4 rounded-lg border border-edge bg-white dark:bg-zinc-900/40 space-y-2.5"><div class="flex items-center justify-between font-mono text-[10px] uppercase tracking-wider text-zinc-400"><span>Project</span><span>iOS · App Store</span></div><div class="flex items-center gap-2.5"><img src="/images/apps/espresso.png" alt="Espresso — True Color Film Cam" width="32" height="32" loading="lazy" class="w-8 h-8 rounded-lg border border-edge shrink-0 object-cover"><a href="/en/apps/espresso/" class="block text-sm font-bold text-zinc-900 dark:text-zinc-100 hover:text-espresso-500 transition-colors truncate">Espresso — True Color Film Cam</a></div><p class="text-xs text-zinc-500 dark:text-zinc-400 leading-relaxed">Real-time Metal 3D LUT film-simulation camera with scene-referred Bayer RAW development</p><div class="pt-1 flex items-center justify-between font-mono text-[11px]"><span class="inline-flex items-center gap-1.5 text-zinc-500"><span class="w-2 h-2 rounded-full" style="background-color: #F05138;"></span>Swift · v1.7.18</span><a href="https://apps.apple.com/us/app/espresso-true-color-film-cam/id6802915035" target="_blank" rel="noopener noreferrer" class="text-espresso-600 dark:text-espresso-400 hover:underline">App Store ↗</a></div></div></div></div></div><div id="espresso-lightbox-modal" role="dialog" aria-modal="true" aria-hidden="true" class="fixed inset-0 z-50 hidden flex-col justify-between bg-[#070a12]/92 backdrop-blur-2xl select-none opacity-0 transition-opacity duration-200 ease-out"><!-- Top Floating Glass HUD --><header class="relative z-20 flex items-center justify-between gap-3 px-4 sm:px-6 py-3.5 border-b border-white/[0.08] bg-zinc-950/55 backdrop-blur-md"><div class="flex items-center gap-3 min-w-0"><span id="espresso-lightbox-counter" class="hidden sm:inline-flex items-center px-2 py-0.5 rounded-md bg-white/[0.07] border border-white/10 font-mono text-[11px] text-zinc-200 tabular-nums shrink-0">01 / 01</span><span id="espresso-lightbox-spec" class="font-mono text-[11px] text-espresso-400 truncate">FIG · BLUEPRINT INSPECTOR</span><span id="espresso-lightbox-dims" class="hidden md:inline-flex font-mono text-[10.5px] text-zinc-400 shrink-0 tabular-nums"></span></div><!-- Zoom & Action Toolbar --><div class="flex items-center gap-1.5 shrink-0"><div class="hidden sm:inline-flex items-center p-0.5 rounded-lg border border-white/10 bg-white/[0.05] font-mono text-[11px] text-zinc-300"><button type="button" id="espresso-lightbox-zoom-out" title="Zoom out (-)" aria-label="Zoom out" class="w-7 h-7 inline-flex items-center justify-center rounded-md hover:bg-white/10 hover:text-white transition-colors cursor-pointer">−</button><button type="button" id="espresso-lightbox-zoom-reset" title="Reset zoom (0)" class="min-w-[46px] h-7 px-2 inline-flex items-center justify-center rounded-md hover:bg-white/10 hover:text-white transition-colors cursor-pointer tabular-nums">Fit</button><button type="button" id="espresso-lightbox-zoom-in" title="Zoom in (+)" aria-label="Zoom in" class="w-7 h-7 inline-flex items-center justify-center rounded-md hover:bg-white/10 hover:text-white transition-colors cursor-pointer">+</button></div><a id="espresso-lightbox-raw" href="#" target="_blank" rel="noopener noreferrer" title="Open original image" aria-label="Open original image" class="w-8 h-8 inline-flex items-center justify-center rounded-lg border border-white/10 bg-white/[0.05] text-zinc-300 hover:bg-white/12 hover:text-white transition-colors"><svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 3h6v6"></path><path d="M10 14 21 3"></path><path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"></path></svg></a><button type="button" id="espresso-lightbox-close" title="Close (ESC)" aria-label="Close lightbox" class="inline-flex items-center gap-1.5 h-8 px-3 rounded-lg border border-white/12 bg-white/[0.07] text-zinc-100 hover:bg-white/15 font-mono text-[11px] transition-colors cursor-pointer"><svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 6 6 18"></path><path d="m6 6 12 12"></path></svg><span class="hidden sm:inline">ESC</span></button></div></header><!-- Center Stage --><div id="espresso-lightbox-stage" class="relative flex-1 min-h-0 flex items-center justify-center overflow-hidden px-4 sm:px-16 py-4"><!-- Prev Button --><button type="button" id="espresso-lightbox-prev" aria-label="Previous image" class="hidden absolute left-3 sm:left-5 z-20 w-10 h-10 rounded-full border border-white/12 bg-zinc-950/70 backdrop-blur-md text-zinc-200 hover:text-white hover:bg-zinc-900 hover:border-white/25 items-center justify-center transition-all cursor-pointer shadow-lg"><svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m15 18-6-6 6-6"></path></svg></button><!-- Image Frame --><div id="espresso-lightbox-viewport" class="relative max-w-full max-h-full flex items-center justify-center transition-transform duration-200 ease-out origin-center"><img id="espresso-lightbox-img" src="" alt="" draggable="false" class="max-w-[92vw] sm:max-w-[84vw] max-h-[68vh] sm:max-h-[72vh] w-auto h-auto object-contain rounded-xl ring-1 ring-white/15 shadow-[0_28px_90px_-18px_rgba(0,0,0,0.85)] bg-white cursor-zoom-in transition-[opacity,transform] duration-200 ease-out"></div><!-- Next Button --><button type="button" id="espresso-lightbox-next" aria-label="Next image" class="hidden absolute right-3 sm:right-5 z-20 w-10 h-10 rounded-full border border-white/12 bg-zinc-950/70 backdrop-blur-md text-zinc-200 hover:text-white hover:bg-zinc-900 hover:border-white/25 items-center justify-center transition-all cursor-pointer shadow-lg"><svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9 18 6-6-6-6"></path></svg></button></div><!-- Bottom Caption & Filmstrip Dock --><footer class="relative z-20 px-4 sm:px-6 pb-4 pt-2.5 border-t border-white/[0.08] bg-zinc-950/60 backdrop-blur-md flex flex-col items-center gap-2.5"><p id="espresso-lightbox-caption" class="text-xs sm:text-[13px] text-zinc-200 text-center max-w-3xl leading-relaxed line-clamp-2"></p><div id="espresso-lightbox-thumbs" class="hidden items-center gap-2 overflow-x-auto max-w-full py-0.5 px-1"></div></footer></div><script type="module" src="/_astro/DaiLightbox.astro_astro_type_script_index_0_lang.AMEr5jet.js"></script></div><div class="flex-1"></div><!-- Minimalist Site Footer --><footer class="mt-[-1px] screen-line-top bg-slate-50/50 dark:bg-[#090d16] px-6 py-6"><div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4 text-xs text-zinc-500 dark:text-zinc-400"><!-- Brand & Copyright --><div class="flex flex-wrap items-center gap-2"><a href="/en/" class="group inline-flex items-center"><span class="inline-flex items-center gap-1.5"><!-- Minimalist 2x2 Bit-Matrix Mark: 3 solid bytes + 1 lifted accent bite --><svg viewBox="0 0 22 22" fill="none" aria-hidden="true" class="shrink-0 text-slate-900 dark:text-slate-100 w-3.5 h-3.5"><rect x="2" y="4" width="7" height="7" rx="1.8" fill="currentColor"></rect><rect x="2" y="13" width="7" height="7" rx="1.8" fill="currentColor"></rect><rect x="11" y="13" width="7" height="7" rx="1.8" fill="currentColor"></rect><rect x="13" y="2" width="7" height="7" rx="1.8" class="fill-espresso-500 dark:fill-espresso-400 transition-transform duration-200 ease-out group-hover:-translate-x-[1.5px] group-hover:translate-y-[1.5px]"></rect></svg><!-- Typographic Wordmark: Bold/Medium contrast + Precision Monospace LAB badge --><span class="inline-flex items-baseline leading-none select-none font-sans text-[13px] tracking-[-0.03em]"><span class="font-bold text-zinc-950 dark:text-zinc-50">Bites</span><span class="font-medium text-zinc-500 dark:text-zinc-400 group-hover:text-zinc-800 dark:group-hover:text-zinc-200 transition-colors">Bytes</span></span><span class="inline-flex items-center font-mono font-semibold uppercase leading-none rounded-[5px] border border-espresso-500/35 bg-espresso-500/[0.07] dark:bg-espresso-400/10 text-espresso-600 dark:text-espresso-400 text-[8.5px] tracking-[0.1em] px-1 py-[2px]">LAB</span></span></a><span class="text-zinc-300 dark:text-zinc-700">·</span><span>Indie Dev &amp; Tech</span><span class="text-zinc-300 dark:text-zinc-700">·</span><span>© 2026 MIT &amp; CC BY 4.0</span></div><!-- Related Links (GitHub, Navigation, llms.txt, RSS) --><nav aria-label="Footer" class="flex flex-wrap items-center gap-x-5 gap-y-2 font-mono text-[11.5px]"><a href="https://github.com/twn39" target="_blank" rel="noopener noreferrer" class="text-zinc-600 dark:text-zinc-400 hover:text-zinc-950 dark:hover:text-white transition-colors">github.com/twn39</a><a href="/en/projects/" class="text-zinc-600 dark:text-zinc-400 hover:text-zinc-950 dark:hover:text-white transition-colors font-sans text-xs">Open Source</a><a href="/en/closed-source/" class="text-zinc-600 dark:text-zinc-400 hover:text-zinc-950 dark:hover:text-white transition-colors font-sans text-xs">Closed Source</a><a href="/en/blog/" class="text-zinc-600 dark:text-zinc-400 hover:text-zinc-950 dark:hover:text-white transition-colors font-sans text-xs">Blog</a><a href="/llms.txt" class="text-zinc-600 dark:text-zinc-400 hover:text-espresso-600 dark:hover:text-espresso-400 transition-colors">llms.txt</a><a href="/llms-full.txt" class="text-zinc-600 dark:text-zinc-400 hover:text-espresso-600 dark:hover:text-espresso-400 transition-colors">llms-full.txt</a><a href="/en/rss.xml" class="text-zinc-600 dark:text-zinc-400 hover:text-zinc-950 dark:hover:text-white transition-colors">RSS</a></nav></div></footer></main><!-- Global Search Command Palette --><div id="espresso-search-modal" role="dialog" aria-modal="true" aria-hidden="true" class="fixed inset-0 z-50 hidden items-start justify-center pt-[12vh] px-4 bg-zinc-950/75 backdrop-blur-xs"><div class="w-full max-w-xl rounded-xl border border-edge bg-white dark:bg-zinc-950 shadow-2xl overflow-hidden"><div class="px-4 py-3 border-b border-edge flex items-center gap-3"><span class="font-mono text-xs text-espresso-500">⌘K</span><input id="espresso-search-input" type="search" autocomplete="off" placeholder="Search repositories, technical essays, or tags..." class="w-full bg-transparent text-sm text-zinc-900 dark:text-zinc-100 placeholder:text-zinc-400 focus:outline-none"><button type="button" id="espresso-search-close" class="font-mono text-[10px] px-2 py-1 rounded border border-edge text-zinc-400 hover:text-zinc-700 dark:hover:text-zinc-200 cursor-pointer shrink-0">ESC to close</button></div><div id="espresso-search-results" class="max-h-80 overflow-y-auto divide-y divide-edge"><a href="/en/projects/#pylibheif" data-search-item data-search-haystack="pylibheif high-performance python bindings for libheif (heic / avif / jpeg2000) via nanobind python twn39/pylibheif" class="block px-4 py-3 hover:bg-zinc-50 dark:hover:bg-zinc-900/70 transition-colors"><div class="flex items-center justify-between gap-2"><span class="text-xs sm:text-sm font-medium text-zinc-900 dark:text-zinc-100 truncate">pylibheif</span><span class="font-mono text-[10px] px-1.5 py-0.5 rounded border border-zinc-200 dark:border-zinc-800 text-zinc-400 shrink-0">Open Source</span></div><p class="mt-0.5 text-xs text-zinc-500 dark:text-zinc-400 truncate">High-performance Python bindings for libheif (HEIC / AVIF / JPEG2000) via nanobind</p></a><a href="/en/projects/#pyopenxlsx" data-search-item data-search-haystack="pyopenxlsx high-throughput python excel (.xlsx) binding powered by the openxlsx-nx c++ kernel python twn39/pyopenxlsx" class="block px-4 py-3 hover:bg-zinc-50 dark:hover:bg-zinc-900/70 transition-colors"><div class="flex items-center justify-between gap-2"><span class="text-xs sm:text-sm font-medium text-zinc-900 dark:text-zinc-100 truncate">pyopenxlsx</span><span class="font-mono text-[10px] px-1.5 py-0.5 rounded border border-zinc-200 dark:border-zinc-800 text-zinc-400 shrink-0">Open Source</span></div><p class="mt-0.5 text-xs text-zinc-500 dark:text-zinc-400 truncate">High-throughput Python Excel (.xlsx) binding powered by the OpenXLSX-NX C++ kernel</p></a><a href="/en/projects/#codegraph-gen" data-search-item data-search-haystack="codegraph-gen multi-language static codebase knowledge graph compiler built for ai coding agents python twn39/codegraph-gen" class="block px-4 py-3 hover:bg-zinc-50 dark:hover:bg-zinc-900/70 transition-colors"><div class="flex items-center justify-between gap-2"><span class="text-xs sm:text-sm font-medium text-zinc-900 dark:text-zinc-100 truncate">codegraph-gen</span><span class="font-mono text-[10px] px-1.5 py-0.5 rounded border border-zinc-200 dark:border-zinc-800 text-zinc-400 shrink-0">Open Source</span></div><p class="mt-0.5 text-xs text-zinc-500 dark:text-zinc-400 truncate">Multi-language static codebase knowledge graph compiler built for AI Coding Agents</p></a><a href="/en/projects/#yt-dlp-qt-gui" data-search-item data-search-haystack="yt-dlp-qt-gui lightweight, modern cross-platform desktop client built on pyside6 and yt-dlp python twn39/yt-dlp-qt-gui" class="block px-4 py-3 hover:bg-zinc-50 dark:hover:bg-zinc-900/70 transition-colors"><div class="flex items-center justify-between gap-2"><span class="text-xs sm:text-sm font-medium text-zinc-900 dark:text-zinc-100 truncate">yt-dlp-qt-gui</span><span class="font-mono text-[10px] px-1.5 py-0.5 rounded border border-zinc-200 dark:border-zinc-800 text-zinc-400 shrink-0">Open Source</span></div><p class="mt-0.5 text-xs text-zinc-500 dark:text-zinc-400 truncate">Lightweight, modern cross-platform desktop client built on PySide6 and yt-dlp</p></a><a href="/en/projects/#openxlsx-nx" data-search-item data-search-haystack="openxlsx-nx next-generation security-hardened c++17 library for high-speed .xlsx processing c++ twn39/openxlsx-nx" class="block px-4 py-3 hover:bg-zinc-50 dark:hover:bg-zinc-900/70 transition-colors"><div class="flex items-center justify-between gap-2"><span class="text-xs sm:text-sm font-medium text-zinc-900 dark:text-zinc-100 truncate">OpenXLSX-NX</span><span class="font-mono text-[10px] px-1.5 py-0.5 rounded border border-zinc-200 dark:border-zinc-800 text-zinc-400 shrink-0">Open Source</span></div><p class="mt-0.5 text-xs text-zinc-500 dark:text-zinc-400 truncate">Next-generation security-hardened C++17 library for high-speed .xlsx processing</p></a><a href="/en/projects/#tex2math" data-search-item data-search-haystack="tex2math blazing-fast, zero-copy rust compiler &amp; cli converting latex math to native mathml rust twn39/tex2math" class="block px-4 py-3 hover:bg-zinc-50 dark:hover:bg-zinc-900/70 transition-colors"><div class="flex items-center justify-between gap-2"><span class="text-xs sm:text-sm font-medium text-zinc-900 dark:text-zinc-100 truncate">tex2math</span><span class="font-mono text-[10px] px-1.5 py-0.5 rounded border border-zinc-200 dark:border-zinc-800 text-zinc-400 shrink-0">Open Source</span></div><p class="mt-0.5 text-xs text-zinc-500 dark:text-zinc-400 truncate">Blazing-fast, zero-copy Rust compiler &amp; CLI converting LaTeX math to native MathML</p></a><a href="/en/apps/docscanner/" data-search-item data-search-haystack="docscanner 100% offline on-device ai document scanner uniting 10 local coreml models for page flattening, shadow &amp; handwriting removal, 50-language ocr, and docx/xlsx/latex export swift ios app store · id 6846714280" class="block px-4 py-3 hover:bg-zinc-50 dark:hover:bg-zinc-900/70 transition-colors"><div class="flex items-center justify-between gap-2"><span class="text-xs sm:text-sm font-medium text-zinc-900 dark:text-zinc-100 truncate">DocScanner</span><span class="font-mono text-[10px] px-1.5 py-0.5 rounded border border-zinc-200 dark:border-zinc-800 text-zinc-400 shrink-0">Closed Source</span></div><p class="mt-0.5 text-xs text-zinc-500 dark:text-zinc-400 truncate">100% offline on-device AI document scanner uniting 10 local CoreML models for page flattening, shadow &amp; handwriting removal, 50-language OCR, and DOCX/XLSX/LaTeX export</p></a><a href="/en/apps/corehud/" data-search-item data-search-haystack="corehud ultra-lightweight macos floating desktop &amp; menu bar hardware monitor powered by swift 6 and a zero-allocation rust telemetry core swift macos app store · id 6842302319" class="block px-4 py-3 hover:bg-zinc-50 dark:hover:bg-zinc-900/70 transition-colors"><div class="flex items-center justify-between gap-2"><span class="text-xs sm:text-sm font-medium text-zinc-900 dark:text-zinc-100 truncate">CoreHUD</span><span class="font-mono text-[10px] px-1.5 py-0.5 rounded border border-zinc-200 dark:border-zinc-800 text-zinc-400 shrink-0">Closed Source</span></div><p class="mt-0.5 text-xs text-zinc-500 dark:text-zinc-400 truncate">Ultra-lightweight macOS floating desktop &amp; menu bar hardware monitor powered by Swift 6 and a zero-allocation Rust telemetry core</p></a><a href="/en/apps/espresso/" data-search-item data-search-haystack="espresso real-time metal 3d lut film-simulation camera with scene-referred bayer raw development swift ios app store · id 6802915035" class="block px-4 py-3 hover:bg-zinc-50 dark:hover:bg-zinc-900/70 transition-colors"><div class="flex items-center justify-between gap-2"><span class="text-xs sm:text-sm font-medium text-zinc-900 dark:text-zinc-100 truncate">Espresso</span><span class="font-mono text-[10px] px-1.5 py-0.5 rounded border border-zinc-200 dark:border-zinc-800 text-zinc-400 shrink-0">Closed Source</span></div><p class="mt-0.5 text-xs text-zinc-500 dark:text-zinc-400 truncate">Real-time Metal 3D LUT film-simulation camera with scene-referred Bayer RAW development</p></a><a href="/en/apps/fangcun/" data-search-item data-search-haystack="fangcun vintage stamp camera combining procedural perforation geometry, cjk fts5 &amp; cloudkit sync swift ios app store · id 6795181081" class="block px-4 py-3 hover:bg-zinc-50 dark:hover:bg-zinc-900/70 transition-colors"><div class="flex items-center justify-between gap-2"><span class="text-xs sm:text-sm font-medium text-zinc-900 dark:text-zinc-100 truncate">Fangcun</span><span class="font-mono text-[10px] px-1.5 py-0.5 rounded border border-zinc-200 dark:border-zinc-800 text-zinc-400 shrink-0">Closed Source</span></div><p class="mt-0.5 text-xs text-zinc-500 dark:text-zinc-400 truncate">Vintage stamp camera combining procedural perforation geometry, CJK FTS5 &amp; CloudKit sync</p></a><a href="/en/apps/cappuccino/" data-search-item data-search-haystack="cappuccino menu-bar macos capture, scroll-stitching, ocr &amp; ai suite built in pure programmatic appkit swift macos mac app store · id 6792465311" class="block px-4 py-3 hover:bg-zinc-50 dark:hover:bg-zinc-900/70 transition-colors"><div class="flex items-center justify-between gap-2"><span class="text-xs sm:text-sm font-medium text-zinc-900 dark:text-zinc-100 truncate">Cappuccino</span><span class="font-mono text-[10px] px-1.5 py-0.5 rounded border border-zinc-200 dark:border-zinc-800 text-zinc-400 shrink-0">Closed Source</span></div><p class="mt-0.5 text-xs text-zinc-500 dark:text-zinc-400 truncate">Menu-bar macOS capture, scroll-stitching, OCR &amp; AI suite built in pure programmatic AppKit</p></a><a href="/en/apps/symmath/" data-search-item data-search-haystack="symmath native apple computer algebra system powered by swift-c++ interop, symengine &amp; latex typesetting swift ios &amp; macos app store · id 6765642699" class="block px-4 py-3 hover:bg-zinc-50 dark:hover:bg-zinc-900/70 transition-colors"><div class="flex items-center justify-between gap-2"><span class="text-xs sm:text-sm font-medium text-zinc-900 dark:text-zinc-100 truncate">SymMath</span><span class="font-mono text-[10px] px-1.5 py-0.5 rounded border border-zinc-200 dark:border-zinc-800 text-zinc-400 shrink-0">Closed Source</span></div><p class="mt-0.5 text-xs text-zinc-500 dark:text-zinc-400 truncate">Native Apple Computer Algebra System powered by Swift-C++ interop, SymEngine &amp; LaTeX typesetting</p></a><a href="/en/blog/film-bloom-optical-diffusion-architecture/" data-search-item data-search-haystack="film bloom optical diffusion architecture: mie scattering, metal pyramids &amp; pre-lut edr pipelines inside espresso's optical bloom architecture on apple silicon metal: modeling cauchy-lorentzian heavy-tail psf from forward mie scattering, an adaptive 11-level fp16 in-place pyramid with bridge-fine scale invariance, and why bloom belongs in the pre-lut scene-referred edr domain. espresso color science metal bloom aces edr apple silicon" class="block px-4 py-3 hover:bg-zinc-50 dark:hover:bg-zinc-900/70 transition-colors"><div class="flex items-center justify-between gap-2"><span class="text-xs sm:text-sm font-medium text-zinc-900 dark:text-zinc-100 truncate">Film Bloom Optical Diffusion Architecture: Mie Scattering, Metal Pyramids &amp; Pre-LUT EDR Pipelines</span><span class="font-mono text-[10px] px-1.5 py-0.5 rounded border border-zinc-200 dark:border-zinc-800 text-zinc-400 shrink-0">Essay</span></div><p class="mt-0.5 text-xs text-zinc-500 dark:text-zinc-400 truncate">Inside Espresso&#39;s optical bloom architecture on Apple Silicon Metal: modeling Cauchy-Lorentzian heavy-tail PSF from forward Mie scattering, an adaptive 11-level FP16 in-place pyramid with Bridge-Fine scale invariance, and why bloom belongs in the Pre-LUT scene-referred EDR domain.</p></a><a href="/en/blog/ppocrv6-coreml-migration/" data-search-item data-search-haystack="migrating pp-ocrv6 from onnx runtime to apple core ml: graph rewrites, parity audit, and counterintuitive tuning engineering postmortem on migrating cappuccino's local pp-ocrv6 ocr pipeline from onnx runtime to native core ml on macos: fixing same_upper padding overflow and frozen svtr widths, halving footprint to 14.8 mb with fp16, and benchmarking rangedim + .cpuandgpu against enumeratedshapes + .all. cappuccino core ml pp-ocrv6 macos onnx apple silicon swift" class="block px-4 py-3 hover:bg-zinc-50 dark:hover:bg-zinc-900/70 transition-colors"><div class="flex items-center justify-between gap-2"><span class="text-xs sm:text-sm font-medium text-zinc-900 dark:text-zinc-100 truncate">Migrating PP-OCRv6 from ONNX Runtime to Apple Core ML: Graph Rewrites, Parity Audit, and Counterintuitive Tuning</span><span class="font-mono text-[10px] px-1.5 py-0.5 rounded border border-zinc-200 dark:border-zinc-800 text-zinc-400 shrink-0">Essay</span></div><p class="mt-0.5 text-xs text-zinc-500 dark:text-zinc-400 truncate">Engineering postmortem on migrating Cappuccino&#39;s local PP-OCRv6 OCR pipeline from ONNX Runtime to native Core ML on macOS: fixing SAME_UPPER padding overflow and frozen SVTR widths, halving footprint to 14.8 MB with FP16, and benchmarking RangeDim + .cpuAndGPU against EnumeratedShapes + .all.</p></a><a href="/en/blog/proraw-film-tone-calibration/" data-search-item data-search-haystack="calibrating apple proraw for film simulation: breaking smart hdr double compression &amp; ev100 three-tier scheduling quantifying why cirawfilter's default boost=1.0 / ltm=1.0 triggers double compression and spatial hdr warping under 3d film luts across 13 real 48 mp proraw scenes, and detailing espresso's b3-nightadapt c1 taper and three-tier tone intent architecture. espresso color science proraw cirawfilter aces lut ios" class="block px-4 py-3 hover:bg-zinc-50 dark:hover:bg-zinc-900/70 transition-colors"><div class="flex items-center justify-between gap-2"><span class="text-xs sm:text-sm font-medium text-zinc-900 dark:text-zinc-100 truncate">Calibrating Apple ProRAW for Film Simulation: Breaking Smart HDR Double Compression &amp; EV100 Three-Tier Scheduling</span><span class="font-mono text-[10px] px-1.5 py-0.5 rounded border border-zinc-200 dark:border-zinc-800 text-zinc-400 shrink-0">Essay</span></div><p class="mt-0.5 text-xs text-zinc-500 dark:text-zinc-400 truncate">Quantifying why CIRAWFilter&#39;s default boost=1.0 / ltm=1.0 triggers double compression and spatial HDR warping under 3D film LUTs across 13 real 48 MP ProRAW scenes, and detailing Espresso&#39;s B3-NightAdapt C1 taper and three-tier tone intent architecture.</p></a><a href="/en/blog/cross-camera-metamerism-analysis/" data-search-item data-search-haystack="cross-camera metamerism: quantitative colorimetric &amp; visual analysis quantifying hardware cfa metamerism between iphone pro sensors and fujifilm, sony, and arri cameras using cie 1931 2°, ciede2000, iso 17321 smi, vora–trussell subspace measures, and narrowband led stress tests. espresso color science metamerism ciede2000 aces proraw lut" class="block px-4 py-3 hover:bg-zinc-50 dark:hover:bg-zinc-900/70 transition-colors"><div class="flex items-center justify-between gap-2"><span class="text-xs sm:text-sm font-medium text-zinc-900 dark:text-zinc-100 truncate">Cross-Camera Metamerism: Quantitative Colorimetric &amp; Visual Analysis</span><span class="font-mono text-[10px] px-1.5 py-0.5 rounded border border-zinc-200 dark:border-zinc-800 text-zinc-400 shrink-0">Essay</span></div><p class="mt-0.5 text-xs text-zinc-500 dark:text-zinc-400 truncate">Quantifying hardware CFA metamerism between iPhone Pro sensors and Fujifilm, Sony, and ARRI cameras using CIE 1931 2°, CIEDE2000, ISO 17321 SMI, Vora–Trussell subspace measures, and narrowband LED stress tests.</p></a><a href="/llms.txt" data-search-item data-search-haystack="/llms.txt structured ai agent discovery directory llm ai index markdown geo" class="block px-4 py-3 hover:bg-zinc-50 dark:hover:bg-zinc-900/70 transition-colors"><div class="flex items-center justify-between gap-2"><span class="text-xs sm:text-sm font-medium text-zinc-900 dark:text-zinc-100 truncate">/llms.txt</span><span class="font-mono text-[10px] px-1.5 py-0.5 rounded border border-zinc-200 dark:border-zinc-800 text-zinc-400 shrink-0">AI / GEO</span></div><p class="mt-0.5 text-xs text-zinc-500 dark:text-zinc-400 truncate">Structured AI agent discovery directory</p></a><a href="/llms-full.txt" data-search-item data-search-haystack="/llms-full.txt full bilingual technical blog &amp; repository corpus llm full corpus rag context" class="block px-4 py-3 hover:bg-zinc-50 dark:hover:bg-zinc-900/70 transition-colors"><div class="flex items-center justify-between gap-2"><span class="text-xs sm:text-sm font-medium text-zinc-900 dark:text-zinc-100 truncate">/llms-full.txt</span><span class="font-mono text-[10px] px-1.5 py-0.5 rounded border border-zinc-200 dark:border-zinc-800 text-zinc-400 shrink-0">AI / GEO</span></div><p class="mt-0.5 text-xs text-zinc-500 dark:text-zinc-400 truncate">Full bilingual technical blog &amp; repository corpus</p></a><p id="espresso-search-empty" class="hidden px-4 py-8 text-center font-mono text-xs text-zinc-400">No matching projects or essays found</p></div></div></div><script type="module">function e(){let e=document.getElementById(`espresso-search-modal`),t=document.getElementById(`espresso-search-input`),n=document.getElementById(`espresso-search-close`),r=document.getElementById(`espresso-search-empty`);if(!e||!t||e.dataset.bound===`true`)return;e.dataset.bound=`true`;let i=Array.from(e.querySelectorAll(`[data-search-item]`));function a(){e&&t&&(e.classList.remove(`hidden`),e.classList.add(`flex`),e.setAttribute(`aria-hidden`,`false`),t.value=``,s(``),setTimeout(()=>t.focus(),20))}function o(){e&&(e.classList.add(`hidden`),e.classList.remove(`flex`),e.setAttribute(`aria-hidden`,`true`))}function s(e){let t=e.trim().toLowerCase(),n=0;i.forEach(e=>{let r=e.dataset.searchHaystack||``,i=!t||r.includes(t);e.classList.toggle(`hidden`,!i),i&&n++}),r?.classList.toggle(`hidden`,n>0)}document.querySelectorAll(`[data-open-search]`).forEach(e=>{e.addEventListener(`click`,a)}),t.addEventListener(`input`,()=>s(t.value)),n?.addEventListener(`click`,o),e.addEventListener(`click`,t=>{t.target===e&&o()}),document.addEventListener(`keydown`,t=>{(t.metaKey||t.ctrlKey)&&t.key.toLowerCase()===`k`?(t.preventDefault(),e.classList.contains(`hidden`)?a():o()):t.key===`Escape`&&!e.classList.contains(`hidden`)&&o()})}e(),document.addEventListener(`astro:page-load`,e);</script><script type="module">function e(){let e=document.getElementById(`theme-toggle`);e&&e.dataset.bound!==`true`&&(e.dataset.bound=`true`,e.addEventListener(`click`,()=>{let e=document.documentElement.classList.toggle(`dark`);localStorage.setItem(`espresso-theme`,e?`dark`:`light`)}))}e(),document.addEventListener(`astro:page-load`,e);</script></body></html><script type="module">function e(){let e=document.getElementById(`copy-llm-md-btn`),t=document.getElementById(`llm-markdown-template`);e&&t&&e.dataset.bound!==`true`&&(e.dataset.bound=`true`,e.addEventListener(`click`,async()=>{let n=t.innerHTML.replace(/&lt;/g,`<`).replace(/&gt;/g,`>`).replace(/&amp;/g,`&`);try{await navigator.clipboard.writeText(n);let t=e.dataset.copiedLabel||`Copied!`,r=e.dataset.defaultLabel||`Copy Markdown`;e.textContent=`✓ ${t}`,setTimeout(()=>{e.textContent=`✦ ${r}`},1800)}catch{}})),document.querySelectorAll(`.espresso-prose pre`).forEach(e=>{if(e.dataset.copyBound===`true`)return;e.dataset.copyBound=`true`;let t=document.createElement(`button`);t.type=`button`,t.textContent=`Copy`,t.className=`absolute top-2.5 right-2.5 px-2 py-0.5 rounded border border-zinc-300 dark:border-zinc-700 bg-white/90 dark:bg-zinc-900/90 font-mono text-[10px] text-zinc-500 hover:text-zinc-900 dark:hover:text-white cursor-pointer transition-colors`,t.addEventListener(`click`,async()=>{let n=e.querySelector(`code`)?.textContent||``;try{await navigator.clipboard.writeText(n),t.textContent=`Copied ✓`,setTimeout(()=>{t.textContent=`Copy`},1500)}catch{}}),e.appendChild(t)})}e(),document.addEventListener(`astro:page-load`,e);</script>

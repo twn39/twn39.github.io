@@ -1,0 +1,47 @@
+# BitesBytes Lab · 独立开发与技术分享 (@twn39 Indie Dev & Technical Blog)
+
+> High-performance C++/Python nanobind libraries (pylibheif, pyopenxlsx), C++17 OOXML document kernels (OpenXLSX-NX), Rust zero-copy math compilers (tex2math), cross-platform PySide6 desktop craft (yt-dlp-qt-gui), and AI Coding Agent static analysis tools (codegraph-gen) by Tang Weinan (https://github.com/twn39). Bilingual (zh-CN / en).
+
+This file conforms to the https://llmstxt.org specification to help AI search engines, RAG pipelines, and coding agents index our open-source GitHub repositories and technical essays with minimal token overhead.
+
+## Machine-Readable Endpoints
+
+- [Full Knowledge Corpus (llms-full.txt)](https://twn39.github.io/llms-full.txt): Complete plain-text Markdown bundle of all repositories and bilingual technical essays in a single fetch.
+- [Open Source Matrix Markdown](https://twn39.github.io/en/projects.md): Clean Markdown specification of all open-source repositories (中文版: https://twn39.github.io/projects.md).
+- [Closed-Source Apps Markdown](https://twn39.github.io/en/closed-source.md): Clean Markdown overview of all Apple App Store applications (中文版: https://twn39.github.io/closed-source.md).
+- [XML Sitemap](https://twn39.github.io/sitemap-index.xml): Bilingual URL index with hreflang alternates and lastmod timestamps.
+- [RSS 2.0 Feed (ZH / EN)](https://twn39.github.io/rss.xml): Syndicated Chinese updates (English feed: https://twn39.github.io/en/rss.xml).
+- [Chinese Home](https://twn39.github.io/): Default Chinese edition.
+- [English Home](https://twn39.github.io/en/): Complete English mirror edition.
+
+## Open Source GitHub Repositories
+
+- [twn39/pylibheif (v1.23.1, Python, ★ 1)](https://github.com/twn39/pylibheif): High-performance Python bindings for libheif (HEIC / AVIF / JPEG2000) via nanobind — 基于 nanobind 构建的高性能 libheif (HEIC / AVIF / JPEG2000) Python 零拷贝绑定
+- [twn39/pyopenxlsx (v1.6.0, Python, ★ 4)](https://github.com/twn39/pyopenxlsx): High-throughput Python Excel (.xlsx) binding powered by the OpenXLSX-NX C++ kernel — 基于 OpenXLSX-NX C++ 内核的高吞吐 Python Excel (.xlsx) 读写引擎
+- [twn39/codegraph-gen (v1.7.0, Python, ★ 0)](https://github.com/twn39/codegraph-gen): Multi-language static codebase knowledge graph compiler built for AI Coding Agents — 面向 Claude Code / Codex 等编码 Agent 的多语言静态代码知识图谱编译器
+- [twn39/yt-dlp-qt-gui (v0.7.0, Python, ★ 7)](https://github.com/twn39/yt-dlp-qt-gui): Lightweight, modern cross-platform desktop client built on PySide6 and yt-dlp — 基于 PySide6 与 yt-dlp 内核构建的轻量级现代化跨平台流媒体下载工具
+- [twn39/OpenXLSX-NX (v1.12.1, C++, ★ 4)](https://github.com/twn39/OpenXLSX-NX): Next-generation security-hardened C++17 library for high-speed .xlsx processing — 面向现代 C++17 安全加固与流式性能优化的下一代 .xlsx 文档引擎
+- [twn39/tex2math (v2.4.1, Rust, ★ 0)](https://github.com/twn39/tex2math): Blazing-fast, zero-copy Rust compiler & CLI converting LaTeX math to native MathML — 极速、零拷贝、高容错的 Rust LaTeX 数学公式转原生 MathML 编译器与 CLI
+
+## Closed-Source Apps — Apple App Store
+
+- [DocScanner — Offline PDF Scan (v1.0, iOS)](https://twn39.github.io/en/apps/docscanner.md): 100% offline on-device AI document scanner uniting 10 local CoreML models for page flattening, shadow & handwriting removal, 50-language OCR, and DOCX/XLSX/LaTeX export — 100% 纯离线端侧 AI 文档扫描仪：集成 10 款本地 CoreML 模型，集曲面展平、去影去手写、50 语种 OCR 与多格式导出于一体 | HTML: https://twn39.github.io/en/apps/docscanner/ | App Store: https://apps.apple.com/us/app/docscanner/id6846714280
+- [CoreHUD — Mac System Monitor (v1.0, macOS)](https://twn39.github.io/en/apps/corehud.md): Ultra-lightweight macOS floating desktop & menu bar hardware monitor powered by Swift 6 and a zero-allocation Rust telemetry core — 基于 Swift 6 与零分配 Rust 遥测内核打造的轻量级 macOS 桌面悬浮与菜单栏硬件监控工具 | HTML: https://twn39.github.io/en/apps/corehud/ | App Store: https://apps.apple.com/us/app/corehud/id6842302319?mt=12
+- [Espresso — True Color Film Cam (v1.7.18, iOS)](https://twn39.github.io/en/apps/espresso.md): Real-time Metal 3D LUT film-simulation camera with scene-referred Bayer RAW development — 基于 Metal 3D LUT 实时渲染与场景线性 Bayer RAW 显影的专业胶片模拟相机 | HTML: https://twn39.github.io/en/apps/espresso/ | App Store: https://apps.apple.com/us/app/espresso-true-color-film-cam/id6802915035 | Public Architecture Essays (.md): https://twn39.github.io/en/blog/film-bloom-optical-diffusion-architecture.md, https://twn39.github.io/en/blog/proraw-film-tone-calibration.md, https://twn39.github.io/en/blog/cross-camera-metamerism-analysis.md
+- [Fangcun — Stamp Camera (v1.1.0, iOS)](https://twn39.github.io/en/apps/fangcun.md): Vintage stamp camera combining procedural perforation geometry, CJK FTS5 & CloudKit sync — 拍摄即创作：融合程序化齿孔几何、本地优先 GRDB 存储与 iCloud 同步的复古邮票相机 | HTML: https://twn39.github.io/en/apps/fangcun/ | App Store: https://apps.apple.com/us/app/fangcun-stamp-camera/id6795181081
+- [Cappuccino — Smart Screen & AI (v1.3.0, macOS)](https://twn39.github.io/en/apps/cappuccino.md): Menu-bar macOS capture, scroll-stitching, OCR & AI suite built in pure programmatic AppKit — 基于纯代码 AppKit、ScreenCaptureKit 与端侧视觉 AI 构建的 macOS 菜单栏截屏利器 | HTML: https://twn39.github.io/en/apps/cappuccino/ | App Store: https://apps.apple.com/us/app/cappuccino-smart-screen-ai/id6792465311?mt=12 | Public Architecture Essays (.md): https://twn39.github.io/en/blog/ppocrv6-coreml-migration.md
+- [SymMath — Symbolic Calculator (v1.2.3, iOS & macOS)](https://twn39.github.io/en/apps/symmath.md): Native Apple Computer Algebra System powered by Swift-C++ interop, SymEngine & LaTeX typesetting — 通过 Swift 原生 C++ 互操作驱动 SymEngine 的 Apple 跨平台符号代数计算器与函数绘图仪 | HTML: https://twn39.github.io/en/apps/symmath/ | App Store: https://apps.apple.com/us/app/symmath-symbolic-calculator/id6765642699
+
+## Technical Blog Essays — English (Clean Markdown Endpoints)
+
+- [Film Bloom Optical Diffusion Architecture: Mie Scattering, Metal Pyramids & Pre-LUT EDR Pipelines](https://twn39.github.io/en/blog/film-bloom-optical-diffusion-architecture.md): Inside Espresso's optical bloom architecture on Apple Silicon Metal: modeling Cauchy-Lorentzian heavy-tail PSF from forward Mie scattering, an adaptive 11-level FP16 in-place pyramid with Bridge-Fine scale invariance, and why bloom belongs in the Pre-LUT scene-referred EDR domain. (Project: espresso, Published: 2026-11-27, HTML: https://twn39.github.io/en/blog/film-bloom-optical-diffusion-architecture/)
+- [Migrating PP-OCRv6 from ONNX Runtime to Apple Core ML: Graph Rewrites, Parity Audit, and Counterintuitive Tuning](https://twn39.github.io/en/blog/ppocrv6-coreml-migration.md): Engineering postmortem on migrating Cappuccino's local PP-OCRv6 OCR pipeline from ONNX Runtime to native Core ML on macOS: fixing SAME_UPPER padding overflow and frozen SVTR widths, halving footprint to 14.8 MB with FP16, and benchmarking RangeDim + .cpuAndGPU against EnumeratedShapes + .all. (Project: cappuccino, Published: 2026-11-27, HTML: https://twn39.github.io/en/blog/ppocrv6-coreml-migration/)
+- [Calibrating Apple ProRAW for Film Simulation: Breaking Smart HDR Double Compression & EV100 Three-Tier Scheduling](https://twn39.github.io/en/blog/proraw-film-tone-calibration.md): Quantifying why CIRAWFilter's default boost=1.0 / ltm=1.0 triggers double compression and spatial HDR warping under 3D film LUTs across 13 real 48 MP ProRAW scenes, and detailing Espresso's B3-NightAdapt C1 taper and three-tier tone intent architecture. (Project: espresso, Published: 2026-11-27, HTML: https://twn39.github.io/en/blog/proraw-film-tone-calibration/)
+- [Cross-Camera Metamerism: Quantitative Colorimetric & Visual Analysis](https://twn39.github.io/en/blog/cross-camera-metamerism-analysis.md): Quantifying hardware CFA metamerism between iPhone Pro sensors and Fujifilm, Sony, and ARRI cameras using CIE 1931 2°, CIEDE2000, ISO 17321 SMI, Vora–Trussell subspace measures, and narrowband LED stress tests. (Project: espresso, Published: 2026-11-23, HTML: https://twn39.github.io/en/blog/cross-camera-metamerism-analysis/)
+
+## 技术博客长文 — 简体中文 (纯净 Markdown 端点)
+
+- [胶片光学泛光（Bloom）架构解析：米氏散射建模、Metal 金字塔与 EDR 线性管线](https://twn39.github.io/blog/film-bloom-optical-diffusion-architecture.md): 解析 iOS 胶片相机 Espresso 的光学泛光（Bloom）架构：以 Cauchy-Lorentzian 幂律重尾复刻黑柔滤镜，在 Apple Silicon Metal 上构建 11 级 FP16 原地金字塔与 Bridge-Fine 混合，并论证 Pre-LUT EDR 场景线性管线的物理必要性。 (关联项目: espresso, 发布日期: 2026-11-27, 网页版: https://twn39.github.io/blog/film-bloom-optical-diffusion-architecture/)
+- [PP-OCRv6 迁移至 Apple Core ML 实战：图改写、数值审计与反直觉调优](https://twn39.github.io/blog/ppocrv6-coreml-migration.md): 记录 macOS 截图工具 Cappuccino 将 PP-OCRv6 从 ONNX Runtime 迁移至 Core ML 的工程复盘：解决 SAME_UPPER 填充溢出与 SVTR 动态宽度固化，以 FP16 将模型体积减半至 14.8 MB，并通过实测推翻 EnumeratedShapes 与 .all 默认配置。 (关联项目: cappuccino, 发布日期: 2026-11-27, 网页版: https://twn39.github.io/blog/ppocrv6-coreml-migration/)
+- [Apple ProRAW 胶片显影参数标定：破除 Smart HDR 双重压缩与 EV100 三级分级策略](https://twn39.github.io/blog/proraw-film-tone-calibration.md): 基于 13 组 48 MP ProRAW 实拍样本与 5 类胶片 LUT 端到端评测，量化剖析 CIRAWFilter 默认 boost=1.0 / ltm=1.0 引发的双重压缩与空间 HDR 扭曲，并给出 B3-NightAdapt 自适应曲线与三级意图分级落地实现。 (关联项目: espresso, 发布日期: 2026-11-27, 网页版: https://twn39.github.io/blog/proraw-film-tone-calibration/)
+- [跨相机同色异谱（Cross-Camera Metamerism）科学量化与可视化分析](https://twn39.github.io/blog/cross-camera-metamerism-analysis.md): 基于 CIE 1931 2° 标准观察者、CIEDE2000、ISO 17321 SMI 与 Vora–Trussell 子空间测度，系统量化 iPhone Pro 传感器与 Fujifilm、Sony、ARRI 专业相机之间的同色异谱残差与窄带 LED 色相边界。 (关联项目: espresso, 发布日期: 2026-11-23, 网页版: https://twn39.github.io/blog/cross-camera-metamerism-analysis/)
