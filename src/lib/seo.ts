@@ -82,6 +82,8 @@ function buildSoftwareSourceCode(
 
 function getClosedAppCategory(slug: string): string {
   switch (slug) {
+    case 'docscanner':
+      return 'BusinessApplication';
     case 'symmath':
       return 'EducationApplication';
     case 'cappuccino':
