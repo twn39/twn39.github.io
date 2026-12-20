@@ -386,6 +386,234 @@ export interface EspressoClosedProject {
 
 export const CLOSED_SOURCE_PROJECTS: EspressoClosedProject[] = [
   {
+    slug: 'photocleaner',
+    name: 'PhotoCleaner',
+    codeName: 'APP STORE · ID 6849510458',
+    bundleId: 'com.curry.tang.PhotoCleaner',
+    appStoreId: '6849510458',
+    appStoreUrl: {
+      zh: 'https://apps.apple.com/cn/app/photocleaner/id6849510458',
+      en: 'https://apps.apple.com/us/app/photocleaner/id6849510458',
+    },
+    iconPath: '/images/apps/photocleaner.png',
+    version: 'v1.0',
+    deliveryModel: 'iOS',
+    slaMetric: 'com.curry.tang.PhotoCleaner',
+    scaleMetric: 'Swift 6 · SwiftUI · SwiftData (@ModelActor) · PhotoKit · Vision · AVFoundation',
+    status: 'production',
+    primaryLang: 'Swift',
+    primaryLangColor: '#F05138',
+    languages: [
+      { name: 'Swift 6 / SwiftUI', percent: 94.5, color: '#F05138' },
+      { name: 'Localization (12 Locales)', percent: 4.0, color: '#10B981' },
+      { name: 'Python / Build Scripts', percent: 1.5, color: '#3572A5' },
+    ],
+    specs: [
+      {
+        labelZh: '端侧清理与瘦身引擎',
+        labelEn: 'On-Device Cleanup & Slimming',
+        value: 'Vision FeaturePrint Similarity & Blur/Utility Scoring · AVFoundation 4K HEVC/H.264 Compression · Live Photo to Still',
+      },
+      {
+        labelZh: '并发与持久化架构',
+        labelEn: 'Concurrency & Persistence',
+        value: 'Swift 6 Approachable Concurrency · @ModelActor SwiftData Store · PHCachingImageManager Preheating',
+      },
+      {
+        labelZh: '隐私安全与内购体系',
+        labelEn: 'Privacy & Monetization',
+        value: '100% Offline · Zero Cloud · Safe Trash Staging (30-Day Recovery) · EXIF/GPS Share Scrub · StoreKit 2',
+      },
+    ],
+    i18n: {
+      zh: {
+        displayName: '轻拾 — 相册整理与瘦身',
+        category: 'Photo & Video · 端侧相册整理与空间瘦身',
+        accessTier: 'iOS 18.2+ · App Store',
+        tagline: '100% 纯离线原生 iOS 相册整理与瘦身工具：按月轻划清理、4K 视频与实况照片瘦身、本机相似与模糊废片筛查，无账号零上传',
+        summary:
+          '「轻拾（PhotoCleaner）」是一款专为 iPhone 打造的 100% 纯离线相册整理与空间瘦身工具。无需注册账号、无广告、绝不上传任何照片——通过按月进度视图拆解上万张存量照片，在轻划工作台中单手左划待删、右划保留并一键归入相册；内置大文件空间瘦身（按体积揪出超大视频并支持 4K/1080p 高清压缩保留原拍摄日期，支持实况照片批量转静态）、本机相似与连拍照片精选对比、以及失焦糊片与票据截图快速筛查。所有删除操作均先进入安全待删除回收站，支持随时撤销、收藏照片二次保护与系统「最近删除」30 天找回机制，并支持分享照片时自动抹除 GPS/EXIF 敏感元数据。支持 12 种语言本地化；核心按月轻划整理、相册归类、安全回收站及每月免费瘦身/筛查额度免费使用，PhotoCleaner Pro 通过 StoreKit 2 提供年度订阅（享 3 天免费试用）、月度订阅与一次性终身买断。',
+        highlights: [
+          '按月拆解 + 单手轻划工作台：按年月追踪整理进度，左右轻划即时保留或待删，底部相册栏一键归档，支持断点续整、随时撤销与随机/那年今日回顾',
+          '不删回忆也能腾出数 GB 空间：按文件体积排序超大视频与录屏，使用 AVFoundation 进行高清压缩并保留原始拍摄日期与元数据，支持实况照片批量转为清晰静态照',
+          '100% 本机端侧识别引擎：基于 Apple Vision 框架在设备本地完成相似连拍分组对比、模糊失焦废片评分与票据/临时截图筛选，全程零云端传输',
+          '三重防误删与隐私保护：所有清理先入待删除回收站统一复核、收藏照片删除前二次确认、最终交由 iOS 系统「最近删除」保留 30 天，支持分享去 GPS/EXIF 隐私信息',
+        ],
+        faqs: [
+          {
+            q: '轻拾需要联网或登录账号吗？我的照片和视频会上传到服务器吗？',
+            a: '完全不需要登录账号，也绝不上传任何照片或视频。轻拾采用 100% 本机离线架构，所有图片加载、相似分组、模糊与票据筛查、4K 视频压缩、实况照片瘦身以及整理记录均在你的 iPhone 本地运行与存储，零第三方广告或统计追踪 SDK。',
+          },
+          {
+            q: '左划删除会直接永久清空照片吗？如果不小心划错怎么办？',
+            a: '不会直接永久删除。轻拾采用三重防误删保护：轻划时支持一键「撤销」立即恢复；所有待删照片会先暂存在「待删除回收站」中供你按体积/类型集中复核；即使最终确认清理，也是交由 iOS 系统相册移入「最近删除」相簿保留 30 天，且默认对已收藏（红心）照片提供二次确认保护。',
+          },
+          {
+            q: '压缩 4K 视频或将实况照片转为静态照后，拍摄时间和地点会丢失吗？',
+            a: '不会。轻拾在压缩大视频或将实况照片转为静态照时，会保留原始的拍摄日期、地理位置与基础元数据，并在完成保存后由你确认处理原文件，既能显著释放数 GB 存储空间，又不打乱系统相册的时间轴顺序。',
+          },
+          {
+            q: '免费版包含哪些功能？PhotoCleaner Pro 的订阅与终身买断如何计费？',
+            a: '核心按月轻划整理、相册快速归类、待删除回收站、收藏保护、分享抹除敏感元数据以及每月基础瘦身与筛查体验均可免费使用。PhotoCleaner Pro 通过 Apple 原生 StoreKit 2 提供年度订阅（符合条件的新用户享 3 天免费试用）、月度订阅与一次性终身买断，解锁无限制视频与实况瘦身及全库扫描，订阅可随时在系统设置 → Apple 账户 → 订阅中取消。',
+          },
+        ],
+        legal: {
+          effectiveDate: '2026-12-20',
+          contactEmail: 'twn39@163.com',
+          privacySummary:
+            '轻拾（PhotoCleaner）坚持“100% 本机离线处理、零账号注册、零数据收集、零云端上传、零第三方追踪”的隐私设计原则。你的所有照片、视频与整理记录始终留在你的 iPhone 本地。',
+          privacyClauses: [
+            {
+              heading: '1. 100% 本机离线处理与零数据收集',
+              body: '轻拾无需注册账号，不集成任何第三方广告、统计分析、崩溃追踪或用户画像 SDK，不收集、不存储、不传输、不出售也不向任何第三方共享任何个人身份信息、照片/视频内容、使用遥测或设备标识符。所有相册扫描、相似照片分组、模糊与票据识别、视频压缩及实况照片瘦身均 100% 在你的 iPhone 本地离线完成，绝不上传至任何远端服务器。',
+            },
+            {
+              heading: '2. 相册权限按需最小化使用',
+              body: '本应用仅请求照片图库读写权限（NSPhotoLibraryUsageDescription），用于在本地展示你的照片与视频、将照片归类到指定相册、保存压缩/瘦身后的媒体文件以及在你明确确认后将选定项目移入系统「最近删除」。本应用完全兼容 iOS「部分照片访问（Limited Library）」模式，你可随时在系统设置中调整或撤销相册权限。',
+            },
+            {
+              heading: '3. 本地沙盒数据存储与元数据保护',
+              body: '你的整理状态、最近使用的相册、待删除队列索引、清理统计数据与偏好设置仅存储在本地应用沙盒的 SwiftData 数据库与 UserDefaults 中，卸载应用即全部清除。本应用亦提供「分享时自动抹除 GPS 与 EXIF 敏感元数据」选项，帮助你保护拍摄地点与设备隐私。',
+            },
+            {
+              heading: '4. 安全删除与系统回收站机制',
+              body: '轻拾不会在未经你明确确认的情况下修改或删除系统相册中的任何照片。所有批量清理操作均须经由你复核并点击系统授权弹窗，被清理项目由 iOS 系统照片移入「最近删除」并保留 30 天。',
+            },
+            {
+              heading: '5. App 内购买与 Apple 账单处理',
+              body: '当你通过 Apple 原生 StoreKit 2 购买、试用或恢复 PhotoCleaner Pro（年度订阅、月度订阅或终身买断）时，支付结算、订阅状态验证与收据校验完全由 Apple App Store 处理。开发者无法获取你的 Apple 账户凭据、支付卡号或账单地址。',
+            },
+            {
+              heading: '6. 政策更新与联系方式',
+              body: '若因功能更新或合规要求修订本隐私政策，最新版本将同步更新于本页面及应用内离线「设置 → 隐私政策」中并注明生效日期。如有任何隐私相关问题，请发邮件至 twn39@163.com 联系开发者。',
+            },
+          ],
+          termsSummary:
+            '下载、安装或使用轻拾（PhotoCleaner）即表示你同意遵守以下使用条款以及 Apple 官方标准许可应用程序最终用户许可协议（Standard EULA：https://www.apple.com/legal/internet-services/itunes/dev/stdeula/）。',
+          termsClauses: [
+            {
+              heading: '1. 软件许可与使用范围',
+              body: '轻拾（PhotoCleaner）依据 Apple 标准许可应用程序最终用户许可协议（Standard EULA，https://www.apple.com/legal/internet-services/itunes/dev/stdeula/）以许可而非出售的方式向你提供，仅限你在受支持的 iOS 设备上用于合法的个人照片与视频整理及空间优化。未经开发者书面授权，不得对应用进行反向工程、再分发或冒用品牌标识。',
+            },
+            {
+              heading: '2. 免费功能、Pro 自动续费订阅与终身买断条款',
+              body: '轻拾免费提供核心按月轻划整理、相册归类、安全待删除回收站、收藏保护及每月基础瘦身/筛查额度。PhotoCleaner Pro 通过 StoreKit 2 提供三种方案：（a）年度 Pro 自动续费订阅（符合条件的新用户享 3 天免费试用）；（b）月度 Pro 自动续费订阅；（c）终身 Pro 买断（非消耗型一次性付费，永久有效且无自动续费）。自动续费订阅费用将在确认购买或免费试用期结束时从你的 Apple ID 账户扣取，若在试用期结束前购买订阅，未使用的试用部分将自动失效；除非在当前周期结束前至少 24 小时取消，订阅将在周期结束前 24 小时内自动续费，你可随时在 iOS「系统设置 → Apple 账户 → 订阅」中管理或取消。所有付款、续费与退款均由 Apple App Store 统一处理。',
+            },
+            {
+              heading: '3. 媒体删除、压缩与用户核对责任',
+              body: '在使用批量删除、视频压缩或实况照片转静态功能前，请你仔细核对待处理项目及导出效果。确认删除后，项目将移入 iOS 系统相册「最近删除」保留 30 天，逾期将由 iOS 系统永久清除；对特别珍贵的照片与视频，建议提前通过 iCloud 或其他方式做好备份。',
+            },
+            {
+              heading: '4. 端侧识别结果说明',
+              body: '相似照片分组、模糊失焦评分与票据/信息截图分类均由本机 Vision 框架自动计算生成，仅作为辅助整理建议，不保证 100% 符合个人主观审美或分类预期，最终保留或删除决定始终由你本人做出。',
+            },
+            {
+              heading: '5. 免责声明与责任限制',
+              body: '本应用按“现状（AS IS）”提供，且出于隐私保护不提供云端备份服务。在适用法律允许的最大范围内，开发者不对因用户误删并清空系统「最近删除」、设备故障或卸载应用造成的数据损失，或因使用本应用产生的任何间接、附带或衍生损失承担责任。',
+            },
+            {
+              heading: '6. 知识产权与技术支持',
+              body: '轻拾（PhotoCleaner）应用代码、界面设计、品牌图标与文档版权归 Weinan Tang（BitesBytes Lab）所有，Copyright © 2026 Weinan Tang，保留所有权利。Apple、iPhone、iOS、PhotoKit、Vision 与 App Store 为 Apple Inc. 的注册商标。如需技术支持或条款咨询，请联系 twn39@163.com。',
+            },
+          ],
+        },
+      },
+      en: {
+        displayName: 'PhotoCleaner — Swipe & Slim',
+        category: 'Photo & Video · Offline Photo Organizer & Storage Slimmer',
+        accessTier: 'iOS 18.2+ · App Store',
+        tagline:
+          '100% offline native iOS photo organizer & storage slimmer: month-by-month swipe triage, 4K video & Live Photo compression, and on-device duplicate & blurry photo cleanup',
+        summary:
+          'PhotoCleaner helps you declutter thousands of photos and reclaim gigabytes of iPhone storage completely offline—with no account, no ads, and zero cloud uploads. Break down an overwhelming camera roll month by month, swipe left to trash or right to keep with one hand, and file photos into albums in a single tap. Shrink massive 4K videos in crisp HD while preserving original capture dates, convert Live Photos into lightweight stills, compare similar bursts side by side, and catch blurry shots and temporary receipts locally on-device. Every deletion goes through a Safe Trash staging queue with instant Undo, Favorites double-protection, and Apple Photos’ 30-day Recently Deleted safety net, plus optional EXIF/GPS metadata scrubbing when sharing. Localized in 12 languages; core monthly swipe cleanup, album filing, Safe Trash, and starter monthly slimming/scan quotas are free, while PhotoCleaner Pro via StoreKit 2 offers Yearly (3-day free trial), Monthly, and one-time Lifetime unlocks.',
+        highlights: [
+          'Bite-sized monthly progress & fluid swipe workspace: track unorganized photos by month, swipe left/right with one hand, file straight into albums, undo instantly, and resume right where you left off',
+          'Reclaim gigabytes without deleting memories: rank heaviest 4K videos and screen recordings by size, compress in HD via AVFoundation with original dates intact, and slim Live Photos to crisp stills',
+          '100% on-device Vision detection: group similar shots for side-by-side comparison and spot blurry photos, receipts, and temporary screenshots locally with zero cloud transmission',
+          'Triple safety net & privacy first: stage deletions in Safe Trash, protect Favorites with extra confirmation, rely on Apple Photos’ 30-day Recently Deleted window, and strip GPS/EXIF on share',
+        ],
+        faqs: [
+          {
+            q: 'Does PhotoCleaner require an account or upload my photos to the cloud?',
+            a: 'No. PhotoCleaner requires no sign-up and never uploads your photos or videos anywhere. Every thumbnail, similarity scan, blurry/receipt filter, 4K video compression, Live Photo conversion, and progress record runs 100% offline on your iPhone with zero third-party ad or analytics SDKs.',
+          },
+          {
+            q: 'Will swiping left permanently delete my photos right away?',
+            a: 'Never. PhotoCleaner uses a triple safety net: tap Undo immediately if you swipe by mistake; all marked items wait in the Safe Trash queue so you can review them by size or type; and even after you confirm cleanup, Apple Photos moves items to Recently Deleted for 30 days, while Favorites receive extra confirmation protection.',
+          },
+          {
+            q: 'Do compressed videos and slimmed Live Photos keep their original capture dates?',
+            a: 'Yes. When PhotoCleaner compresses heavy videos or converts Live Photos into crisp stills, original capture dates and essential metadata are preserved so your Apple Photos timeline stays completely intact while freeing gigabytes of storage.',
+          },
+          {
+            q: 'What is included for free vs. PhotoCleaner Pro?',
+            a: 'Monthly swipe triage, one-tap album filing, Safe Trash review, Favorites protection, share metadata scrubbing, and starter monthly slimming/scan quotas are free. PhotoCleaner Pro via native StoreKit 2 is available as a Yearly Subscription (with a 3-day free trial for eligible new subscribers), a Monthly Subscription, or a one-time Lifetime purchase—unlocking unlimited video/Live Photo slimming and full-library scans. Manage or cancel subscriptions anytime in Settings > Apple Account > Subscriptions.',
+          },
+        ],
+        legal: {
+          effectiveDate: '2026-12-20',
+          contactEmail: 'twn39@163.com',
+          privacySummary:
+            'PhotoCleaner is built on a strict 100% On-Device Offline Processing, No Account, Zero Data Collection, Zero Cloud Upload, and Zero Third-Party Tracking architecture. Your photos, videos, and organization state never leave your iPhone.',
+          privacyClauses: [
+            {
+              heading: '1. 100% Offline On-Device Processing & Zero Data Collection',
+              body: 'PhotoCleaner requires no account, contains zero third-party advertising, analytics, crash-reporting, or behavioral tracking SDKs, and does not collect, store, transmit, sell, or share any personal information, media files, usage telemetry, or device identifiers. All photo scanning, similarity grouping, blur and receipt detection, video compression, and Live Photo slimming run entirely offline on your device.',
+            },
+            {
+              heading: '2. Minimal On-Demand Photo Library Permission',
+              body: 'PhotoCleaner requests Photo Library read/write access (NSPhotoLibraryUsageDescription) solely to display your photos and videos locally, file items into albums, save compressed media, and move confirmed items to Apple Photos’ Recently Deleted folder. Limited Photo Library access is fully supported, and you may adjust or revoke access anytime in iOS Settings.',
+            },
+            {
+              heading: '3. Local Sandbox Storage & Share Metadata Scrubbing',
+              body: 'Your review progress, recent albums, Safe Trash queue index, cleanup statistics, and preferences are stored strictly inside your local iOS app sandbox (SwiftData and UserDefaults) and are removed when you uninstall the app. PhotoCleaner also offers automatic GPS and EXIF metadata stripping when sharing photos.',
+            },
+            {
+              heading: '4. Safe Staging & System Recently Deleted',
+              body: 'PhotoCleaner never modifies or removes items from Apple Photos without your explicit confirmation and the native iOS system permission dialog. Confirmed deletions are moved to Apple Photos’ Recently Deleted album for 30 days.',
+            },
+            {
+              heading: '5. In-App Purchases & Apple Billing',
+              body: 'When you subscribe to, trial, purchase, or restore PhotoCleaner Pro (Yearly, Monthly, or Lifetime) via native StoreKit 2, payment processing and entitlement verification are handled exclusively by the Apple App Store. The developer never receives your Apple Account credentials, payment method, or billing address.',
+            },
+            {
+              heading: '6. Policy Updates & Contact',
+              body: 'Any future updates to this Privacy Policy will be published on this page and inside the app’s offline Settings → Privacy Policy view with an updated effective date. For privacy questions, contact twn39@163.com.',
+            },
+          ],
+          termsSummary:
+            'By downloading, installing, or using PhotoCleaner, you agree to these Terms of Use together with the Apple Standard Licensed Application End User License Agreement (Standard EULA: https://www.apple.com/legal/internet-services/itunes/dev/stdeula/).',
+          termsClauses: [
+            {
+              heading: '1. License & Permitted Use',
+              body: 'PhotoCleaner is licensed, not sold, to you for lawful personal photo and video organization on supported iOS devices under the Apple Standard Licensed Application End User License Agreement (Standard EULA, https://www.apple.com/legal/internet-services/itunes/dev/stdeula/). You may not reverse-engineer, redistribute, or misrepresent the application or its brand assets without prior written consent.',
+            },
+            {
+              heading: '2. Free Tier, Auto-Renewing Subscriptions & Lifetime Purchase',
+              body: 'Core monthly swipe cleanup, album filing, Safe Trash staging, Favorites protection, and monthly starter slimming/scan quotas are available for free. PhotoCleaner Pro offers three StoreKit 2 options: (a) Yearly Pro Auto-Renewing Subscription (with a 3-day free trial for eligible new subscribers); (b) Monthly Pro Auto-Renewing Subscription; and (c) Lifetime Pro (a one-time non-consumable purchase with permanent access and no auto-renewal). Payment is charged to your Apple ID at confirmation of purchase or at the end of the free trial, and any unused portion of a free trial is forfeited upon purchasing a subscription. Subscriptions automatically renew within 24 hours prior to the end of the current period unless canceled at least 24 hours before renewal in iOS Settings > Apple Account > Subscriptions. All billing, renewals, and refunds are handled exclusively by the Apple App Store.',
+            },
+            {
+              heading: '3. Media Deletion, Compression & User Review Responsibility',
+              body: 'Please review queued items and compressed output carefully before confirming permanent cleanup. Confirmed deletions move to Apple Photos’ Recently Deleted folder for 30 days before permanent removal by iOS. You are encouraged to maintain backups of irreplaceable memories via iCloud or external storage.',
+            },
+            {
+              heading: '4. On-Device Detection Suggestions',
+              body: 'Similarity grouping, blur scoring, and receipt/screenshot filtering are computed locally via Apple’s Vision framework as organizational suggestions only; final keep or delete decisions always remain under your control.',
+            },
+            {
+              heading: '5. Disclaimer of Warranties & Limitation of Liability',
+              body: 'PhotoCleaner is provided "as is" without warranties of any kind and intentionally omits cloud storage to protect privacy. To the maximum extent permitted by applicable law, the developer shall not be liable for data loss after emptying iOS Recently Deleted, device failure, or app deletion, nor for any indirect, incidental, or consequential damages.',
+            },
+            {
+              heading: '6. Intellectual Property & Support',
+              body: 'All PhotoCleaner code, interface design, icons, and documentation are Copyright © 2026 Weinan Tang (BitesBytes Lab). All rights reserved. Apple, iPhone, iOS, PhotoKit, Vision, and App Store are trademarks of Apple Inc. For support or legal inquiries, contact twn39@163.com.',
+            },
+          ],
+        },
+      },
+    },
+  },
+  {
     slug: 'docscanner',
     name: 'DocScanner',
     codeName: 'APP STORE · ID 6846714280',
