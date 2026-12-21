@@ -14,7 +14,7 @@ interface Props {
 
 const { lang } = Astro.props;
 const t = useTranslations(lang);
-const siteOrigin = Astro.site?.origin || 'https://twn39.github.io';
+const siteOrigin = Astro.site?.origin || 'https://bitsbyteslab.com';
 const canonicalUrl = new URL(Astro.url.pathname, siteOrigin).toString();
 const rawMarkdownUrl = localizePath('/projects.md', lang);
 const jsonLd = buildOpenSourceProjectsJsonLd(

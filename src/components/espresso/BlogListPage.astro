@@ -17,7 +17,7 @@ const posts = (await getCollection('blog', (entry) => entry.data.lang === lang))
   (a, b) => b.data.pubDate.valueOf() - a.data.pubDate.valueOf()
 );
 
-const siteOrigin = Astro.site?.origin || 'https://twn39.github.io';
+const siteOrigin = Astro.site?.origin || 'https://bitsbyteslab.com';
 const canonicalUrl = new URL(Astro.url.pathname, siteOrigin).toString();
 const jsonLd = buildBlogListJsonLd(
   siteOrigin,

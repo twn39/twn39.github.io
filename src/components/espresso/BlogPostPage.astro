@@ -24,7 +24,7 @@ const alternateLang: Lang = lang === 'zh' ? 'en' : 'zh';
 const alternatePath = localizePath(`/blog/${slug}/`, alternateLang);
 const rawMarkdownUrl = localizePath(`/blog/${slug}.md`, lang);
 
-const siteOrigin = Astro.site?.origin || 'https://twn39.github.io';
+const siteOrigin = Astro.site?.origin || 'https://bitsbyteslab.com';
 const canonicalUrl = new URL(localizePath(`/blog/${slug}/`, lang), siteOrigin).toString();
 
 const llmMarkdownPayload = [

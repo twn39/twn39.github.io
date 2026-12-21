@@ -17,7 +17,7 @@ interface Props {
 
 const { lang } = Astro.props;
 const t = useTranslations(lang);
-const siteOrigin = Astro.site?.origin || 'https://twn39.github.io';
+const siteOrigin = Astro.site?.origin || 'https://bitsbyteslab.com';
 const canonicalUrl = new URL(Astro.url.pathname, siteOrigin).toString();
 const homeTitle = `${t('site.name')} · ${t('site.subtitle')}`;
 const jsonLd = buildHomeJsonLd(siteOrigin, lang, homeTitle, t('site.description'), canonicalUrl);

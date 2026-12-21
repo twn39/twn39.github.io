@@ -3,7 +3,7 @@ import { getCollection } from 'astro:content';
 import { formatOpenSourceProjectsMarkdown } from '../lib/markdown';
 
 export const GET: APIRoute = async ({ site }) => {
-  const origin = site?.origin || 'https://twn39.github.io';
+  const origin = site?.origin || 'https://bitsbyteslab.com';
   const posts = await getCollection('blog', (entry) => entry.data.lang === 'zh');
 
   return new Response(formatOpenSourceProjectsMarkdown(origin, 'zh', posts), {

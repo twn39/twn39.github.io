@@ -20,7 +20,7 @@ const relatedPosts = (
   await getCollection('blog', (entry) => entry.data.lang === lang && entry.data.project === app.slug)
 ).sort((a, b) => b.data.pubDate.valueOf() - a.data.pubDate.valueOf());
 
-const siteOrigin = Astro.site?.origin || 'https://twn39.github.io';
+const siteOrigin = Astro.site?.origin || 'https://bitsbyteslab.com';
 const canonicalUrl = new URL(localizePath(`/apps/${app.slug}/`, lang), siteOrigin).toString();
 const rawMarkdownUrl = localizePath(`/apps/${app.slug}.md`, lang);
 const storeHref = app.appStoreUrl[lang];

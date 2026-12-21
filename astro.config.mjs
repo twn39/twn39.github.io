@@ -8,7 +8,7 @@ import remarkMath from 'remark-math';
 import rehypeTex2math from './src/lib/rehype-tex2math.mjs';
 import rehypeFigureCaption from './src/lib/rehype-figure-caption.mjs';
 
-const SITE = 'https://twn39.github.io';
+const SITE = 'https://bitsbyteslab.com';
 
 function collectBlogLastmod() {
   const map = new Map();

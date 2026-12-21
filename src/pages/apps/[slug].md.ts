@@ -12,7 +12,7 @@ export const getStaticPaths: GetStaticPaths = async () => {
 
 export const GET: APIRoute = async ({ props, site }) => {
   const { app } = props as { app: EspressoClosedProject };
-  const origin = site?.origin || 'https://twn39.github.io';
+  const origin = site?.origin || 'https://bitsbyteslab.com';
   const posts = await getCollection('blog', (entry) => entry.data.lang === 'zh');
 
   return new Response(formatAppLandingMarkdown(origin, 'zh', app, posts), {

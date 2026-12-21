@@ -27,7 +27,7 @@ const summary = isPrivacy ? legal.privacySummary : legal.termsSummary;
 const clauses = isPrivacy ? legal.privacyClauses : legal.termsClauses;
 
 const pageTitle = `${app.name} — ${docLabel}`;
-const siteOrigin = Astro.site?.origin || 'https://twn39.github.io';
+const siteOrigin = Astro.site?.origin || 'https://bitsbyteslab.com';
 const canonicalUrl = new URL(localizePath(`/apps/${app.slug}/${docType}/`, lang), siteOrigin).toString();
 const appHref = localizePath(`/apps/${app.slug}/`, lang);
 const siblingType = isPrivacy ? 'terms' : 'privacy';

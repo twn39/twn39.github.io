@@ -64,7 +64,7 @@ const currentPath = Astro.url.pathname;
 const zhHref = alternatePath && lang === 'en' ? alternatePath : switchLocalePath(currentPath, 'zh');
 const enHref = alternatePath && lang === 'zh' ? alternatePath : switchLocalePath(currentPath, 'en');
 
-const siteOrigin = Astro.site?.origin || 'https://twn39.github.io';
+const siteOrigin = Astro.site?.origin || 'https://bitsbyteslab.com';
 const canonicalUrl = new URL(currentPath, siteOrigin).toString();
 const zhFullUrl = new URL(zhHref, siteOrigin).toString();
 const enFullUrl = new URL(enHref, siteOrigin).toString();

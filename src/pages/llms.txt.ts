@@ -3,7 +3,7 @@ import { getCollection } from 'astro:content';
 import { CLOSED_SOURCE_PROJECTS, ESPRESSO_PROJECTS } from '../data/projects';
 
 export const GET: APIRoute = async ({ site }) => {
-  const origin = site?.origin || 'https://twn39.github.io';
+  const origin = site?.origin || 'https://bitsbyteslab.com';
   const allPosts = await getCollection('blog');
 
   const zhPosts = allPosts
