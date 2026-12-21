@@ -30,9 +30,24 @@ function buildBaseEntities(origin: string): JsonLdNode[] {
     '@id': personId,
     name: 'Tang Weinan (twn39)',
     alternateName: 'twn39',
+    jobTitle: 'Independent Software Engineer',
+    description:
+      'Indie developer building C++/Python nanobind libraries, Rust compilers, and native Swift/Metal/CoreML Apple apps at BitesBytes Lab.',
     url: origin,
     image: githubProfile.avatarUrl || `${origin}/og-default.png`,
     sameAs: ['https://github.com/twn39'],
+    knowsAbout: [
+      'C++17',
+      'Python',
+      'nanobind',
+      'Rust',
+      'Swift',
+      'Metal',
+      'CoreML',
+      'Computational Photography',
+      'Document Intelligence',
+      'Computer Algebra',
+    ],
   };
 
   const webSite: JsonLdNode = {
@@ -40,6 +55,9 @@ function buildBaseEntities(origin: string): JsonLdNode[] {
     '@id': websiteId,
     url: origin,
     name: 'BitesBytes Lab',
+    alternateName: 'BitesBytes Lab · 独立开发与技术分享',
+    description:
+      'Bilingual technical engineering lab showcasing open-source C++/Python/Rust libraries, native iOS/macOS apps, and deep-dive engineering articles.',
     inLanguage: ['zh-CN', 'en'],
     publisher: { '@id': personId },
   };
@@ -297,6 +315,20 @@ export function buildBlogListJsonLd(
   };
 }
 
+function countContentWords(body?: string): number | undefined {
+  if (!body) return undefined;
+  const plain = body
+    .replace(/```[\s\S]*?```/g, ' ')
+    .replace(/`[^`]*`/g, ' ')
+    .replace(/!\[[^\]]*\]\([^)]*\)/g, ' ')
+    .replace(/\[([^\]]+)\]\([^)]*\)/g, '$1')
+    .replace(/[#>*_~|-]+/g, ' ');
+  const cjk = (plain.match(/[\u4e00-\u9fff]/g) || []).length;
+  const latin = (plain.replace(/[\u4e00-\u9fff]/g, ' ').match(/[A-Za-z0-9]+/g) || []).length;
+  const total = cjk + latin;
+  return total > 0 ? total : undefined;
+}
+
 export function buildBlogPostJsonLd(
   origin: string,
   lang: Lang,
@@ -335,6 +367,7 @@ export function buildBlogPostJsonLd(
     mainEntity: { '@id': `${canonicalUrl}#article` },
   };
 
+  const wordCount = countContentWords(post.body);
   const techArticle: JsonLdNode = {
     '@type': 'TechArticle',
     '@id': `${canonicalUrl}#article`,
@@ -346,7 +379,9 @@ export function buildBlogPostJsonLd(
     datePublished: post.data.pubDate.toISOString(),
     dateModified: (post.data.updatedDate || post.data.pubDate).toISOString(),
     inLanguage: lang === 'zh' ? 'zh-CN' : 'en',
+    articleSection: post.data.project,
     keywords: post.data.tags.join(', '),
+    ...(wordCount ? { wordCount } : {}),
     timeRequired: `PT${post.data.readingTime}M`,
     url: canonicalUrl,
     author: { '@id': personId },
