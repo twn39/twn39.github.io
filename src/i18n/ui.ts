@@ -8,11 +8,11 @@ export const defaultLang: Lang = 'zh';
 
 export const ui = {
   zh: {
-    'site.name': 'BitesBytes Lab',
+    'site.name': 'bitsbyteslab',
     'site.subtitle': '独立开发 · 技术分享',
     'site.tagline': '聚焦独立开发、开源工具与硬核技术分享',
     'site.description':
-      'BitesBytes Lab —— 聚焦独立开发与技术分享，记录开源工具、原生应用架构与一线工程实践。',
+      'bitsbyteslab —— 聚焦独立开发与技术分享，记录开源工具、原生应用架构与一线工程实践。',
     'nav.overview': '概览',
     'nav.projects': '开源项目',
     'nav.closed_projects': '闭源项目',
@@ -100,11 +100,11 @@ export const ui = {
     'footer.rights': 'MIT & CC BY 4.0',
   },
   en: {
-    'site.name': 'BitesBytes Lab',
+    'site.name': 'bitsbyteslab',
     'site.subtitle': 'Indie Dev & Tech',
     'site.tagline': 'Focused on indie development, open-source craft & technical sharing',
     'site.description':
-      'BitesBytes Lab — Focused on indie development and technical sharing, featuring open-source libraries, native apps, and hands-on engineering essays.',
+      'bitsbyteslab — Focused on indie development and technical sharing, featuring open-source libraries, native apps, and hands-on engineering essays.',
     'nav.overview': 'Overview',
     'nav.projects': 'Open Source',
     'nav.closed_projects': 'Closed Source',
@@ -113,7 +113,7 @@ export const ui = {
     'nav.search': 'Search',
     'nav.theme': 'Toggle Theme',
     'hero.eyebrow': 'Indie Dev Lab · Open Source & Technical Sharing',
-    'hero.headline': 'Indie craft, engineered in bites and bytes.',
+    'hero.headline': 'Indie craft, engineered in bits and bytes.',
     'hero.subheadline':
       'Focused on independent software development and practical technical sharing—from open-source libraries and developer tools to native App Store apps, with honest architecture notes and benchmarks.',
     'hero.cta.projects': 'Explore Projects',

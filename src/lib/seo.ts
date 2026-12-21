@@ -32,7 +32,7 @@ function buildBaseEntities(origin: string): JsonLdNode[] {
     alternateName: 'twn39',
     jobTitle: 'Independent Software Engineer',
     description:
-      'Indie developer building C++/Python nanobind libraries, Rust compilers, and native Swift/Metal/CoreML Apple apps at BitesBytes Lab.',
+      'Indie developer building C++/Python nanobind libraries, Rust compilers, and native Swift/Metal/CoreML Apple apps at bitsbyteslab.',
     url: origin,
     image: githubProfile.avatarUrl || `${origin}/og-default.png`,
     sameAs: ['https://github.com/twn39'],
@@ -54,8 +54,8 @@ function buildBaseEntities(origin: string): JsonLdNode[] {
     '@type': 'WebSite',
     '@id': websiteId,
     url: origin,
-    name: 'BitesBytes Lab',
-    alternateName: 'BitesBytes Lab · 独立开发与技术分享',
+    name: 'bitsbyteslab',
+    alternateName: 'bitsbyteslab · 独立开发与技术分享',
     description:
       'Bilingual technical engineering lab showcasing open-source C++/Python/Rust libraries, native iOS/macOS apps, and deep-dive engineering articles.',
     inLanguage: ['zh-CN', 'en'],

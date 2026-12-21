@@ -32,8 +32,8 @@ export async function buildRssFeed(origin: string, lang: Lang): Promise<Response
   const homePath = lang === 'zh' ? '/' : '/en/';
   const title =
     lang === 'zh'
-      ? 'BitesBytes Lab · 独立开发与技术分享'
-      : 'BitesBytes Lab · Indie Dev & Technical Essays';
+      ? 'bitsbyteslab · 独立开发与技术分享'
+      : 'bitsbyteslab · Indie Dev & Technical Essays';
   const description =
     lang === 'zh'
       ? '聚焦独立开发、开源底层库、原生应用架构与一线工程实践。'

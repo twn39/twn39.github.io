@@ -98,6 +98,11 @@ function isNavActive(href: string, pathname: string): boolean {
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+    <link rel="icon" type="image/png" sizes="192x192" href="/icon-192.png" />
+    <link rel="apple-touch-icon" sizes="180x180" href="/apple-touch-icon.png" />
+    <link rel="manifest" href="/site.webmanifest" />
+    <meta name="theme-color" content="#ffffff" media="(prefers-color-scheme: light)" />
+    <meta name="theme-color" content="#090d16" media="(prefers-color-scheme: dark)" />
     <title>{pageTitle}</title>
     <meta name="description" content={pageDescription} />
     <meta name="robots" content={robotsContent} />
@@ -122,7 +127,7 @@ function isNavActive(href: string, pathname: string): boolean {
     <link rel="describedby" href="/llms.txt" />
     <link rel="alternate" type="text/plain" title="LLMs.txt" href="/llms.txt" />
     <link rel="alternate" type="text/plain" title="LLMs Full Corpus" href="/llms-full.txt" />
-    <link rel="alternate" type="application/rss+xml" title="BitesBytes Lab RSS" href={rssPath} />
+    <link rel="alternate" type="application/rss+xml" title="bitsbyteslab RSS" href={rssPath} />
     {rawMarkdownUrl && (
       <link rel="alternate" type="text/markdown" title="Clean Markdown for AI" href={rawMarkdownUrl} />
     )}
@@ -132,7 +137,7 @@ function isNavActive(href: string, pathname: string): boolean {
     <meta property="og:title" content={pageTitle} />
     <meta property="og:description" content={pageDescription} />
     {!noindex && <meta property="og:url" content={canonicalUrl} />}
-    <meta property="og:site_name" content="BitesBytes Lab" />
+    <meta property="og:site_name" content="bitsbyteslab" />
     <meta property="og:locale" content={lang === 'zh' ? 'zh_CN' : 'en_US'} />
     <meta property="og:locale:alternate" content={lang === 'zh' ? 'en_US' : 'zh_CN'} />
     <meta property="og:image" content={ogImageUrl} />

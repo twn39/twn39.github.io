@@ -52,5 +52,9 @@ wheels/
 venv/
 ENV/
 env/
+# Local Brand Generation Outputs (unused by web build)
+assets/
+
+# OS & Agent Config
 AGENTS.md
 .DS_Store

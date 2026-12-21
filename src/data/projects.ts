@@ -513,7 +513,7 @@ export const CLOSED_SOURCE_PROJECTS: EspressoClosedProject[] = [
             },
             {
               heading: '6. 知识产权与技术支持',
-              body: '轻拾（PhotoCleaner）应用代码、界面设计、品牌图标与文档版权归 Weinan Tang（BitesBytes Lab）所有，Copyright © 2026 Weinan Tang，保留所有权利。Apple、iPhone、iOS、PhotoKit、Vision 与 App Store 为 Apple Inc. 的注册商标。如需技术支持或条款咨询，请联系 twn39@163.com。',
+              body: '轻拾（PhotoCleaner）应用代码、界面设计、品牌图标与文档版权归 Weinan Tang（bitsbyteslab）所有，Copyright © 2026 Weinan Tang，保留所有权利。Apple、iPhone、iOS、PhotoKit、Vision 与 App Store 为 Apple Inc. 的注册商标。如需技术支持或条款咨询，请联系 twn39@163.com。',
             },
           ],
         },
@@ -606,7 +606,7 @@ export const CLOSED_SOURCE_PROJECTS: EspressoClosedProject[] = [
             },
             {
               heading: '6. Intellectual Property & Support',
-              body: 'All PhotoCleaner code, interface design, icons, and documentation are Copyright © 2026 Weinan Tang (BitesBytes Lab). All rights reserved. Apple, iPhone, iOS, PhotoKit, Vision, and App Store are trademarks of Apple Inc. For support or legal inquiries, contact twn39@163.com.',
+              body: 'All PhotoCleaner code, interface design, icons, and documentation are Copyright © 2026 Weinan Tang (bitsbyteslab). All rights reserved. Apple, iPhone, iOS, PhotoKit, Vision, and App Store are trademarks of Apple Inc. For support or legal inquiries, contact twn39@163.com.',
             },
           ],
         },
@@ -741,7 +741,7 @@ export const CLOSED_SOURCE_PROJECTS: EspressoClosedProject[] = [
             },
             {
               heading: '6. 开源组件致谢、知识产权与联系方式',
-              body: '清笺集成多项端侧开源模型与工程组件，包括遵循 CC BY 4.0 协议的 ModelPiper PiperSR 等，相关开源组件的版权与许可归原作者所有。清笺应用代码、界面设计、图标与文档版权归 Weinan Tang（BitesBytes Lab）所有，Copyright © 2026 Weinan Tang，保留所有权利。Apple、iPhone、iOS、Core ML、Metal 与 App Store 为 Apple Inc. 的注册商标。如需技术支持或条款咨询，请联系 twn39@163.com。',
+              body: '清笺集成多项端侧开源模型与工程组件，包括遵循 CC BY 4.0 协议的 ModelPiper PiperSR 等，相关开源组件的版权与许可归原作者所有。清笺应用代码、界面设计、图标与文档版权归 Weinan Tang（bitsbyteslab）所有，Copyright © 2026 Weinan Tang，保留所有权利。Apple、iPhone、iOS、Core ML、Metal 与 App Store 为 Apple Inc. 的注册商标。如需技术支持或条款咨询，请联系 twn39@163.com。',
             },
           ],
         },
@@ -834,7 +834,7 @@ export const CLOSED_SOURCE_PROJECTS: EspressoClosedProject[] = [
             },
             {
               heading: '6. Open-Source Attributions, Intellectual Property & Contact',
-              body: 'DocScanner incorporates on-device open-source models and libraries, including ModelPiper PiperSR licensed under CC BY 4.0; all third-party rights remain with their respective authors. All DocScanner application code, visual assets, icons, and documentation are Copyright © 2026 Weinan Tang (BitesBytes Lab). All rights reserved. Apple, iPhone, iOS, Core ML, Metal, and App Store are trademarks of Apple Inc. For support or legal inquiries, contact twn39@163.com.',
+              body: 'DocScanner incorporates on-device open-source models and libraries, including ModelPiper PiperSR licensed under CC BY 4.0; all third-party rights remain with their respective authors. All DocScanner application code, visual assets, icons, and documentation are Copyright © 2026 Weinan Tang (bitsbyteslab). All rights reserved. Apple, iPhone, iOS, Core ML, Metal, and App Store are trademarks of Apple Inc. For support or legal inquiries, contact twn39@163.com.',
             },
           ],
         },
@@ -965,7 +965,7 @@ export const CLOSED_SOURCE_PROJECTS: EspressoClosedProject[] = [
             },
             {
               heading: '5. 知识产权与联系方式',
-              body: 'CoreHUD 的软件代码、视觉设计、图标与文档版权归 Weinan Tang（BitesBytes Lab）所有，Copyright © 2026 Weinan Tang，保留所有权利。Apple、macOS、Apple Silicon、Metal 与 App Store 为 Apple Inc. 的注册商标。如需支持或条款咨询，请联系 twn39@163.com。',
+              body: 'CoreHUD 的软件代码、视觉设计、图标与文档版权归 Weinan Tang（bitsbyteslab）所有，Copyright © 2026 Weinan Tang，保留所有权利。Apple、macOS、Apple Silicon、Metal 与 App Store 为 Apple Inc. 的注册商标。如需支持或条款咨询，请联系 twn39@163.com。',
             },
           ],
         },
@@ -1054,7 +1054,7 @@ export const CLOSED_SOURCE_PROJECTS: EspressoClosedProject[] = [
             },
             {
               heading: '5. Intellectual Property & Contact',
-              body: 'All CoreHUD software code, visual assets, icons, and documentation are Copyright © 2026 Weinan Tang (BitesBytes Lab). All rights reserved. Apple, macOS, Apple Silicon, Metal, and App Store are trademarks of Apple Inc. For support or legal inquiries, contact twn39@163.com.',
+              body: 'All CoreHUD software code, visual assets, icons, and documentation are Copyright © 2026 Weinan Tang (bitsbyteslab). All rights reserved. Apple, macOS, Apple Silicon, Metal, and App Store are trademarks of Apple Inc. For support or legal inquiries, contact twn39@163.com.',
             },
           ],
         },

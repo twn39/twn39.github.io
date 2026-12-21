@@ -4,7 +4,7 @@ export const GET: APIRoute = async ({ site }) => {
   const origin = site?.origin || 'https://bitsbyteslab.com';
 
   const body = [
-    `# BitesBytes Lab — Search & AI Agent Indexing Policy`,
+    `# bitsbyteslab — Search & AI Agent Indexing Policy`,
     `User-agent: *`,
     `Content-Signal: search=yes, ai-input=yes, ai-train=yes`,
     `Allow: /`,
