@@ -53,3 +53,4 @@ venv/
 ENV/
 env/
 AGENTS.md
+.DS_Store

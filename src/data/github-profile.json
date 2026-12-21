@@ -1,60 +1,16 @@
 {
-  "fetchedAt": "2026-12-15T01:50:05.013Z",
+  "fetchedAt": "2026-12-21T03:48:19.318Z",
   "login": "twn39",
   "name": "Tang Weinan",
   "bio": "Read, travel, keep the life simple.",
   "location": "Shanghai",
   "url": "https://github.com/twn39",
   "avatarUrl": "https://avatars.githubusercontent.com/u/1572872?u=84d9a0f4c72eaa93fd934968f9bc353db42f888b&v=4",
-  "followers": 60,
-  "publicRepos": 81,
-  "totalStars": 97,
-  "totalContributions": 2851,
+  "followers": 59,
+  "publicRepos": 86,
+  "totalStars": 98,
+  "totalContributions": 2961,
   "weeks": [
-    [
-      {
-        "date": "2025-12-14",
-        "count": 0,
-        "level": 0,
-        "weekday": 0
-      },
-      {
-        "date": "2025-12-15",
-        "count": 0,
-        "level": 0,
-        "weekday": 1
-      },
-      {
-        "date": "2025-12-16",
-        "count": 1,
-        "level": 1,
-        "weekday": 2
-      },
-      {
-        "date": "2025-12-17",
-        "count": 0,
-        "level": 0,
-        "weekday": 3
-      },
-      {
-        "date": "2025-12-18",
-        "count": 0,
-        "level": 0,
-        "weekday": 4
-      },
-      {
-        "date": "2025-12-19",
-        "count": 0,
-        "level": 0,
-        "weekday": 5
-      },
-      {
-        "date": "2025-12-20",
-        "count": 0,
-        "level": 0,
-        "weekday": 6
-      }
-    ],
     [
       {
         "date": "2025-12-21",
@@ -510,32 +466,32 @@
       },
       {
         "date": "2026-03-03",
-        "count": 1,
-        "level": 1,
+        "count": 12,
+        "level": 2,
         "weekday": 2
       },
       {
         "date": "2026-03-04",
-        "count": 1,
+        "count": 3,
         "level": 1,
         "weekday": 3
       },
       {
         "date": "2026-03-05",
-        "count": 1,
+        "count": 4,
         "level": 1,
         "weekday": 4
       },
       {
         "date": "2026-03-06",
-        "count": 1,
+        "count": 3,
         "level": 1,
         "weekday": 5
       },
       {
         "date": "2026-03-07",
-        "count": 0,
-        "level": 0,
+        "count": 12,
+        "level": 2,
         "weekday": 6
       }
     ],
@@ -642,7 +598,7 @@
       },
       {
         "date": "2026-03-24",
-        "count": 2,
+        "count": 7,
         "level": 1,
         "weekday": 2
       },
@@ -704,7 +660,7 @@
       },
       {
         "date": "2026-04-03",
-        "count": 36,
+        "count": 43,
         "level": 4,
         "weekday": 5
       },
@@ -792,7 +748,7 @@
       },
       {
         "date": "2026-04-17",
-        "count": 15,
+        "count": 18,
         "level": 2,
         "weekday": 5
       },
@@ -862,13 +818,13 @@
       },
       {
         "date": "2026-04-28",
-        "count": 3,
+        "count": 6,
         "level": 1,
         "weekday": 2
       },
       {
         "date": "2026-04-29",
-        "count": 7,
+        "count": 9,
         "level": 1,
         "weekday": 3
       },
@@ -1082,13 +1038,13 @@
       },
       {
         "date": "2026-06-02",
-        "count": 3,
+        "count": 7,
         "level": 1,
         "weekday": 2
       },
       {
         "date": "2026-06-03",
-        "count": 13,
+        "count": 15,
         "level": 2,
         "weekday": 3
       },
@@ -2308,15 +2264,53 @@
       },
       {
         "date": "2026-12-14",
-        "count": 5,
+        "count": 6,
         "level": 1,
         "weekday": 1
       },
       {
         "date": "2026-12-15",
-        "count": 1,
-        "level": 1,
+        "count": 15,
+        "level": 2,
         "weekday": 2
+      },
+      {
+        "date": "2026-12-16",
+        "count": 10,
+        "level": 1,
+        "weekday": 3
+      },
+      {
+        "date": "2026-12-17",
+        "count": 0,
+        "level": 0,
+        "weekday": 4
+      },
+      {
+        "date": "2026-12-18",
+        "count": 8,
+        "level": 1,
+        "weekday": 5
+      },
+      {
+        "date": "2026-12-19",
+        "count": 2,
+        "level": 1,
+        "weekday": 6
+      }
+    ],
+    [
+      {
+        "date": "2026-12-20",
+        "count": 14,
+        "level": 2,
+        "weekday": 0
+      },
+      {
+        "date": "2026-12-21",
+        "count": 6,
+        "level": 1,
+        "weekday": 1
       }
     ]
   ]
