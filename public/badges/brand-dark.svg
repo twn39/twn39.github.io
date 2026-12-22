@@ -1,0 +1,15 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="116" height="28" viewBox="0 0 116 28" fill="none" role="img" aria-label="bitsbyteslab">
+  <title>bitsbyteslab</title>
+  <defs>
+    <linearGradient id="bg-dark" x1="0" y1="0" x2="0" y2="28" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#111827"/>
+      <stop offset="100%" stop-color="#090D16"/>
+    </linearGradient>
+  </defs>
+  <rect x="0.5" y="0.5" width="115" height="27" rx="6" fill="url(#bg-dark)" stroke="#1E293B"/>
+  <g transform="translate(5.705, 3.227) scale(0.341)">
+    <path d="M 15.4 9.6 H 21.6 A 1.4 1.4 0 0 1 23 11 V 31.2 A 2 2 0 0 0 25 33.2 H 42.4 A 10.2 10.2 0 0 1 42.4 53.6 H 15.4 A 2.8 2.8 0 0 1 12.6 50.8 V 12.4 A 2.8 2.8 0 0 1 15.4 9.6 Z" fill="#F8FAFC"/>
+    <path d="M 29 9.6 H 40 A 9.8 9.8 0 0 1 40 29.2 H 29 A 1.6 1.6 0 0 1 27.4 27.6 V 11.2 A 1.6 1.6 0 0 1 29 9.6 Z" fill="#3B82F6"/>
+  </g>
+  <text x="29" y="18.5" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="13" letter-spacing="-0.3" text-rendering="geometricPrecision"><tspan font-weight="700" fill="#F8FAFC">bitsbytes</tspan><tspan font-weight="500" fill="#94A3B8">lab</tspan></text>
+</svg>
