@@ -511,6 +511,138 @@ func makePhotoCleanerCard(_ t: BadgeTheme) -> String {
     """
 }
 
+// Pure-vector Espresso AppIcon (obsidian squircle + 45-deg violet-coral-amber optical orb).
+func espressoIconDefs(prefix: String) -> String {
+    """
+        <linearGradient id="\(prefix)-orb" x1="15%" y1="85%" x2="85%" y2="15%">
+          <stop offset="0%" stop-color="#6F35AA"/>
+          <stop offset="30%" stop-color="#7635A6"/>
+          <stop offset="48%" stop-color="#96418D"/>
+          <stop offset="60%" stop-color="#C76468"/>
+          <stop offset="74%" stop-color="#F09B39"/>
+          <stop offset="90%" stop-color="#FECE15"/>
+          <stop offset="100%" stop-color="#FFD70B"/>
+        </linearGradient>
+    """
+}
+
+func espressoIconGroup(x: Double, y: Double, size: Double, radius: Double, prefix: String, theme: BadgeTheme) -> String {
+    let f = { (v: Double) in String(format: "%.4f", v) }
+    let cx = x + size / 2.0
+    let cy = y + size / 2.0
+    let r = size * 0.305
+    let rimColor = theme.name == "dark" ? "#FFFFFF" : "#0F172A"
+    let rimOpacity = theme.name == "dark" ? "0.22" : "0.12"
+    return """
+      <g>
+        <rect x="\(f(x))" y="\(f(y))" width="\(f(size))" height="\(f(size))" rx="\(f(radius))" fill="#050507"/>
+        <circle cx="\(f(cx))" cy="\(f(cy))" r="\(f(r))" fill="url(#\(prefix)-orb)"/>
+        <rect x="\(f(x + 0.35))" y="\(f(y + 0.35))" width="\(f(size - 0.7))" height="\(f(size - 0.7))" rx="\(f(max(1.0, radius - 0.35)))" stroke="\(rimColor)" stroke-opacity="\(rimOpacity)" stroke-width="0.7"/>
+      </g>
+    """
+}
+
+// 7. Espresso Inline App Store Pill: [Orb] Espresso | iOS · App Store ↗ (28px tall)
+func makeEspressoPill(_ t: BadgeTheme) -> String {
+    let h = 28
+    let ctaColor = t.name == "dark" ? "#FBBF24" : "#B45309"
+    let rightTint = t.name == "dark" ? "#1C160C" : "#FEFBF3"
+    let prefix = "esp-pill-\(t.name)"
+
+    let appName = outlineRun(TextRun("Espresso", family: .sans, size: 12.5, weight: .bold, tracking: -0.25, fill: t.primaryText), x: 30.5, baselineY: 18.4)
+    let splitX = Int((30.5 + appName.width + 11).rounded())
+    let rightStart = CGFloat(splitX) + 11
+    let ctaText = outlineRuns([
+        (TextRun("iOS", family: .mono, size: 10.5, weight: .medium, fill: t.secondaryText), 0),
+        (TextRun("·", family: .mono, size: 10.5, weight: .medium, fill: t.secondaryText), 4),
+        (TextRun("App Store", family: .mono, size: 11, weight: .semibold, fill: ctaColor), 4.5),
+    ], x: rightStart, baselineY: 17.8)
+    let arrowX = rightStart + ctaText.totalWidth + 7
+    let w = Int((arrowX + 6.5 + 11.5).rounded())
+
+    return """
+    <svg xmlns="http://www.w3.org/2000/svg" width="\(w)" height="\(h)" viewBox="0 0 \(w) \(h)" fill="none" role="img" aria-label="Download Espresso for iOS on the App Store">
+      <title>Espresso — Download True Color Film Camera for iOS on the App Store</title>
+      <defs>
+        <clipPath id="clip-\(prefix)">
+          <rect x="0.5" y="0.5" width="\(w - 1)" height="\(h - 1)" rx="6"/>
+        </clipPath>
+        <linearGradient id="bg-\(prefix)" x1="0" y1="0" x2="0" y2="\(h)" gradientUnits="userSpaceOnUse">
+          <stop offset="0%" stop-color="\(t.bgStart)"/>
+          <stop offset="100%" stop-color="\(t.bgEnd)"/>
+        </linearGradient>
+    \(espressoIconDefs(prefix: prefix))
+      </defs>
+      <g clip-path="url(#clip-\(prefix))">
+        <rect width="\(w)" height="\(h)" fill="\(rightTint)"/>
+        <rect width="\(splitX)" height="\(h)" fill="url(#bg-\(prefix))"/>
+        <line x1="\(splitX).5" y1="0" x2="\(splitX).5" y2="\(h)" stroke="\(t.divider)"/>
+      </g>
+      <rect x="0.5" y="0.5" width="\(w - 1)" height="\(h - 1)" rx="6" stroke="\(t.border)"/>
+    \(espressoIconGroup(x: 7, y: 5, size: 18, radius: 4.5, prefix: prefix, theme: t))
+    \(appName.svg)
+    \(ctaText.svg)
+    \(arrowPath(x: arrowX, yBottom: 17.3, color: ctaColor))
+    </svg>
+    """
+}
+
+// 8. Espresso Wide App Store Card (448 x 68) — Restrained Blueprint Style
+func makeEspressoCard(_ t: BadgeTheme) -> String {
+    let w = 448, h = 68
+    let ctaText = t.name == "dark" ? "#FBBF24" : "#B45309"
+    let ctaBg = t.name == "dark" ? "#451A03" : "#FFFBEB"
+    let ctaBorder = t.name == "dark" ? "#D97706" : "#FCD34D"
+    let gridStroke = t.name == "dark" ? "#FBBF24" : "#D97706"
+    let gridOpacity = t.name == "dark" ? "0.045" : "0.045"
+    let subtitleColor = t.name == "dark" ? "#A3B3C6" : "#64748B"
+    let prefix = "esp-card-\(t.name)"
+
+    let title = outlineRuns([
+        (TextRun("Espresso", family: .sans, size: 16.5, weight: .bold, tracking: -0.35, fill: t.primaryText), 0),
+        (TextRun("·", family: .mono, size: 10.5, weight: .medium, fill: t.secondaryText), 7),
+        (TextRun("by bitsbyteslab", family: .mono, size: 10, weight: .medium, fill: t.secondaryText), 6),
+    ], x: 66, baselineY: 32)
+    let subtitle = outlineRun(TextRun("iOS Metal 3D LUT Film Camera & Bayer RAW", family: .mono, size: 10, weight: .regular, fill: subtitleColor), x: 66, baselineY: 49.8)
+
+    let ctaLabelW = measureRun(TextRun("App Store", family: .mono, size: 11, weight: .semibold, fill: ctaText))
+    let ctaInnerW = ctaLabelW + 6.5 + 6.5
+    let ctaBoxW: CGFloat = 98
+    let ctaBoxX: CGFloat = CGFloat(w) - 14 - ctaBoxW
+    let ctaTextX = ctaBoxX + (ctaBoxW - ctaInnerW) / 2
+    let ctaLabel = outlineRun(TextRun("App Store", family: .mono, size: 11, weight: .semibold, fill: ctaText), x: ctaTextX, baselineY: 37.8)
+
+    return """
+    <svg xmlns="http://www.w3.org/2000/svg" width="\(w)" height="\(h)" viewBox="0 0 \(w) \(h)" fill="none" role="img" aria-label="Download Espresso for iOS on the App Store — by bitsbyteslab">
+      <title>Espresso — iOS Metal 3D LUT Film Camera &amp; Bayer RAW · App Store</title>
+      <defs>
+        <clipPath id="clip-\(prefix)">
+          <rect x="0.5" y="0.5" width="\(w - 1)" height="\(h - 1)" rx="10"/>
+        </clipPath>
+        <linearGradient id="bg-\(prefix)" x1="0" y1="0" x2="\(w)" y2="\(h)" gradientUnits="userSpaceOnUse">
+          <stop offset="0%" stop-color="\(t.bgStart)"/>
+          <stop offset="100%" stop-color="\(t.bgEnd)"/>
+        </linearGradient>
+        <pattern id="grid-\(prefix)" width="16" height="16" patternUnits="userSpaceOnUse">
+          <path d="M 16 0 L 0 0 0 16" fill="none" stroke="\(gridStroke)" stroke-opacity="\(gridOpacity)" stroke-width="1"/>
+        </pattern>
+    \(espressoIconDefs(prefix: prefix))
+      </defs>
+      <g clip-path="url(#clip-\(prefix))">
+        <rect width="\(w)" height="\(h)" fill="url(#bg-\(prefix))"/>
+        <rect width="\(w)" height="\(h)" fill="url(#grid-\(prefix))"/>
+      </g>
+      <rect x="0.5" y="0.5" width="\(w - 1)" height="\(h - 1)" rx="10" stroke="\(t.border)"/>
+    \(espressoIconGroup(x: 14, y: 14, size: 40, radius: 9.5, prefix: prefix, theme: t))
+    \(title.svg)
+    \(subtitle.svg)
+      <rect x="\(fmt(ctaBoxX))" y="20" width="\(fmt(ctaBoxW))" height="28" rx="6" fill="\(ctaBg)" fill-opacity="\(t.name == "dark" ? "0.52" : "1")" stroke="\(ctaBorder)" stroke-opacity="0.58"/>
+    \(ctaLabel.svg)
+    \(arrowPath(x: ctaTextX + ctaLabel.width + 6.5, yBottom: 37.3, color: ctaText))
+    </svg>
+    """
+}
+
 func main() throws {
     let cwd = URL(fileURLWithPath: FileManager.default.currentDirectoryPath)
     let outDir = cwd.appendingPathComponent("public/badges", isDirectory: true)
@@ -523,9 +655,11 @@ func main() throws {
         try makeBrandCard(theme).write(to: outDir.appendingPathComponent("card-\(theme.name).svg"), atomically: true, encoding: .utf8)
         try makePhotoCleanerPill(theme).write(to: outDir.appendingPathComponent("photocleaner-\(theme.name).svg"), atomically: true, encoding: .utf8)
         try makePhotoCleanerCard(theme).write(to: outDir.appendingPathComponent("photocleaner-card-\(theme.name).svg"), atomically: true, encoding: .utf8)
+        try makeEspressoPill(theme).write(to: outDir.appendingPathComponent("espresso-\(theme.name).svg"), atomically: true, encoding: .utf8)
+        try makeEspressoCard(theme).write(to: outDir.appendingPathComponent("espresso-card-\(theme.name).svg"), atomically: true, encoding: .utf8)
     }
 
-    print("Generated 12 outlined-vector README SVG badges in \(outDir.path)")
+    print("Generated 16 outlined-vector README SVG badges in \(outDir.path)")
 }
 
 try main()
