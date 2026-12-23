@@ -46,3 +46,9 @@ pnpm preview
 | `/blog/[slug].md` , `/en/blog/[slug].md` | 供 AI Agent 读取的单篇纯净 Markdown 端点 |
 | `/llms.txt` , `/llms-full.txt` | AI 搜索引擎与大语言模型结构化索引清单及全量语料库 |
 | `/rss.xml` , `/robots.txt` | RSS 2.0 订阅源与 AI 爬虫索引策略 |
+
+## 项目与品牌徽章 (Badges)
+
+本项目提供托管在 `https://bitsbyteslab.com/badges/` 的暗/亮自适应 SVG 品牌徽章与产品下载卡片（支持 GitHub 与 Hugging Face README 嵌入）。
+
+完整徽章清单、接入代码及新增/生成流程请参阅：[项目与品牌徽章使用文档](docs/badges-usage.md)。
