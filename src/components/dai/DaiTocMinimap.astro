@@ -28,7 +28,7 @@ const filtered = headings.filter((h) => h.depth >= 2 && h.depth <= 3);
   <aside
     data-toc-minimap
     aria-label={t('blog.toc')}
-    class="flex flex-col gap-4 min-h-0 font-sans"
+    class="hidden lg:flex flex-col gap-3.5 min-h-0 flex-1 font-sans"
   >
     <!-- Header & Live Scroll Progress -->
     <div class="shrink-0 flex items-center justify-between border-b border-edge pb-2.5">
@@ -37,7 +37,7 @@ const filtered = headings.filter((h) => h.depth >= 2 && h.depth <= 3);
       </span>
       <span
         data-toc-progress
-        class="font-mono text-[10px] px-1.5 py-0.5 rounded border border-edge text-espresso-600 dark:text-espresso-400"
+        class="font-mono text-[10px] px-1.5 py-0.5 rounded border border-edge text-espresso-600 dark:text-espresso-400 tabular-nums"
       >
         0%
       </span>
@@ -45,14 +45,14 @@ const filtered = headings.filter((h) => h.depth >= 2 && h.depth <= 3);
 
     <!-- ChanhDai Signature Proportional Minimap Scale Bars -->
     <div
-      class="shrink-0 p-3 rounded-lg border border-edge bg-zinc-50/70 dark:bg-zinc-900/40 space-y-1.5"
+      class="shrink-0 p-2.5 rounded-lg border border-edge bg-zinc-50/70 dark:bg-zinc-900/40"
       aria-hidden="true"
     >
-      <div class="flex items-center justify-between font-mono text-[9px] uppercase tracking-wider text-zinc-400 mb-2">
+      <div class="flex items-center justify-between font-mono text-[9px] uppercase tracking-wider text-zinc-500 dark:text-zinc-400 mb-1.5">
         <span>{t('blog.toc.minimap')}</span>
         <span>{filtered.length} SEC</span>
       </div>
-      <div class="flex flex-col gap-1.5">
+      <div class="flex flex-col gap-1">
         {filtered.map((h, i) => {
           const widthPct = h.depth === 2 ? Math.min(92, Math.max(58, h.text.length * 3.2)) : Math.min(68, Math.max(36, h.text.length * 2.4));
           return (
@@ -60,7 +60,7 @@ const filtered = headings.filter((h) => h.depth >= 2 && h.depth <= 3);
               href={`#${h.slug}`}
               data-toc-bar={h.slug}
               title={h.text}
-              class="group/bar flex items-center py-0.5"
+              class="group/bar flex items-center py-[1px]"
             >
               <span
                 style={`width: ${widthPct}%`}
@@ -77,7 +77,7 @@ const filtered = headings.filter((h) => h.depth >= 2 && h.depth <= 3);
     </div>
 
     <!-- Full Textual Section Links -->
-    <nav class="space-y-1 text-[12.5px] min-h-24 flex-1 max-h-[52vh] lg:max-h-none overflow-y-auto pr-1">
+    <nav data-toc-nav class="space-y-0.5 text-[12.5px] min-h-24 flex-1 overflow-y-auto pr-1">
       {filtered.map((h, idx) => (
         <a
           href={`#${h.slug}`}
@@ -98,21 +98,21 @@ const filtered = headings.filter((h) => h.depth >= 2 && h.depth <= 3);
 )}
 
 {filtered.length > 0 && mode === 'mobile' && (
-  <details class="lg:hidden mb-6 rounded-lg border border-zinc-200 dark:border-zinc-800 bg-zinc-50/70 dark:bg-zinc-900/40 overflow-hidden group">
+  <details data-mobile-toc class="lg:hidden mb-6 rounded-lg border border-edge bg-zinc-50/70 dark:bg-zinc-900/40 overflow-hidden group">
     <summary class="px-4 py-2.5 cursor-pointer list-none flex items-center justify-between font-mono text-xs font-medium text-zinc-700 dark:text-zinc-200">
       <span class="flex items-center gap-2">
         <span class="w-1.5 h-1.5 rounded-full bg-espresso-500" />
         {t('blog.toc')} ({filtered.length})
       </span>
-      <span class="text-zinc-400 transition-transform group-open:rotate-180">▾</span>
+      <span class="text-zinc-500 dark:text-zinc-400 transition-transform group-open:rotate-180">▾</span>
     </summary>
-    <nav class="px-4 pb-3 pt-1 border-t border-zinc-200/80 dark:border-zinc-800/80 space-y-1.5 text-xs">
+    <nav class="px-4 pb-3 pt-1.5 border-t border-edge space-y-1 text-xs max-h-[55vh] overflow-y-auto">
       {filtered.map((h) => (
         <a
           href={`#${h.slug}`}
           class:list={[
             'block py-1 text-zinc-600 dark:text-zinc-300 hover:text-espresso-500',
-            h.depth === 3 ? 'pl-4 text-[11px] text-zinc-500' : 'font-medium',
+            h.depth === 3 ? 'pl-4 text-[11px] text-zinc-500 dark:text-zinc-400' : 'font-medium',
           ]}
         >
           {h.text}
@@ -124,10 +124,21 @@ const filtered = headings.filter((h) => h.depth >= 2 && h.depth <= 3);
 
 <script>
   function initTocScrollspy() {
+    document.querySelectorAll<HTMLDetailsElement>('[data-mobile-toc]').forEach((details) => {
+      if (details.dataset.bound === 'true') return;
+      details.dataset.bound = 'true';
+      details.querySelectorAll('a').forEach((a) => {
+        a.addEventListener('click', () => {
+          details.open = false;
+        });
+      });
+    });
+
     const aside = document.querySelector<HTMLElement>('[data-toc-minimap]');
     if (!aside || aside.dataset.bound === 'true') return;
     aside.dataset.bound = 'true';
 
+    const nav = aside.querySelector<HTMLElement>('[data-toc-nav]');
     const links = Array.from(aside.querySelectorAll<HTMLAnchorElement>('[data-toc-link]'));
     const bars = Array.from(aside.querySelectorAll<HTMLAnchorElement>('[data-toc-bar]'));
     const progressEl = aside.querySelector<HTMLElement>('[data-toc-progress]');
@@ -135,10 +146,16 @@ const filtered = headings.filter((h) => h.depth >= 2 && h.depth <= 3);
     const headingEls = slugs
       .map((id) => document.getElementById(id))
       .filter((el): el is HTMLElement => Boolean(el));
+    let lastActive = '';
 
     function setActive(activeSlug: string) {
+      if (activeSlug === lastActive) return;
+      lastActive = activeSlug;
+
+      let activeLink: HTMLAnchorElement | null = null;
       links.forEach((link) => {
         const isActive = link.dataset.tocLink === activeSlug;
+        if (isActive) activeLink = link;
         link.classList.toggle('border-espresso-500', isActive);
         link.classList.toggle('text-zinc-950', isActive);
         link.classList.toggle('dark:text-zinc-50', isActive);
@@ -146,6 +163,17 @@ const filtered = headings.filter((h) => h.depth >= 2 && h.depth <= 3);
         link.classList.toggle('text-zinc-500', !isActive);
         link.classList.toggle('dark:text-zinc-400', !isActive);
       });
+
+      if (nav && activeLink) {
+        const linkEl = activeLink as HTMLAnchorElement;
+        const navTop = nav.scrollTop;
+        const navBottom = navTop + nav.clientHeight;
+        const elTop = linkEl.offsetTop - nav.offsetTop;
+        const elBottom = elTop + linkEl.offsetHeight;
+        if (elTop < navTop + 12 || elBottom > navBottom - 12) {
+          nav.scrollTo({ top: Math.max(0, elTop - nav.clientHeight * 0.35), behavior: 'smooth' });
+        }
+      }
 
       bars.forEach((bar) => {
         const span = bar.querySelector('span');

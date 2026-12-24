@@ -86,7 +86,7 @@ html.dark {
 body {
   background-color: var(--color-bg);
   color: var(--color-text);
-  overflow-x: hidden;
+  overflow-x: clip;
   font-optical-sizing: auto;
   font-feature-settings: "cv02", "cv03", "cv04", "cv11";
   text-rendering: optimizeLegibility;
@@ -205,7 +205,7 @@ html:lang(en) .espresso-prose {
 }
 
 .espresso-prose h2 {
-  scroll-margin-top: 5.5rem;
+  scroll-margin-top: 7.25rem;
   margin-top: 3rem;
   margin-bottom: 1.15rem;
   padding-bottom: 0.55rem;
@@ -221,7 +221,7 @@ html:lang(en) .espresso-prose {
 }
 
 .espresso-prose h3 {
-  scroll-margin-top: 5.5rem;
+  scroll-margin-top: 7.25rem;
   margin-top: 2.25rem;
   margin-bottom: 0.8rem;
   font-size: 1.12rem;
@@ -229,6 +229,13 @@ html:lang(en) .espresso-prose {
   font-weight: 600;
   letter-spacing: -0.01em;
   color: var(--color-text);
+}
+
+@media (min-width: 768px) {
+  .espresso-prose h2,
+  .espresso-prose h3 {
+    scroll-margin-top: 5.5rem;
+  }
 }
 
 .espresso-prose p {
@@ -315,6 +322,11 @@ html.dark .espresso-prose blockquote {
   background-color: var(--color-surface);
   color: var(--color-text);
   font-variant-ligatures: none;
+  box-decoration-break: clone;
+  -webkit-box-decoration-break: clone;
+}
+.espresso-prose :is(h2, h3) code {
+  font-weight: 500;
 }
 
 .espresso-prose pre {
@@ -327,6 +339,19 @@ html.dark .espresso-prose blockquote {
   font-family: var(--font-mono);
   font-size: 0.84rem;
   line-height: 1.7;
+}
+.espresso-prose .espresso-code-frame {
+  margin: 1.65rem 0;
+  border-radius: 0.5rem;
+  border: 1px solid var(--color-edge);
+  overflow: hidden;
+  background-color: var(--color-surface);
+}
+.espresso-prose .espresso-code-frame pre {
+  margin: 0;
+  border: 0;
+  border-radius: 0;
+  padding: 1.05rem 1.25rem;
 }
 
 .espresso-prose figure,
@@ -389,6 +414,18 @@ html.dark .espresso-prose blockquote {
   padding: 0.72rem 0.9rem;
   text-align: left;
   vertical-align: top;
+}
+.espresso-prose th:first-child,
+.espresso-prose td:first-child {
+  min-width: 7.5rem;
+}
+@media (max-width: 768px) {
+  .espresso-prose th,
+  .espresso-prose td {
+    min-width: 6.5rem;
+    padding: 0.6rem 0.75rem;
+    font-size: 0.82rem;
+  }
 }
 .espresso-prose th + th,
 .espresso-prose td + td {

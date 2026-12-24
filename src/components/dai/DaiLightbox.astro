@@ -181,7 +181,6 @@ const imgMeta = src ? resolvePublicImageMeta(src) : {};
       >
         <img
           id="espresso-lightbox-img"
-          src=""
           alt=""
           draggable="false"
           class="max-w-[92vw] sm:max-w-[84vw] max-h-[68vh] sm:max-h-[72vh] w-auto h-auto object-contain rounded-xl ring-1 ring-white/15 shadow-[0_28px_90px_-18px_rgba(0,0,0,0.85)] bg-white cursor-zoom-in transition-[opacity,transform] duration-200 ease-out"
@@ -408,6 +407,7 @@ const imgMeta = src ? resolvePublicImageMeta(src) : {};
           if (modal.getAttribute('aria-hidden') === 'true') {
             modal.classList.add('hidden');
             modal.classList.remove('flex');
+            modalImg?.removeAttribute('src');
             resetZoom(false);
           }
         }, 180);

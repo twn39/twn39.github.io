@@ -65,7 +65,7 @@ const jsonLd = buildBlogPostJsonLd(siteOrigin, lang, post, canonicalUrl);
   maxWidth="7xl"
 >
   <!-- Top Breadcrumb & AI Action Strip -->
-  <div class="screen-line-bottom px-6 sm:px-10 lg:px-12 py-3 bg-zinc-50/70 dark:bg-zinc-900/30 flex flex-wrap items-center justify-between gap-3 font-mono text-xs">
+  <div class="screen-line-bottom px-4 sm:px-10 lg:px-12 py-3 bg-zinc-50/70 dark:bg-zinc-900/30 flex flex-wrap items-center justify-between gap-3 font-mono text-xs">
     <div class="flex items-center gap-2 text-zinc-500 dark:text-zinc-400">
       <a href={localizePath('/blog/', lang)} class="hover:text-zinc-900 dark:hover:text-white transition-colors">
         ← {t('blog.back_to_list')}
@@ -91,13 +91,13 @@ const jsonLd = buildBlogPostJsonLd(siteOrigin, lang, post, canonicalUrl);
         id="copy-llm-md-btn"
         data-copied-label={t('blog.copied_llm')}
         data-default-label={t('blog.copy_llm')}
-        class="px-2.5 py-1 rounded border border-zinc-200 dark:border-zinc-800 bg-white dark:bg-zinc-950 text-[11px] text-zinc-700 dark:text-zinc-300 hover:border-espresso-500 transition-colors cursor-pointer"
+        class="px-2.5 py-1 rounded border border-edge bg-white dark:bg-zinc-950 text-[11px] text-zinc-700 dark:text-zinc-300 hover:border-espresso-500 transition-colors cursor-pointer"
       >
         ✦ {t('blog.copy_llm')}
       </button>
       <a
         href={rawMarkdownUrl}
-        class="px-2.5 py-1 rounded border border-zinc-200 dark:border-zinc-800 bg-white dark:bg-zinc-950 text-[11px] text-zinc-500 hover:text-espresso-500 transition-colors"
+        class="px-2.5 py-1 rounded border border-edge bg-white dark:bg-zinc-950 text-[11px] text-zinc-600 dark:text-zinc-400 hover:text-espresso-600 dark:hover:text-espresso-400 transition-colors"
       >
         {t('blog.raw_md')} ↗
       </a>
@@ -108,7 +108,7 @@ const jsonLd = buildBlogPostJsonLd(siteOrigin, lang, post, canonicalUrl);
   <template id="llm-markdown-template">{llmMarkdownPayload}</template>
 
   <!-- Article Hero Header -->
-  <header class="screen-line-bottom px-6 sm:px-10 lg:px-12 py-10 sm:py-12 bg-dot-grid">
+  <header class="screen-line-bottom px-4 sm:px-10 lg:px-12 py-9 sm:py-12 bg-dot-grid">
     <div class="flex flex-wrap items-center gap-2.5 font-mono text-xs text-zinc-500 dark:text-zinc-400 mb-3.5 tabular-nums">
       <time datetime={post.data.pubDate.toISOString()}>
         {t('blog.published')} {formatDate(post.data.pubDate, lang)}
@@ -133,7 +133,7 @@ const jsonLd = buildBlogPostJsonLd(siteOrigin, lang, post, canonicalUrl);
 
     <div class="mt-5 flex flex-wrap items-center gap-2">
       {post.data.tags.map((tag) => (
-        <span class="font-mono text-[11px] px-2.5 py-0.5 rounded-full border border-zinc-200 dark:border-zinc-800 bg-white dark:bg-zinc-950 text-zinc-600 dark:text-zinc-300">
+        <span class="font-mono text-[11px] px-2.5 py-0.5 rounded-full border border-edge bg-white dark:bg-zinc-950 text-zinc-600 dark:text-zinc-300">
           #{tag}
         </span>
       ))}
@@ -143,7 +143,7 @@ const jsonLd = buildBlogPostJsonLd(siteOrigin, lang, post, canonicalUrl);
   <!-- Main Two-Column Reading Grid + Sticky TOC Minimap -->
   <div class="screen-line-bottom grid grid-cols-1 lg:grid-cols-[minmax(0,1fr)_300px] xl:grid-cols-[minmax(0,1fr)_340px] divide-y lg:divide-y-0 lg:divide-x divide-edge">
     <!-- Left Column: Illustrated Essay Content -->
-    <div class="px-6 sm:px-10 lg:px-14 py-9 sm:py-10 min-w-0">
+    <div class="px-4 sm:px-10 lg:px-14 py-8 sm:py-10 min-w-0">
       <!-- Mobile Collapsible TOC -->
       <DaiTocMinimap headings={headings} lang={lang} mode="mobile" />
 
@@ -155,7 +155,7 @@ const jsonLd = buildBlogPostJsonLd(siteOrigin, lang, post, canonicalUrl);
             alt={post.data.coverAlt || post.data.title}
             exifSpec={post.data.coverSpec || 'FIG · VECTOR ARCHITECTURE DIAGRAM'}
           />
-          <p class="mt-1.5 font-mono text-[10px] text-zinc-400 text-right">
+          <p class="mt-1.5 font-mono text-[10px] text-zinc-500 dark:text-zinc-400 text-right">
             ⌕ {t('blog.figure.hint')}
           </p>
         </div>
@@ -172,9 +172,9 @@ const jsonLd = buildBlogPostJsonLd(siteOrigin, lang, post, canonicalUrl);
           {prevPost ? (
             <a
               href={localizePath(`/blog/${prevPost.data.translationSlug}/`, lang)}
-              class="p-4 rounded-lg border border-edge hover:border-espresso-500 transition-colors"
+              class="p-4 rounded-lg border border-edge bg-white dark:bg-zinc-950 hover:bg-zinc-50/70 dark:hover:bg-zinc-900/40 hover:border-espresso-500 transition-colors"
             >
-              <span class="font-mono text-[10px] uppercase tracking-wider text-zinc-400">
+              <span class="font-mono text-[10px] uppercase tracking-wider text-zinc-500 dark:text-zinc-400">
                 ← {t('blog.prev_post')}
               </span>
               <div class="mt-1 text-xs sm:text-sm font-semibold text-zinc-900 dark:text-zinc-100 line-clamp-2">
@@ -186,9 +186,9 @@ const jsonLd = buildBlogPostJsonLd(siteOrigin, lang, post, canonicalUrl);
           {nextPost && (
             <a
               href={localizePath(`/blog/${nextPost.data.translationSlug}/`, lang)}
-              class="p-4 rounded-lg border border-edge hover:border-espresso-500 transition-colors sm:text-right"
+              class="p-4 rounded-lg border border-edge bg-white dark:bg-zinc-950 hover:bg-zinc-50/70 dark:hover:bg-zinc-900/40 hover:border-espresso-500 transition-colors sm:text-right"
             >
-              <span class="font-mono text-[10px] uppercase tracking-wider text-zinc-400">
+              <span class="font-mono text-[10px] uppercase tracking-wider text-zinc-500 dark:text-zinc-400">
                 {t('blog.next_post')} →
               </span>
               <div class="mt-1 text-xs sm:text-sm font-semibold text-zinc-900 dark:text-zinc-100 line-clamp-2">
@@ -200,14 +200,14 @@ const jsonLd = buildBlogPostJsonLd(siteOrigin, lang, post, canonicalUrl);
       )}
     </div>
 
-    <!-- Right Rail: Sticky TOC Minimap + Linked GitHub Repository Card -->
-    <div class="p-6 sm:p-7 bg-zinc-50/35 dark:bg-zinc-950">
-      <div class="lg:sticky lg:top-20 flex flex-col gap-6 lg:max-h-[calc(100vh-6.5rem)] lg:overflow-y-auto">
+    <!-- Right Rail: Sticky TOC Minimap (desktop) + Linked Project Card -->
+    <div class:list={['p-4 sm:p-6 lg:p-7 bg-zinc-50/35 dark:bg-zinc-950', !project && 'hidden lg:block']}>
+      <div class="lg:sticky lg:top-20 flex flex-col gap-5 lg:max-h-[calc(100vh-6rem)]">
         <DaiTocMinimap headings={headings} lang={lang} mode="desktop" />
 
         {project && (
           <div class="shrink-0 p-4 rounded-lg border border-edge bg-white dark:bg-zinc-900/40 space-y-2.5">
-            <div class="flex items-center justify-between font-mono text-[10px] uppercase tracking-wider text-zinc-400">
+            <div class="flex items-center justify-between font-mono text-[10px] uppercase tracking-wider text-zinc-500 dark:text-zinc-400">
               <span>{t('blog.related_project')}</span>
               <span>{project.badgeText}</span>
             </div>
@@ -299,15 +299,28 @@ const jsonLd = buildBlogPostJsonLd(siteOrigin, lang, post, canonicalUrl);
       });
     }
 
-    // Inject subtle Copy buttons on every fenced code block inside .espresso-prose
+    // Wrap fenced code blocks with a fixed Blueprint header bar (language tag + non-overlapping Copy button)
     document.querySelectorAll<HTMLPreElement>('.espresso-prose pre').forEach((pre) => {
       if (pre.dataset.copyBound === 'true') return;
       pre.dataset.copyBound = 'true';
+
+      const langLabel = (pre.dataset.language || 'code').toUpperCase();
+      const frame = document.createElement('div');
+      frame.className = 'espresso-code-frame';
+
+      const bar = document.createElement('div');
+      bar.className =
+        'flex items-center justify-between px-3.5 py-1.5 border-b border-edge bg-zinc-100/75 dark:bg-zinc-900/80 font-mono text-[10px]';
+
+      const langTag = document.createElement('span');
+      langTag.textContent = langLabel;
+      langTag.className = 'uppercase tracking-wider text-zinc-500 dark:text-zinc-400 select-none';
+
       const btn = document.createElement('button');
       btn.type = 'button';
       btn.textContent = 'Copy';
       btn.className =
-        'absolute top-2.5 right-2.5 px-2 py-0.5 rounded border border-zinc-300 dark:border-zinc-700 bg-white/90 dark:bg-zinc-900/90 font-mono text-[10px] text-zinc-500 hover:text-zinc-900 dark:hover:text-white cursor-pointer transition-colors';
+        'px-2 py-0.5 rounded border border-edge bg-white dark:bg-zinc-950 font-mono text-[10px] text-zinc-600 dark:text-zinc-300 hover:text-espresso-600 dark:hover:text-espresso-400 hover:border-espresso-500/60 cursor-pointer transition-colors';
       btn.addEventListener('click', async () => {
         const code = pre.querySelector('code')?.textContent || '';
         try {
@@ -320,7 +333,12 @@ const jsonLd = buildBlogPostJsonLd(siteOrigin, lang, post, canonicalUrl);
           // ignore
         }
       });
-      pre.appendChild(btn);
+
+      bar.appendChild(langTag);
+      bar.appendChild(btn);
+      pre.parentNode?.insertBefore(frame, pre);
+      frame.appendChild(bar);
+      frame.appendChild(pre);
     });
   }
 
