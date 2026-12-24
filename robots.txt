@@ -1,0 +1,62 @@
+# bitsbyteslab — Search & AI Agent Indexing Policy
+User-agent: *
+Content-Signal: search=yes, ai-input=yes, ai-train=yes
+Allow: /
+
+# Model-Training Bots (Explicitly Allowed)
+User-agent: GPTBot
+Allow: /
+
+User-agent: ClaudeBot
+Allow: /
+
+User-agent: Applebot-Extended
+Allow: /
+
+User-agent: Google-Extended
+Allow: /
+
+# AI Search Indexers (Explicitly Allowed)
+User-agent: OAI-SearchBot
+Allow: /
+
+User-agent: Claude-SearchBot
+Allow: /
+
+User-agent: PerplexityBot
+Allow: /
+
+User-agent: Applebot
+Allow: /
+
+User-agent: Amazonbot
+Allow: /
+
+User-agent: DuckAssistBot
+Allow: /
+
+# User-Triggered AI Agent Fetchers (Explicitly Allowed)
+User-agent: ChatGPT-User
+Allow: /
+
+User-agent: Claude-User
+Allow: /
+
+User-agent: Claude-Web
+Allow: /
+
+User-agent: Perplexity-User
+Allow: /
+
+User-agent: MistralAI-User
+Allow: /
+
+User-agent: Meta-ExternalAgent
+Allow: /
+
+Sitemap: https://bitsbyteslab.com/sitemap-index.xml
+
+# Structured LLM Context Endpoints (https://llmstxt.org)
+# Concise directory: https://bitsbyteslab.com/llms.txt
+# Full Markdown corpus: https://bitsbyteslab.com/llms-full.txt
+# RSS Feed: https://bitsbyteslab.com/rss.xml

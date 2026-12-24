@@ -1,0 +1,1006 @@
+<!DOCTYPE html><html lang="zh-CN" class="dark"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1.0"><link rel="icon" type="image/svg+xml" href="/favicon.svg"><link rel="icon" type="image/png" sizes="192x192" href="/icon-192.png"><link rel="apple-touch-icon" sizes="180x180" href="/apple-touch-icon.png"><link rel="manifest" href="/site.webmanifest"><meta name="theme-color" content="#ffffff" media="(prefers-color-scheme: light)"><meta name="theme-color" content="#090d16" media="(prefers-color-scheme: dark)"><title>Apple ProRAW 胶片显影参数标定：破除 Smart HDR 双重压缩与 EV100 三级分级策略 — bitsbyteslab</title><meta name="description" content="基于 13 组 48 MP ProRAW 实拍样本与 5 类胶片 LUT 端到端评测，量化剖析 CIRAWFilter 默认 boost=1.0 / ltm=1.0 引发的双重压缩与空间 HDR 扭曲，并给出 B3-NightAdapt 自适应曲线与三级意图分级落地实现。"><meta name="robots" content="index, follow, max-image-preview:large, max-snippet:-1, max-video-preview:-1"><meta name="generator" content="Astro v7.5.2"><link rel="canonical" href="https://bitsbyteslab.com/blog/proraw-film-tone-calibration/"><!-- Bilingual hreflang SEO --><link rel="alternate" hreflang="zh-CN" href="https://bitsbyteslab.com/blog/proraw-film-tone-calibration/"><link rel="alternate" hreflang="en" href="https://bitsbyteslab.com/en/blog/proraw-film-tone-calibration/"><link rel="alternate" hreflang="x-default" href="https://bitsbyteslab.com/blog/proraw-film-tone-calibration/"><!-- AI Agent & LLM Search Indexing Discovery --><link rel="describedby" href="/llms.txt"><link rel="alternate" type="text/plain" title="LLMs.txt" href="/llms.txt"><link rel="alternate" type="text/plain" title="LLMs Full Corpus" href="/llms-full.txt"><link rel="alternate" type="application/rss+xml" title="bitsbyteslab RSS" href="/rss.xml"><link rel="alternate" type="text/markdown" title="Clean Markdown for AI" href="/blog/proraw-film-tone-calibration.md"><!-- OpenGraph --><meta property="og:type" content="article"><meta property="og:title" content="Apple ProRAW 胶片显影参数标定：破除 Smart HDR 双重压缩与 EV100 三级分级策略 — bitsbyteslab"><meta property="og:description" content="基于 13 组 48 MP ProRAW 实拍样本与 5 类胶片 LUT 端到端评测，量化剖析 CIRAWFilter 默认 boost=1.0 / ltm=1.0 引发的双重压缩与空间 HDR 扭曲，并给出 B3-NightAdapt 自适应曲线与三级意图分级落地实现。"><meta property="og:url" content="https://bitsbyteslab.com/blog/proraw-film-tone-calibration/"><meta property="og:site_name" content="bitsbyteslab"><meta property="og:locale" content="zh_CN"><meta property="og:locale:alternate" content="en_US"><meta property="og:image" content="https://bitsbyteslab.com/images/blog/proraw_fig1_pareto_and_shadow_crush.png"><meta property="og:image:alt" content="ProRAW CIRAWFilter 参数标定：Pre-LUT 空间 HDR 扭曲与 EDR 帕累托权衡及 Post-LUT 深暗死黑率对比"><meta property="article:published_time" content="2026-11-27T00:00:00.000Z"><meta property="article:modified_time" content="2026-11-27T00:00:00.000Z"><meta property="article:author" content="Tang Weinan (twn39)"><meta property="article:tag" content="Color Science"><meta property="article:tag" content="ProRAW"><meta property="article:tag" content="CIRAWFilter"><meta property="article:tag" content="ACES"><meta property="article:tag" content="LUT"><meta property="article:tag" content="iOS"><!-- Twitter / X Card --><meta name="twitter:card" content="summary_large_image"><meta name="twitter:title" content="Apple ProRAW 胶片显影参数标定：破除 Smart HDR 双重压缩与 EV100 三级分级策略 — bitsbyteslab"><meta name="twitter:description" content="基于 13 组 48 MP ProRAW 实拍样本与 5 类胶片 LUT 端到端评测，量化剖析 CIRAWFilter 默认 boost=1.0 / ltm=1.0 引发的双重压缩与空间 HDR 扭曲，并给出 B3-NightAdapt 自适应曲线与三级意图分级落地实现。"><meta name="twitter:image" content="https://bitsbyteslab.com/images/blog/proraw_fig1_pareto_and_shadow_crush.png"><meta name="twitter:image:alt" content="ProRAW CIRAWFilter 参数标定：Pre-LUT 空间 HDR 扭曲与 EDR 帕累托权衡及 Post-LUT 深暗死黑率对比"><!-- Fonts --><link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin><link href="https://fonts.googleapis.com/css2?family=Caveat:wght@600&family=Inter:ital,opsz,wght@0,14..32,400..700;1,14..32,400..700&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet"><!-- Zero-FOUC Theme Initialization --><script>
+      (function () {
+        const saved = localStorage.getItem('espresso-theme');
+        if (saved === 'light') {
+          document.documentElement.classList.remove('dark');
+        } else if (saved === 'dark') {
+          document.documentElement.classList.add('dark');
+        } else if (window.matchMedia('(prefers-color-scheme: light)').matches) {
+          document.documentElement.classList.remove('dark');
+        }
+      })();
+    </script><script type="application/ld+json">{"@context":"https://schema.org","@graph":[{"@type":"Person","@id":"https://bitsbyteslab.com/#person","name":"Tang Weinan (twn39)","alternateName":"twn39","jobTitle":"Independent Software Engineer","description":"Indie developer building C++/Python nanobind libraries, Rust compilers, and native Swift/Metal/CoreML Apple apps at bitsbyteslab.","url":"https://bitsbyteslab.com","image":"https://avatars.githubusercontent.com/u/1572872?u=84d9a0f4c72eaa93fd934968f9bc353db42f888b&v=4","sameAs":["https://github.com/twn39"],"knowsAbout":["C++17","Python","nanobind","Rust","Swift","Metal","CoreML","Computational Photography","Document Intelligence","Computer Algebra"]},{"@type":"WebSite","@id":"https://bitsbyteslab.com/#website","url":"https://bitsbyteslab.com","name":"bitsbyteslab","alternateName":"bitsbyteslab · 独立开发与技术分享","description":"Bilingual technical engineering lab showcasing open-source C++/Python/Rust libraries, native iOS/macOS apps, and deep-dive engineering articles.","inLanguage":["zh-CN","en"],"publisher":{"@id":"https://bitsbyteslab.com/#person"}},{"@type":"BreadcrumbList","@id":"https://bitsbyteslab.com/blog/proraw-film-tone-calibration/#breadcrumb","itemListElement":[{"@type":"ListItem","position":1,"name":"首页","item":"https://bitsbyteslab.com/"},{"@type":"ListItem","position":2,"name":"技术博客","item":"https://bitsbyteslab.com/blog/"},{"@type":"ListItem","position":3,"name":"Apple ProRAW 胶片显影参数标定：破除 Smart HDR 双重压缩与 EV100 三级分级策略","item":"https://bitsbyteslab.com/blog/proraw-film-tone-calibration/"}]},{"@type":"WebPage","@id":"https://bitsbyteslab.com/blog/proraw-film-tone-calibration/#webpage","url":"https://bitsbyteslab.com/blog/proraw-film-tone-calibration/","name":"Apple ProRAW 胶片显影参数标定：破除 Smart HDR 双重压缩与 EV100 三级分级策略","description":"基于 13 组 48 MP ProRAW 实拍样本与 5 类胶片 LUT 端到端评测，量化剖析 CIRAWFilter 默认 boost=1.0 / ltm=1.0 引发的双重压缩与空间 HDR 扭曲，并给出 B3-NightAdapt 自适应曲线与三级意图分级落地实现。","inLanguage":"zh-CN","isPartOf":{"@id":"https://bitsbyteslab.com/#website"},"breadcrumb":{"@id":"https://bitsbyteslab.com/blog/proraw-film-tone-calibration/#breadcrumb"},"mainEntity":{"@id":"https://bitsbyteslab.com/blog/proraw-film-tone-calibration/#article"}},{"@type":"TechArticle","@id":"https://bitsbyteslab.com/blog/proraw-film-tone-calibration/#article","isPartOf":{"@id":"https://bitsbyteslab.com/blog/proraw-film-tone-calibration/#webpage"},"mainEntityOfPage":{"@id":"https://bitsbyteslab.com/blog/proraw-film-tone-calibration/#webpage"},"headline":"Apple ProRAW 胶片显影参数标定：破除 Smart HDR 双重压缩与 EV100 三级分级策略","description":"基于 13 组 48 MP ProRAW 实拍样本与 5 类胶片 LUT 端到端评测，量化剖析 CIRAWFilter 默认 boost=1.0 / ltm=1.0 引发的双重压缩与空间 HDR 扭曲，并给出 B3-NightAdapt 自适应曲线与三级意图分级落地实现。","image":"https://bitsbyteslab.com/images/blog/proraw_fig1_pareto_and_shadow_crush.png","datePublished":"2026-11-27T00:00:00.000Z","dateModified":"2026-11-27T00:00:00.000Z","inLanguage":"zh-CN","articleSection":"espresso","keywords":"Color Science, ProRAW, CIRAWFilter, ACES, LUT, iOS","wordCount":4428,"timeRequired":"PT14M","url":"https://bitsbyteslab.com/blog/proraw-film-tone-calibration/","author":{"@id":"https://bitsbyteslab.com/#person"},"publisher":{"@id":"https://bitsbyteslab.com/#person"},"about":{"@type":"MobileApplication","@id":"https://bitsbyteslab.com/closed-source/#espresso","name":"Espresso — 真实色彩胶片相机","description":"将严谨色彩科学（Bradford / CAT16 色适应、OETF 曲线、卤化高光溢出 Halation 与物理颗粒模型）注入 iOS 实时取景器与 Metal 计算着色器成片管线，还原富士、柯达、徕卡与理光经典胶片质感。","operatingSystem":"iOS","applicationCategory":"PhotoAndVideoApplication","softwareVersion":"v1.7.18","image":"https://bitsbyteslab.com/images/apps/espresso.png","installUrl":"https://apps.apple.com/cn/app/espresso-%E7%9C%9F%E5%AE%9E%E8%89%B2%E5%BD%A9%E8%83%B6%E7%89%87%E7%9B%B8%E6%9C%BA/id6802915035","url":"https://bitsbyteslab.com/apps/espresso/","sameAs":"https://apps.apple.com/cn/app/espresso-%E7%9C%9F%E5%AE%9E%E8%89%B2%E5%BD%A9%E8%83%B6%E7%89%87%E7%9B%B8%E6%9C%BA/id6802915035","author":{"@id":"https://bitsbyteslab.com/#person"}}},{"@type":"FAQPage","@id":"https://bitsbyteslab.com/blog/proraw-film-tone-calibration/#faq","mainEntity":[{"@type":"Question","name":"为什么把 CIRAWFilter 默认的 boost=1.0、ltm=1.0 直接送入胶片 3D LUT 会导致画面发闷和死黑？","acceptedAnswer":{"@type":"Answer","text":"默认配置面向即拍即用的 Smart HDR 观感，会在进 LUT 前施加 100% ProfileGainTableMap 局部提亮与全局显示级 S 曲线。实测在 7 组 48 MP ProRAW 样本上，该配置使 Pre-LUT 线性高光余量 EDRMax 压缩至 1.94x、空间扭曲 SpatialWarpEV 达 0.240 EV、高分位彩度 P90 C* 被硬推至 27.2；叠加内置 S 曲线的胶片 LUT 后触发双重压缩，Genesis 5207 与 Fuji ClassicNeg 的深暗死黑率（L* < 5）分别达到 14.97% 与 14.63%。"}},{"@type":"Question","name":"降低 localToneMapAmount 后画面变暗、变平怎么办？为什么不能锁死 exposure=0？","acceptedAnswer":{"@type":"Answer","text":"Apple ProRAW 拍摄时会主动欠曝约 1.0 至 1.5 EV 以保护高光，再依赖局部增益表提亮中灰。如果锁死 exposure=0 仅调低 boost（如 0.35 / 0.70），有效伽马会跌至 0.696，抵消胶片 LUT 反差；同步拉高 boost 与 ltm（0.75 / 0.95）又会回到空间拍平与高光腰斩的死循环。破局做法是用纯线性标量曝光（exposure = +0.35 EV）补偿降 ltm（0.95 降至 0.50）减少的中灰亮度，零空间扭曲地恢复反差与 EDR 余量。"}},{"@type":"Question","name":"B3-NightAdapt 为什么要按场景 EV100 在 [1.5, 5.0] 区间做平滑收敛？","acceptedAnswer":{"@type":"Answer","text":"在 EV100 = 1.96（ISO 1250）的真实夜景天际线上，固定 B3（0.35 / 0.50 / +0.35 EV）会把中灰增益推高至 +0.61 EV，导致夜空云层发灰并放大暗部噪点。在 EV100 ∈ [1.5, 5.0] 引入 C1 连续 Hermite smoothstep 将 ltm 收敛至 0.35、exposure 收敛至 +0.10 EV 后，夜景中灰回到 +0.24 EV、空间扭曲降至 0.052 EV、暗部高频噪点 ShNois 再降 10%，同时白天与常规室内（EV100 >= 5.0）保持与 B3 完全一致。"}},{"@type":"Question","name":"为什么 Espresso 要把 ProRAW 显影参数拆分为胶片模拟、显示叠加 LUT 与无滤镜直出三级策略？","acceptedAnswer":{"@type":"Answer","text":"三类下游消费者的传递曲线截然不同：ACEScct 与胶片印相 LUT 自带完整 S 曲线（γ = 1.09–1.67），需要克制的 B3-NightAdapt 光学负片；Leica LUX 等显示叠加 LUT 接近线性（γ = 0.93–1.13），需要 0.55 / 0.55 / +0.30 EV 补足基础黑位；无滤镜直出没有下游曲线接管反差，直接输出 B3 会显得黑位偏灰，因此使用 NoLUT-B（0.85 / 0.65 / +0.25 EV），在恢复扎实黑位（P05 = 5.3）的同时较系统默认减少 19% 空间 HDR 扭曲与 16% 暗部噪点。"}}]}]}</script><link rel="stylesheet" href="/_astro/BlueprintLayout.C8BT4WC9.css"></head><body class="bg-white dark:bg-[#090d16] text-slate-900 dark:text-slate-50 antialiased selection:bg-espresso-500 selection:text-white"><!-- Sticky Minimalist Blueprint Header --><header class="sticky top-0 z-40 backdrop-blur-md bg-white/90 dark:bg-[#090d16]/90 border-b border-edge"><div class="max-w-7xl mx-auto px-3.5 sm:px-6 py-2.5 md:py-0 md:h-15 flex flex-wrap md:flex-nowrap items-center justify-between gap-x-2 sm:gap-x-4 gap-y-2 border-x border-edge"><!-- Left: Brand Identity --><a href="/" aria-label="bitsbyteslab — 独立开发 · 技术分享" class="order-1 flex items-center gap-2.5 group shrink-0"><span class="inline-flex items-center gap-2"><svg viewBox="11.6 8.6 42 46" fill="none" aria-hidden="true" class="shrink-0 text-slate-900 dark:text-slate-100 w-[17px] h-[19px]"><path d="M 15.4 9.6 H 21.6 A 1.4 1.4 0 0 1 23 11 V 31.2 A 2 2 0 0 0 25 33.2 H 42.4 A 10.2 10.2 0 0 1 42.4 53.6 H 15.4 A 2.8 2.8 0 0 1 12.6 50.8 V 12.4 A 2.8 2.8 0 0 1 15.4 9.6 Z" fill="currentColor"></path><path d="M 29 9.6 H 40 A 9.8 9.8 0 0 1 40 29.2 H 29 A 1.6 1.6 0 0 1 27.4 27.6 V 11.2 A 1.6 1.6 0 0 1 29 9.6 Z" class="fill-espresso-600 dark:fill-espresso-500 transition-transform duration-200 ease-out group-hover:translate-x-[1.2px] group-hover:-translate-y-[0.8px]"></path></svg><span class="inline-flex items-baseline leading-none select-none font-sans text-[17px] tracking-[-0.035em]"><span class="font-bold text-zinc-950 dark:text-zinc-50">bitsbytes</span><span class="font-medium text-zinc-500 dark:text-zinc-400 group-hover:text-zinc-800 dark:group-hover:text-zinc-200 transition-colors">lab</span></span></span><span class="hidden lg:inline-block h-3.5 w-px bg-zinc-200 dark:bg-zinc-800" aria-hidden="true"></span><span class="hidden lg:inline text-xs text-zinc-500 dark:text-zinc-400">独立开发 · 技术分享</span></a><!-- Center: Clean Pill Navigation (full-width second row on <md, centered pill on md+) --><nav aria-label="Primary" class="order-3 md:order-2 w-full md:w-auto flex items-center justify-between md:justify-start gap-0.5 sm:gap-1 p-1 rounded-xl border border-edge bg-zinc-100/70 dark:bg-zinc-900/70"><a href="/" class="flex-1 md:flex-none text-center px-1.5 sm:px-3.5 py-1 rounded-lg text-[11.5px] sm:text-[13px] transition-all whitespace-nowrap text-zinc-600 dark:text-zinc-400 hover:text-zinc-950 dark:hover:text-zinc-100">首页</a><a href="/projects/" class="flex-1 md:flex-none text-center px-1.5 sm:px-3.5 py-1 rounded-lg text-[11.5px] sm:text-[13px] transition-all whitespace-nowrap text-zinc-600 dark:text-zinc-400 hover:text-zinc-950 dark:hover:text-zinc-100">开源项目</a><a href="/closed-source/" class="flex-1 md:flex-none text-center px-1.5 sm:px-3.5 py-1 rounded-lg text-[11.5px] sm:text-[13px] transition-all whitespace-nowrap text-zinc-600 dark:text-zinc-400 hover:text-zinc-950 dark:hover:text-zinc-100">闭源项目</a><a href="/blog/" aria-current="page" class="flex-1 md:flex-none text-center px-1.5 sm:px-3.5 py-1 rounded-lg text-[11.5px] sm:text-[13px] transition-all whitespace-nowrap bg-white dark:bg-zinc-800 text-zinc-950 dark:text-zinc-50 font-semibold shadow-2xs ring-1 ring-zinc-950/5 dark:ring-white/10">技术博客</a></nav><!-- Right Controls: Search ⌘K + Language Switcher + GitHub + Theme (Unified 32px h-8 grid) --><div class="order-2 md:order-3 flex items-center gap-1.5 sm:gap-2 shrink-0"><button type="button" data-open-search class="inline-flex items-center justify-center gap-1.5 w-8 sm:w-auto h-8 px-0 sm:px-2.5 rounded-lg border border-edge bg-zinc-50/70 dark:bg-zinc-900/60 text-xs text-zinc-500 dark:text-zinc-400 hover:text-zinc-950 dark:hover:text-zinc-100 hover:border-zinc-300 dark:hover:border-zinc-700 transition-colors cursor-pointer" aria-label="检索"><svg class="w-3.5 h-3.5 shrink-0 opacity-75" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="8"></circle><path d="m21 21-4.3-4.3"></path></svg><span class="hidden sm:inline text-[11.5px]">检索</span><kbd class="hidden sm:inline font-mono text-[10px] px-1 py-0.5 rounded bg-white dark:bg-zinc-800 border border-edge text-zinc-400 leading-none">⌘K</kbd></button><!-- Bilingual Segmented Control (Balanced pill geometry, subtle elevation) --><div role="group" aria-label="Language switcher" class="inline-grid grid-cols-2 items-center h-8 p-0.5 rounded-lg border border-edge bg-zinc-100/85 dark:bg-zinc-900/85 font-mono text-[11px]"><a href="/blog/proraw-film-tone-calibration/" aria-current="true" class="h-full min-w-[30px] px-2 inline-flex items-center justify-center rounded-[6px] transition-all leading-none bg-white text-zinc-950 font-semibold shadow-2xs ring-1 ring-zinc-950/5 dark:bg-zinc-800 dark:text-zinc-50 dark:ring-white/10">中</a><a href="/en/blog/proraw-film-tone-calibration/" class="h-full min-w-[30px] px-2 inline-flex items-center justify-center rounded-[6px] transition-all leading-none text-zinc-500 dark:text-zinc-400 hover:text-zinc-900 dark:hover:text-zinc-200">EN</a></div><!-- GitHub Link --><a href="https://github.com/twn39" target="_blank" rel="noopener noreferrer" aria-label="GitHub (@twn39)" class="inline-flex items-center justify-center w-8 h-8 rounded-lg border border-edge bg-white dark:bg-zinc-950 text-zinc-600 dark:text-zinc-400 hover:text-zinc-950 dark:hover:text-white hover:bg-zinc-100/80 dark:hover:bg-zinc-900 hover:border-zinc-300 dark:hover:border-zinc-700 transition-colors"><svg class="w-4 h-4" viewBox="0 0 16 16" fill="currentColor" aria-hidden="true"><path d="M8 0c4.42 0 8 3.58 8 8a8.013 8.013 0 0 1-5.45 7.59c-.4.08-.55-.17-.55-.38 0-.27.01-1.13.01-2.2 0-.75-.25-1.23-.54-1.48 1.78-.2 3.65-.88 3.65-3.95 0-.88-.31-1.59-.82-2.15.08-.2.36-1.02-.08-2.12 0 0-.67-.22-2.2.82-.64-.18-1.32-.27-2-.27-.68 0-1.36.09-2 .27-1.53-1.03-2.2-.82-2.2-.82-.44 1.1-.16 1.92-.08 2.12-.51.56-.82 1.28-.82 2.15 0 3.06 1.86 3.75 3.64 3.95-.23.2-.44.55-.51 1.07-.46.21-1.61.55-2.33-.66-.15-.24-.6-.83-1.23-.82-.67.01-.27.38.01.53.34.19.73.9.82 1.13.16.45.68 1.31 2.69.94 0 .67.01 1.3.01 1.49 0 .21-.15.45-.55.38A7.995 7.995 0 0 1 0 8c0-4.42 3.58-8 8-8Z"></path></svg></a><!-- Theme Toggle (Crisp Vector Sun & Moon SVGs) --><button id="theme-toggle" type="button" aria-label="切换主题" title="切换主题" class="inline-flex items-center justify-center w-8 h-8 rounded-lg border border-edge bg-white dark:bg-zinc-950 text-zinc-600 dark:text-zinc-400 hover:text-zinc-950 dark:hover:text-white hover:bg-zinc-100/80 dark:hover:bg-zinc-900 hover:border-zinc-300 dark:hover:border-zinc-700 transition-colors cursor-pointer group"><!-- Moon Icon (shown in Light Mode) --><svg class="w-4 h-4 dark:hidden transition-transform duration-200 group-hover:-rotate-12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z"></path></svg><!-- Sun Icon (shown in Dark Mode) --><svg class="w-4 h-4 hidden dark:block transition-transform duration-200 group-hover:rotate-45" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="4"></circle><path d="M12 2v2"></path><path d="M12 20v2"></path><path d="m4.93 4.93 1.41 1.41"></path><path d="m17.66 17.66 1.41 1.41"></path><path d="M2 12h2"></path><path d="M20 12h2"></path><path d="m6.34 17.66-1.41 1.41"></path><path d="m19.07 4.93-1.41 1.41"></path></svg></button></div></div></header><!-- Main Blueprint Rail Container --><main class="max-w-7xl mx-auto border-x border-edge min-h-[calc(100vh-3.75rem)] flex flex-col"><div><div class="screen-line-bottom px-4 sm:px-10 lg:px-12 py-3 bg-zinc-50/70 dark:bg-zinc-900/30 flex flex-wrap items-center justify-between gap-3 font-mono text-xs"><div class="flex items-center gap-2 text-zinc-500 dark:text-zinc-400"><a href="/blog/" class="hover:text-zinc-900 dark:hover:text-white transition-colors">← 返回博客列表</a><span>/</span><a href="/apps/espresso/" class="inline-flex items-center gap-1.5 text-espresso-600 dark:text-espresso-400 hover:underline"><span class="w-1.5 h-1.5 rounded-full" style="background-color: #F05138;"></span>Espresso — 真实色彩胶片相机</a></div><!-- Copy Markdown for LLM + Raw .md Endpoint --><div class="flex items-center gap-2"><button type="button" id="copy-llm-md-btn" data-copied-label="已复制 Markdown 全文" data-default-label="复制全文 Markdown (供 AI 阅读)" class="px-2.5 py-1 rounded border border-edge bg-white dark:bg-zinc-950 text-[11px] text-zinc-700 dark:text-zinc-300 hover:border-espresso-500 transition-colors cursor-pointer">✦ 复制全文 Markdown (供 AI 阅读)</button><a href="/blog/proraw-film-tone-calibration.md" class="px-2.5 py-1 rounded border border-edge bg-white dark:bg-zinc-950 text-[11px] text-zinc-600 dark:text-zinc-400 hover:text-espresso-600 dark:hover:text-espresso-400 transition-colors">原始 .md 索引 ↗</a></div></div><template id="llm-markdown-template"># Apple ProRAW 胶片显影参数标定：破除 Smart HDR 双重压缩与 EV100 三级分级策略
+&gt; 基于 13 组 48 MP ProRAW 实拍样本与 5 类胶片 LUT 端到端评测，量化剖析 CIRAWFilter 默认 boost=1.0 / ltm=1.0 引发的双重压缩与空间 HDR 扭曲，并给出 B3-NightAdapt 自适应曲线与三级意图分级落地实现。
+
+- Canonical URL: https://bitsbyteslab.com/blog/proraw-film-tone-calibration/
+- Related Project: Espresso — 真实色彩胶片相机 (Proprietary)
+- Published: 2026-11-27
+- Tags: Color Science, ProRAW, CIRAWFilter, ACES, LUT, iOS
+---
+
+&gt; **适用背景**：Espresso 色彩与 RAW 显影管线（iOS 18.2+、`CIRAWFilter` 线性 DNG 解码、双轨 Metal 3D LUT）  
+&gt; **核心模块**：`SceneRadiometryMath.swift`、`RawDevelopmentStrategy.swift`、`FilmColorProfile.swift`  
+&gt; **核心问题**：将 Apple ProRAW 送入内置完整银盐特性曲线的 3D 胶片 LUT 前，`CIRAWFilter` 的 `boostAmount`、`localToneMapAmount` 与 `exposure` 应该如何标定，才能同时避开默认 Smart HDR 的双重压缩与低 `boost` 带来的灰平感？
+
+## 核心结论（TL;DR）
+
+Apple `CIRAWFilter` 默认的 `boost = 1.0 / ltm = 1.0` 会提前烘焙显示级 S 曲线与空间局部增益，导致后续胶片 LUT 深暗死黑率暴涨 **+75%**、线性高光余量 `EDRMax` 腰斩至 **1.94x**。经两轮 **13 组 48 MP ProRAW 实拍样本**（`EV100 = 1.96–15.04`）与 5 类跨轨道 LUT 量化标定，Espresso 落地了**三级意图分级策略**：胶片模拟 LUT 采用 **`B3-NightAdapt`**（白天 `0.35 / 0.50 / +0.35 EV`，夜景 `EV100 ∈ [1.5, 5.0]` 经 $C^1$ smoothstep 收敛至 `0.35 / 0.35 / +0.10 EV`），将 13 场景空间扭曲压低 **43%**、色相偏移削减 **64%**、暗部噪点降低 **23%**；显示叠加类 LUT（Leica LUX）采用 `0.55 / 0.55 / +0.30 EV`；无滤镜直出采用 `NoLUT-B`（`0.85 / 0.65 / +0.25 EV`）。
+
+---
+
+## 1. ProRAW 在双轨胶片管线中的位置
+
+与单帧拜耳 RAW（Bayer CFA）不同，Apple ProRAW 是 12/14-bit 线性 DNG 容器（`PhotometricInterpretation == 34892`）。它在保留线性场景光与超白高光余量（EDR Headroom）的同时，在元数据中嵌入了多帧计算摄影生成的局部增益表（DNG 1.6 `ProfileGainTableMap` / DNG 1.7 `ProfileGainTableMap2`）和全局渲染意图。
+
+在 Espresso 的零拷贝拍照管线中，ProRAW 经 `CIRAWFilter` 渲染到扩展线性 Display P3 浮点纹理（`extendedLinearDisplayP3`, `.rgba16Float`），再无损进入双轨 Metal 3D LUT 胶片冲印着色器（`LUTShader.metal`）：
+
+```text
+Apple ProRAW Linear DNG (12/14-bit + BaselineExposure + ProfileGainTableMap)
+  │
+  ├─► CIRAWFilter (boost / ltm / exposure, EDR = 1.0)
+  │     └─► extendedLinearDisplayP3 (.rgba16Float, preserves &gt; 1.0 EDR)
+  │
+  ├─► [Track B: ACEScct AP1]
+  │     preLUTExposureOffsetEV --&gt; ACEScct Log --&gt; 65³ Film Print LUT
+  │     (ARRI / DaVinci / Genesis / Fujifilm / Sony / Zero)
+  │     --&gt; applyShadowToeFlareDisplayP3 --&gt; Display P3 10-bit HEIC
+  │
+  └─► [Track A: Linear Display P3]
+        easeHighlightPathToWhiteP3 --&gt; 45³ Film LUT (Dehancer / Leica LUX)
+        --&gt; srgb_encode_oetf --&gt; Display P3 10-bit HEIC
+```
+
+前端 `CIRAWFilter` 与后端 3D LUT 构成级联非线性系统。前端如果已经提前烘焙了显示级 S 曲线与重度局部色调映射，后端再精确的胶片特性曲线也会被扭曲。
+
+---
+
+## 2. `boost = 1.0 / ltm = 1.0` 的物理机制与实测缺陷
+
+`CIRAWFilter` 打开 ProRAW 时的默认配置为 `boostAmount = 1.0`、`localToneMapAmount = 1.0`、`exposure = 0.0`。这套默认值的目标是让未调色的 ProRAW 直接呈现近似系统相机 HEIC 的即拍即用观感。
+
+### 2.1 `ltm` 与 `boost` 的真实物理行为
+
+结合 Adobe DNG 1.6 规范与 Apple WWDC21 Session 10160，这两个参数的功能经常被字面意思误导：
+
+1. **`localToneMapAmount`（`ltm`）控制 `ProfileGainTableMap` 空间增益表的介入强度**：  
+   Apple ProRAW 在多帧融合拍摄时会主动欠曝线性传感器约 `1.0–1.5 EV` 以保护高光不溢出，再把空间分区的补偿增益存入低分辨率 2D 查表 `ProfileGainTableMap`。应用 `BaselineExposure` 后，解码器按像素位置 $(x, y)$ 与亮度指标 $I$ 查表取出标量增益 $g(x, y, I)$ 并乘回线性 RGB：
+   $$\mathbf{C}_{\text{out}} = g(x, y, I) \cdot \mathbf{C}_{\text{in}}, \quad I = \operatorname{clamp}\!\big((R, G, B, \min, \max) \cdot \mathbf{w}_{\text{map}},\, 0,\, 1\big)$$
+   实测显示，`ltm` 是强凹动态范围压缩算子：`ltm = 0.95`（`boost = 0`）会将深暗部抬高约 `+2.15 EV`、中灰抬高 `+1.16 EV`，高光仅微调 `+0.23 EV`，直接把物理场景的有效伽马从 `1.000` 压平至 `0.645`。
+2. **`boostAmount`（`boost`）控制 Apple 全局显示级 S 曲线的介入强度**：  
+   调高 `boost` 并不会提亮暗部。相反，它会把被 `ltm` 抬起的暗部重新压黑、拉陡中灰斜率，并通过通道级非线性推高 RGB 彩度，以恢复高反差的显示级观感。
+
+### 2.2 默认配置送入胶片 LUT 的四大实测缺陷
+
+在首轮 7 组 iPhone 17 Pro 48 MP ProRAW 样本上，把 `1.0 / 1.0` 直接送入 5 个跨轨道胶片 LUT 后，量化数据暴露出四处明显退化：
+
+1. **双重 S 曲线压缩（Double Compression）与暗部死黑**：`boost = 1.0` 在进 LUT 前就把暗部分位 `P05` 压低至 `5.2`（对比 `B3` 为 `11.5`）。叠加内置 $\gamma = 1.09\text{–}1.67$ 的胶片印相 LUT 后，暗部二次塌陷：`Genesis 5207` 的深暗死黑率（$L^* &lt; 5$）飙升至 **14.97%**（较 `B3` 的 `8.57%` 高出 **+75%**），`Fujifilm ClassicNeg` 达 **14.63%**，`ARRI Classic` 达 **14.12%**，`Dehancer Portra 400` 达 **11.58%**（`B3` 仅 `5.59%`）。
+2. **重度 Smart HDR 空间扭曲与宏观光影拍平**：`ltm = 1.0` 产生了全场最高的空间增益畸变（`SpatialWarpEV = 0.240 EV`，较 `B3` 高 **+63%**），宏观立体度指标 `Loc/Mac` 攀升至 **0.363**（全场最差）。强光晴天下，大面积阴影被异常提灰、亮暗纵深感塌陷，同时局部边缘锐度偏硬。
+3. **EDR 高光余量腰斩**：进入 LUT 前的线性峰值 `EDRMax` 被压至 **1.94x**（仅为纯线性 `+0.90 EV` 的 32%，比 `B3` 的 `3.12x` 少 **38%**），浪费了 ACEScct 电影 LUT 本身最核心的 `+5.2` 至 `+11.3 L*` 对数高光肩部空间。
+4. **前端数码增艳覆盖胶片发色（Chroma Override）**：`boost = 1.0` 在进 LUT 前就把高分位彩度 `P90 C*` 从纯光学线性的 `18.9` 硬推到 **27.2**（+44%），导致不同银盐胶片卷原有的肤色与绿色染料区分度被前端数码高饱和掩盖。
+
+### 2.3 三个容易踩坑的中间方案
+
+在调优过程中，我们先后排除了三个看似合理、实则存在结构缺陷的参数点：
+
+- **误区 A：锁死 `exposure = 0.0` 仅调低 `boost`（`0.35 / 0.70 / e0`）**：`ltm = 0.70` 已把底图有效反差压低至 $\gamma_{\text{eff}} = 0.696$，乘以胶片 LUT 斜率后（如 `ARRI Classic`：$0.696 \times 1.09 = 0.76$；`Genesis 5207`：$0.696 \times 1.33 = 0.93$），总反差低于线性，画面整体发灰发平。
+- **误区 B：在 `exposure = 0.0` 下同步拉高（`0.70–0.75 / 0.95 / e0`）**：先用 95% 局部色调映射拍平大光比，再用 75% Apple 显示 S 曲线硬拽回反差与饱和度。其 `SpatialWarpEV = 0.214 EV`、`EDRMax = 1.99x`、`Loc/Mac = 0.362` 与 `1.0 / 1.0` 几乎处于同一区间，属于手机高反差滤镜观感。
+- **误区 C：彻底归零（`0.00 / 0.00 / +0.90 EV`）**：虽然 `EffGam = 1.000`、`SpatialWarpEV = 0.000`，但 Apple ProRAW 的欠曝测光策略假设解码时会部分启用局部增益表。完全关闭 `ltm` 后，大光比逆光与正午强光场景中灰跌至 `P50 = 23.3`（强光高楼场景 `S05` 仅 `11.7`），地铁人像场景 `S03` 还出现了 `0.83%` 高光硬裁。
+
+&gt; **破局关键**：把调参逼入死胡同的约束是“锁死 `exposure = 0.0`，只靠 `ltm` 提亮画面”。当把降低 `ltm`（`0.95` 降至 `0.50`）减少的中灰亮度，改由**纯线性标量曝光（`exposure = +0.35 EV`）**补偿后，既不引入额外空间扭曲，也不压缩反差与 EDR 余量，同时解开了“发平”与“数码 HDR 味”的对立。
+
+---
+
+## 3. 四层解耦评测体系与核心量化指标
+
+靠一两张实拍图目测，或者只看 Post-LUT 全局直方图，极易被 `ltm` 提亮与 `boost` 压黑的反向抵消蒙蔽。因此我们建立了四层解耦评测框架。
+
+### 3.1 客观三角参照系与跨光照样本库
+
+早期迭代曾尝试让 ProRAW 解码底图去拟合系统相机 SDR HEIC 的 `RMS_L` 与 `P90 C*`。这个方向存在根本偏差：SDR HEIC 已经历不可逆的动态范围压缩并丢失超白高光余量，以它为拟合目标只会把 ProRAW 拉回 `1.0 / 1.0` 的双重压缩轨道。
+
+合理的评测基准由三组参照共同锚定：
+1. **物理光学参照（`b=0, l=0, exp=0` 纯线性 ProRAW）**：用于回归有效伽马 $\gamma_{\text{eff}}$、空间增益扭曲 `SpatialWarpEV` 与 `EDRMax` 保留率；
+2. **Apple 默认渲染参照（`b=1.0, l=1.0, exp=0`）**：作为系统 Smart HDR 意图基线，锚定合理的中灰落点（`P50`）并对照双重压缩代价；
+3. **全库 3D LUT 1D 敏感度测绘**：在 `-6 EV` 至 `+4 EV`（相对 18% 中灰 `0.18`）区间测绘各家族 LUT 的真实中灰锚点、对比度斜率与高光肩部容量。
+
+首轮标定选取 7 组跨度近 10 档的 48 MP ProRAW 实拍样本（下表以 `S01`–`S07` 脱敏编号）：
+
+| 样本编号 | 场景与挑战维度 | `EV100` | ISO | 快门 | `BaselineExposure` | 线性中灰 `LinP50` | 场景跨度 (`P99/P05`) | 线性峰值 `LinMax` | `LTM=1.0` 中灰增益 |
+| :--- | :--- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| `S01` | 室内弱光人像（地板镜面反光） | `4.7` | 400 | 1/33 s | `+0.65` | `34.1` | `5.68 EV` | `6.33x` | `+1.35 EV` |
+| `S02` | 地铁侧颜人像（肤色 + 黑大衣 + 亮屏） | `6.6` | 200 | 1/60 s | `-0.06` | `14.4` | `6.60 EV` | `1.31x` | `+1.50 EV` |
+| `S03` | 地铁人像（顶灯高光 + 暗发纹理） | `6.9` | 160 | 1/60 s | `+0.25` | `15.4` | `8.56 EV` | `3.06x` | `+1.56 EV` |
+| `S04` | 极限逆光窗景（暗桌盆栽 + 室外亮天井） | `7.3` | 100 | 1/50 s | `+0.09` | `23.2` | `9.95 EV` | `1.92x` | `+1.58 EV` |
+| `S05` | 正午强光高楼（深阴影树丛 + 日光白楼） | `13.7` | 64 | 1/2747 s | `+0.41` | `15.3` | `7.26 EV` | `2.07x` | `+1.15 EV` |
+| `S06` | 正午硬光街景（单车硬影 + 浓密树荫） | `13.8` | 80 | 1/3650 s | `+0.79` | `26.9` | `6.47 EV` | `6.67x` | `+1.56 EV` |
+| `S07` | 正午强光街道（蓝天白云 + 阴面砖墙） | `14.2` | 64 | 1/3759 s | `+0.56` | `25.9` | `6.53 EV` | `1.04x` | `+1.33 EV` |
+
+### 3.2 三类 LUT 曲线原型普查
+
+按生产着色器配置（含 `FilmColorProfile.swift` 中的 `preLUTExposureOffsetEV` 与 `shadowToeFlare`）普查全库 8 大胶片家族后，111 个预设收敛为三类截然不同的曲线原型：
+
+| 胶片原型与代表 LUT | 轨道 | `0 EV` 中灰 $L^*$ | 中灰 $\gamma_{\text{LUT}}$ | EDR 高光肩部 (`1.0x -&gt; +4 EV`) | 对前端底图的核心诉求 |
+| :--- | :---: | ---: | ---: | ---: | :--- |
+| **原型 I：场景参考 ACEScct（35 个）**（`ARRI Classic` / `Genesis 5207` / `DaVinci 2383` / `Fuji ClassicNeg` / `Zero Zephyr`） | B | `49.0–50.4`（Zero: `42–43`） | `1.09–1.62` | `+5.2` 至 `+11.3 L*` | 自带完整 S 曲线与对数肩部；需要高 EDR 余量、低空间扭曲、低 `boost` |
+| **原型 II：有界线性 P3 胶片（49 个）**（`Dehancer Portra 400` / `Gold 200` / `Vision3 250D`） | A | `39.0–46.3` | `1.26–1.67` | `+0.00`（`[0, 1]` 有界） | 自身 S 曲线陡峭且无对数肩部；需适度 `ltm` 收敛超高光、低 `boost` 护暗部 |
+| **原型 III：显示参考叠加（27 个）**（`Leica Natural` / `Classic` / `Vivid`） | A | `49.0–61.1` | `0.93–1.13` | `+0.00`（`[0, 1]` 有界） | 曲线接近线性，依赖前端提供基础反差，但同样无需 95% 以上 Smart HDR 拍平 |
+
+端到端测试强制覆盖 5 个代表 LUT（`Genesis 5207`、`Fujifilm ClassicNeg`、`ARRI Classic`、`Dehancer Portra 400`、`Leica Classic`），1:1 复现生产链路的 `preLUTExposureOffsetEV`（如 Genesis `+0.60 EV`、ARRI `+0.65 EV`）与 `applyShadowToeFlareDisplayP3`，同时隔离颗粒、Halation、Bloom 等随机空间后效，确保光度学数据零噪声干扰。
+
+### 3.3 核心量化指标定义
+
+| 指标 | 数学定义 | 视觉与物理含义 | 目标导向 |
+| :--- | :--- | :--- | :--- |
+| **`EffGam`（有效中灰伽马）** | 在中灰线性区 $Y_0 \in [0.02, 0.45]$ 上，$\log_2 Y_{\text{dev}}$ 对 $\log_2 Y_{\text{lin}(0,0)}$ 最小二乘回归斜率 | 衡量 `CIRAWFilter` 对物理场景反差的压缩程度；真实光学为 `1.000`，低于 `0.72` 进 LUT 易发平 | `&gt;= 0.75`，避开 `&lt; 0.70` |
+| **`MidEV`（中灰增益）** | $Y_0 \in [0.05, 0.25]$ 的 $\operatorname{mean}(\log_2(Y_{\text{dev}} / Y_{\text{lin}}))$ | 解码器把欠曝线性数据整体提亮的档数，决定成片中灰曝光落点 | 稳定在 `+1.05` 至 `+1.15 EV` |
+| **`SpatialWarpEV`（空间 HDR 扭曲）** | 上述对数回归的残差标准差 $\operatorname{std}\!\big(\log_2 Y_{\text{dev}} - (\gamma_{\text{eff}}\log_2 Y_0 + b)\big)$ | 剥离全局曲线后，纯粹由 2D 局部色调映射引起的空间亮度非均匀性 | 越低越纯净（`&lt;= 0.15 EV`） |
+| **`EDRMax`（线性高光余量）** | 进 LUT 前 `.rgba16Float` 线性纹理的最大通道峰值 $\max(R, G, B)$ | 留给 ACEScct 对数高光肩部的超白动态范围 | Track B 越高越好（`&gt;= 3.0x`） |
+| **`Loc/Mac`（局部 / 宏观对比度比）** | $\operatorname{mean}(\lvert L^* - G_\sigma(L^*)\rvert) / \operatorname{std}(G_\sigma(L^*))$（$\sigma \approx 5\%$ 短边） | 重度 LTM 拍平宏观光影（分母缩小）却保留局部锐边（分子不变），使比值偏高、画面平而脆 | 越低越具光学立体纵深 |
+| **`P95 - P25`（影调张力跨度）** | 成片 CIE $L^*$ 的 95 分位与 25 分位之差 | 直观对应画面反差张力与通透度，抗极端死黑噪点干扰 | 追平或超越 `0.70 / 0.95` |
+| **`L* &lt; 5%` 与 `MaxClip7`** | 深暗像素占比（$L^* &lt; 5$）与 7 场景最坏高光过曝率（$L^* &gt; 98$） | 守住“避免双重压缩死黑”与“零高光硬裁”两条红线 | `MaxClip7 = 0.00%`（Track B / Dehancer） |
+| **`P90 C*`（90 分位彩度）** | CIELAB 色度 $C^* = \sqrt{a^{*2} + b^{*2}}$ 的 90 分位 | 监测前端 `boost` 是否过度推高彩度覆盖 LUT 原生发色 | Pre-LUT 保持 `21–23` |
+
+---
+
+## 4. 7 场景实测数据与帕累托最优解 `B3`
+
+![图 1：ProRAW CIRAWFilter 参数标定：Pre-LUT 空间 HDR 扭曲与 EDR 帕累托权衡及 Post-LUT 深暗死黑率对比](/images/blog/proraw_fig1_pareto_and_shadow_crush.png)
+
+### 4.1 Pre-LUT 线性底片横评（7 场景均值）
+
+| 参数方案 (`boost / ltm / exp`) | `EffGam` | `MidEV` | `WarpEV` | `EDRMax` | `P05 / P25 / P50 / P95` | `RMS_L` | `Loc/Mac` | `P90 C*` |
+| :--- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| `1.00 / 1.00 / e0.00`（Apple 默认） | `0.785` | `+1.17` | `0.240` | `1.94x` | `5.2 / 21.8 / 39.5 / 80.3` | `24.1` | `0.363` | `27.2` |
+| `0.35 / 0.70 / e0.00`（旧版扁平） | `0.696` | `+1.02` | `0.168` | `2.25x` | `11.6 / 25.1 / 39.4 / 75.1` | `20.6` | `0.353` | `21.7` |
+| `0.70 / 0.95 / e0.00`（前版） | `0.720` | `+1.20` | `0.210` | `1.99x` | `9.7 / 25.0 / 41.2 / 79.3` | `22.4` | `0.362` | `25.0` |
+| `0.75 / 0.95 / e0.00` | `0.732` | `+1.19` | `0.214` | `1.99x` | `9.0 / 24.4 / 40.8 / 79.3` | `22.7` | `0.362` | `25.3` |
+| **`B3: 0.35 / 0.50 / +0.35`（采用）** | **`0.753`** | **`+1.11`** | **`0.147`** | **`3.12x`** | **`11.5 / 24.8 / 39.2 / 79.1`** | `21.8` | **`0.343`** | **`22.0`** |
+| `B4: 0.45 / 0.55 / +0.30`（浓重备选） | `0.760` | `+1.09` | `0.158` | `2.93x` | `10.6 / 24.2 / 38.9 / 78.8` | `22.0` | `0.346` | `22.6` |
+| `B2: 0.35 / 0.40 / +0.45`（硬光备选） | `0.791` | `+1.05` | `0.132` | `3.50x` | `10.8 / 23.6 / 37.8 / 79.4` | `22.1` | `0.337` | `21.8` |
+| `C1: 0.00 / 0.00 / +0.90`（纯线性极限） | `1.000` | `+0.90` | `0.000` | `5.97x` | `8.7 / 18.6 / 31.0 / 82.0` | `24.1` | `0.299` | `18.9` |
+
+### 4.2 Post-LUT 跨 5 类胶片曲线端到端表现（7 场景均值）
+
+每格依次为：**影调张力 `P95-P25` / 深暗死黑 `L* &lt; 5%` / 立体度 `Loc/Mac` / 最坏高光硬裁 `MaxClip7`**。
+
+| 方案 | `Genesis 5207` (B) | `Fuji ClassicNeg` (B) | `ARRI Classic` (B) | `Dehancer Portra400` (A) | `Leica Classic` (A) |
+| :--- | :--- | :--- | :--- | :--- | :--- |
+| `1.00 / 1.00 / e0`（默认） | `66.6` / `14.97%` / `.344` / `0%` | `71.8` / `14.63%` / `.335` / `0%` | `58.6` / `14.12%` / `.354` / `0%` | `59.4` / `11.58%` / `.347` / `0%` | `67.2` / `9.12%` / `.357` / `1.06%` |
+| `0.35 / 0.70 / e0`（旧版） | `60.3` / `8.37%` / `.340` / `0%` | `66.1` / `7.94%` / `.329` / `0%` | `51.8` / `7.50%` / `.348` / `0%` | `51.0` / `5.41%` / `.339` / `0%` | `59.5` / `3.40%` / `.351` / `1.04%` |
+| `0.70 / 0.95 / e0`（前版） | `62.9` / `10.21%` / `.348` / `0%` | `68.6` / `9.76%` / `.336` / `0%` | `54.5` / `9.31%` / `.358` / `0%` | `55.8` / `6.99%` / `.348` / `0%` | `62.2` / `4.85%` / `.360` / `1.05%` |
+| `0.75 / 0.95 / e0` | `63.6` / `11.02%` / `.347` / `0%` | `69.2` / `10.58%` / `.336` / `0%` | `55.2` / `10.11%` / `.357` / `0%` | `56.3` / `7.67%` / `.347` / `0%` | `63.1` / `5.43%` / `.359` / `1.05%` |
+| **`B3: 0.35 / 0.50 / +0.35`** | **`63.1` / `8.57%` / `.331` / `0%`** | **`68.7` / `8.21%` / `.320` / `0%`** | **`54.7` / `7.69%` / `.341` / `0%`** | **`55.9` / `5.59%` / `.330` / `0%`** | **`62.5` / `3.49%` / `.343` / `1.08%`** |
+| `B4: 0.45 / 0.55 / +0.30` | `63.6` / `9.48%` / `.332` / `0%` | `69.2` / `9.05%` / `.321` / `0%` | `55.4` / `8.52%` / `.342` / `0%` | `56.0` / `6.28%` / `.332` / `0%` | `63.2` / `4.07%` / `.344` / `1.07%` |
+| `B2: 0.35 / 0.40 / +0.45` | `64.5` / `9.48%` / `.323` / `0.14%` | `70.0` / `9.02%` / `.312` / `0.08%` | `56.3` / `8.50%` / `.333` / `0%` | `57.3` / `6.27%` / `.324` / `0%` | `64.3` / `4.04%` / `.335` / `1.10%` |
+| `C1: 0.00 / 0.00 / +0.90` | `70.2` / `15.44%` / `.282` / `0.83%` | `75.1` / `14.51%` / `.274` / `0.36%` | `62.7` / `13.44%` / `.288` / `0%` | `64.1` / `9.74%` / `.288` / `0%` | `72.2` / `6.87%` / `.292` / `1.29%` |
+
+### 4.3 逐场景稳定性检验（`Genesis 5207`）
+
+每格格式为：`P50` / `P95-P25` / `L* &gt; 98%` / `Loc/Mac`。
+
+| 样本 | `0.75 / 0.95 / e0` | **`B3 (0.35 / 0.50 / +0.35)`** | `B2 (0.35 / 0.40 / +0.45)` | `C1 (0.00 / 0.00 / +0.90)` |
+| :--- | :--- | :--- | :--- | :--- |
+| `S01`（室内弱光） | `47.0 / 58.5 / 0.00% / .508` | **`46.7 / 56.3 / 0.00% / .497`** | `45.6 / 57.5 / 0.14% / .493` | `43.4 / 59.5 / 0.44% / .470` |
+| `S02`（地铁侧颜） | `19.4 / 69.5 / 0.00% / .308` | **`19.1 / 68.2 / 0.00% / .295`** | `17.3 / 69.5 / 0.00% / .286` | `10.9 / 74.4 / 0.00% / .244` |
+| `S03`（地铁人像） | `25.3 / 68.5 / 0.00% / .358` | **`23.8 / 67.4 / 0.00% / .340`** | `21.4 / 68.9 / 0.00% / .330` | `12.1 / 74.8 / 0.83% / .279` |
+| `S04`（10 档逆光） | `47.6 / 77.1 / 0.00% / .333` | **`43.3 / 78.7 / 0.00% / .312`** | `40.7 / 79.7 / 0.00% / .304` | `24.7 / 83.8 / 0.00% / .254` |
+| `S05`（强光高楼） | `30.3 / 58.6 / 0.00% / .243` | **`26.8 / 59.8 / 0.00% / .224`** | `24.2 / 61.8 / 0.00% / .216` | `11.7 / 71.7 / 0.00% / .170` |
+| `S06`（强光单车） | `44.1 / 57.9 / 0.00% / .418` | **`41.6 / 56.4 / 0.00% / .402`** | `39.5 / 57.9 / 0.00% / .394` | `30.8 / 63.1 / 0.00% / .349` |
+| `S07`（蓝天街景） | `44.9 / 54.8 / 0.00% / .261` | **`41.7 / 54.8 / 0.00% / .247`** | `39.5 / 56.4 / 0.00% / .241` | `29.5 / 63.9 / 0.00% / .206` |
+
+从图 1 与三张实测表可以看出，`B3`（`0.35 / 0.50 / +0.35 EV`）处在所有维度的帕累托拐点上：
+- 相比扁平旧版 `0.35 / 0.70`，`EffGam` 从 `0.696` 回升至 `0.753`，5 个 LUT 的影调张力 `P95 - P25` 全面追平甚至略高于 `0.70 / 0.95`；
+- 相比默认 `1.0 / 1.0`，`SpatialWarpEV` 下降 **39%**（`0.240 -&gt; 0.147 EV`），`EDRMax` 提升 **+61%**（`1.94x -&gt; 3.12x`），Track B 与 Dehancer 在全部 7 组场景中均实现 `0.00%` 高光硬裁（而 `B2` 在 `S01` 开始出现 `0.14%` 硬裁）；
+- 深暗部死黑率较 `1.0 / 1.0` 削减 **43%–52%**，同时避免 `C1` 在强光逆光场景中灰塌陷的问题；
+- Pre-LUT 彩度收敛在 `22.0`，把发色主导权完整交还给下游胶片 LUT。
+
+---
+
+## 5. 13 场景扩展验证与三级意图分级落地
+
+首轮 7 组样本最低光照停留在 `EV100 = 4.7`（室内弱光），尚未覆盖高 ISO 真夜景、饱和色相恒定性压力测试以及无滤镜直出场景。第二轮将评测集扩充至 **13 组 48 MP ProRAW（`EV100 = 1.96–15.04`）**，新增 6 组边界样本：
+- `S08`：真夜景天际线（`EV100 = 1.96`，ISO 1250）
+- `S09`：蓝调夜景路灯（`EV100 = 4.02`）
+- `S10`：人像肤色 + 高饱和大红马甲（`EV100 = 5.06`）
+- `S11`：地铁拥挤人群（`EV100 = 6.23`）
+- `S12`：MUJI 全光谱彩色笔架（`EV100 = 9.34`）
+- `S13`：正午极限硬光商铺（`EV100 = 15.04`）
+
+同时新增两项诊断指标：**饱和色相偏移（`HueDeg`）**与**暗部高频噪点（`ShNois`）**。
+
+![图 2：13 场景扩展验证：B3-NightAdapt 的 C1 平滑过渡曲线与饱和色相偏移及暗部高频噪点对比](/images/blog/proraw_fig2_night_adapt_and_13scene.png)
+
+| 13 场景 Pre-LUT 均值 | `EffGam` | `MidEV` | `WarpEV` | `EDRMax` | `P05 / P50 / P95` | `Loc/Mac` | `P90 C*` | `HueDeg` | `ShNois` |
+| :--- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| `Default (1.00/1.00/e0)` | `0.919` | `+1.10` | `0.222` | `2.13x` | `4.8 / 39.0 / 78.4` | `0.380` | `27.5` | `2.22°` | `6.426` |
+| `B3 (0.35/0.50/+0.35)` | `0.835` | `+1.07` | `0.128` | `4.08x` | `11.2 / 39.7 / 77.0` | `0.366` | `22.8` | `0.81°` | `4.979` |
+| **`B3-NightAdapt`** | `0.836` | `+1.03` | **`0.126`** | **`4.14x`** | `11.1 / 39.4 / 76.4` | `0.366` | `22.7` | **`0.81°`** | **`4.949`** |
+| **`Leica (0.55/0.55/+0.30)`** | `0.876` | `+1.00` | `0.144` | `3.69x` | `9.1 / 38.2 / 76.4` | `0.367` | `23.7` | `1.28°` | `5.047` |
+| **`NoLUT-B (0.85/0.65/+0.25)`** | `0.945` | `+0.90` | `0.179` | `3.09x` | `5.3 / 36.0 / 75.6` | `0.370` | `25.4` | `1.98°` | `5.405` |
+
+扩展实验揭示了三项必须靠分级策略才能同时解决的现象：
+
+1. **高饱和色相恒定性优势明确**：在人像 + 大红马甲（`S10`）上，`Default` 产生 **3.92°** 色相漂移，而 `B3` 仅 **1.08°**（降幅 72%）；在 MUJI 全光谱彩色笔架（`S12`）上，`Default` 偏移 `2.13°`，`B3` 仅 `0.87°`。13 场景均值从 `2.22°` 降至 `0.81°`（-64%）。
+2. **真夜景需要 `EV100` 自适应收敛（`B3-NightAdapt`）**：在 `S08`（`EV100 = 1.96`, ISO 1250）上，固定 `B3` 的 `+0.35 EV` 线性增益会把中灰推高至 `+0.61 EV`，使深邃夜空云层提灰。经 `EV100 ∈ [1.5, 5.0]` 的 $C^1$ 三次 Hermite smoothstep 收敛至 `ltm = 0.35, exp = +0.10 EV` 后，`S08` 的 `MidEV` 精准回到 `+0.24 EV`（贴合系统夜景意图），`WarpEV` 降至 `0.052`，`ShNois` 再降 10%（`3.268 -&gt; 2.931`），且 `EV100 &gt;= 5.0` 的全部白天与室内场景维持与原 `B3` 零差异。
+3. **显示叠加 LUT 与无滤镜直出必须解耦**：
+   - 无滤镜直出（`simulation == nil`）缺少下游胶片 S 曲线承接，若沿用 `B3` 会出现黑位偏灰（`P05 = 11.2`）的负片观感。改用 **`NoLUT-B`（`0.85 / 0.65 / +0.25 EV`）** 后，黑位回落至扎实的 `P05 = 5.3`，同时仍比 `Default` 减少 **19%** 空间 HDR 扭曲（`0.222 -&gt; 0.179`）和 **16%** 暗部噪点（`6.426 -&gt; 5.405`）。
+   - 显示叠加类 LUT（Leica LUX，原型 III，$\gamma \approx 0.93\text{–}1.13$）改用 **`0.55 / 0.55 / +0.30 EV`**，将黑位从 `8.2` 收紧至 `6.5`，同时深暗死黑率仅 `6.52%`，不到系统默认 `12.19%` 的一半。
+
+最终生产路由与平滑调度代码固化在无 UI 依赖的核心数学包中：
+
+```swift
+// Packages/EspressoCore/Sources/EspressoColor/Color/SceneRadiometryMath.swift
+public static func resolveProRawToneParameters(
+    intent: ProRawToneIntent,
+    sceneEV100: Float?
+) -&gt; ProRawToneParameters {
+    switch intent {
+    case .unfiltered:
+        return ProRawToneParameters(
+            boostAmount: 0.85,
+            localToneMapAmount: 0.65,
+            exposureEV: 0.25
+        )
+    case .displayOverlay:
+        return ProRawToneParameters(
+            boostAmount: 0.55,
+            localToneMapAmount: 0.55,
+            exposureEV: 0.30
+        )
+    case .filmSimulation:
+        guard let ev = sceneEV100, ev.isFinite else {
+            return ProRawToneParameters(
+                boostAmount: 0.35,
+                localToneMapAmount: 0.50,
+                exposureEV: 0.35
+            )
+        }
+        let t = min(max((ev - 1.5) / 3.5, 0.0), 1.0)
+        let w = t * t * (3.0 - 2.0 * t)
+        let ltm = 0.35 + (0.50 - 0.35) * w
+        let exp = 0.10 + (0.35 - 0.10) * w
+        return ProRawToneParameters(
+            boostAmount: 0.35,
+            localToneMapAmount: ltm,
+            exposureEV: exp
+        )
+    }
+}
+```
+
+上游策略类 `ProRawDevelopmentStrategy.resolveToneIntent(for:)` 则只需三行映射即可完成解耦：`nil -&gt; .unfiltered`、`.leica -&gt; .displayOverlay`，其余胶片模拟统一路由至 `.filmSimulation`。
+
+---
+
+## 6. 工程边界与参考文献
+
+这套标定策略也有明确边界：
+- **依赖 EXIF 辐射度元数据**：`B3-NightAdapt` 通过 $EV_{100} = \log_2(N^2 / t) - \log_2(\text{ISO} / 100)$ 判定夜景，当外部导入 DNG 缺失光圈、快门或 ISO 任一字段时，代码安全回落至固定 `B3`（`0.35 / 0.50 / +0.35 EV`）。
+- **单帧 Bayer RAW 不共享此套参数**：单帧 Bayer CFA RAW 不支持 `ProfileGainTableMap`（`isLocalToneMapSupported == false`），由独立的 `NativeBayerRawDevelopmentStrategy` 管理其噪声感知 `boost`（`0.12–0.25`）与暗部趾部偏置，不混用 ProRAW 的三级表。
+- **不向 `CIRAWFilter.exposure` 注入用户 `ExposureBiasValue`**：硬件 AE 拍摄时已将曝光补偿落实在物理快门与 ISO 上，解码端若重复叠加会造成二次曝光偏移。
+
+### 参考文献与标准
+
+1. **Apple Inc. (WWDC21 Session 10160)** — *Capture and process ProRAW images*：ProRAW Linear DNG 架构、`BaselineExposure` 中灰锚定与 `CIRAWFilter` 线性提取规范。
+2. **Apple Developer Documentation** — [`CIRAWFilter`](https://developer.apple.com/documentation/coreimage/cirawfilter)（`boostAmount`、`localToneMapAmount`、`extendedDynamicRangeAmount`、`isGamutMappingEnabled`）。
+3. **Adobe Inc.** — *Digital Negative (DNG) Specification v1.6 (`ProfileGainTableMap`) &amp; v1.7 / 1.7.1 (`ProfileGainTableMap2`, Tag `52544`)*：空间分区增益表的插值与超范围值（`&gt; 1.0`）保留规范。
+4. **AMPAS** — *ACES 2.0 Output Transform* &amp; Hellwig, L., &amp; Fairchild, M. D. (2022), *Brightness, lightness, colorfulness, and chroma in CIECAM02 and CAM16*, Color Research &amp; Application。
+5. **Hasinoff, S. W. et al. (ACM SIGGRAPH Asia 2016)** — *Burst photography for high dynamic range and low-light imaging on mobile cameras*：移动端多帧欠曝保高光与局部/全局色调压缩耦合机制。
+6. **Paris, S., Hasinoff, S. W., &amp; Kautz, J. (SIGGRAPH 2011)** / **Aubry, M. et al. (ACM TOG 2014)** — *Local Laplacian Filters*：多尺度局部动态范围压缩的细节保留与光晕边界。
+7. **Yeganeh, H., &amp; Wang, Z. (IEEE TIP 2013)** — *Objective Quality Assessment of Tone-Mapped Images (TMQI)*：色调映射结构保真与自然度客观评价框架。
+
+---
+
+## 常见问题（FAQ）
+
+### 为什么把 CIRAWFilter 默认的 boost=1.0、ltm=1.0 直接送入胶片 3D LUT 会导致画面发闷和死黑？
+默认配置面向即拍即用的 Smart HDR 观感，会在进 LUT 前施加 100% `ProfileGainTableMap` 局部提亮与全局显示级 S 曲线。实测在 7 组 48 MP ProRAW 样本上，该配置使 Pre-LUT 线性高光余量 `EDRMax` 压缩至 1.94x、空间扭曲 `SpatialWarpEV` 达 0.240 EV、高分位彩度 `P90 C*` 被硬推至 27.2；叠加内置 S 曲线的胶片 LUT 后触发双重压缩，`Genesis 5207` 与 `Fuji ClassicNeg` 的深暗死黑率（$L^* &lt; 5$）分别达到 14.97% 与 14.63%。
+
+### 降低 localToneMapAmount 后画面变暗、变平怎么办？为什么不能锁死 exposure=0？
+Apple ProRAW 拍摄时会主动欠曝约 1.0 至 1.5 EV 以保护高光，再依赖局部增益表提亮中灰。如果锁死 `exposure=0` 仅调低 `boost`（如 `0.35 / 0.70`），有效伽马会跌至 0.696，抵消胶片 LUT 反差；同步拉高 `boost` 与 `ltm`（`0.75 / 0.95`）又会回到空间拍平与高光腰斩的死循环。破局做法是用纯线性标量曝光（`exposure = +0.35 EV`）补偿降 `ltm`（0.95 降至 0.50）减少的中灰亮度，零空间扭曲地恢复反差与 EDR 余量。
+
+### B3-NightAdapt 为什么要按场景 EV100 在 [1.5, 5.0] 区间做平滑收敛？
+在 `EV100 = 1.96`（ISO 1250）的真实夜景天际线上，固定 `B3`（`0.35 / 0.50 / +0.35 EV`）会把中灰增益推高至 +0.61 EV，导致夜空云层发灰并放大暗部噪点。在 `EV100 ∈ [1.5, 5.0]` 引入 $C^1$ 连续 Hermite smoothstep 将 `ltm` 收敛至 0.35、`exposure` 收敛至 +0.10 EV 后，夜景中灰回到 +0.24 EV、空间扭曲降至 0.052 EV、暗部高频噪点 `ShNois` 再降 10%，同时白天与常规室内（`EV100 &gt;= 5.0`）保持与 `B3` 完全一致。
+
+### 为什么 Espresso 要把 ProRAW 显影参数拆分为胶片模拟、显示叠加 LUT 与无滤镜直出三级策略？
+三类下游消费者的传递曲线截然不同：ACEScct 与胶片印相 LUT 自带完整 S 曲线（$\gamma = 1.09\text{–}1.67$），需要克制的 `B3-NightAdapt` 光学负片；Leica LUX 等显示叠加 LUT 接近线性（$\gamma = 0.93\text{–}1.13$），需要 `0.55 / 0.55 / +0.30 EV` 补足基础黑位；无滤镜直出没有下游曲线接管反差，直接输出 `B3` 会显得黑位偏灰，因此使用 `NoLUT-B`（`0.85 / 0.65 / +0.25 EV`），在恢复扎实黑位（`P05 = 5.3`）的同时较系统默认减少 19% 空间 HDR 扭曲与 16% 暗部噪点。</template><header class="screen-line-bottom px-4 sm:px-10 lg:px-12 py-9 sm:py-12 bg-dot-grid"><div class="flex flex-wrap items-center gap-2.5 font-mono text-xs text-zinc-500 dark:text-zinc-400 mb-3.5 tabular-nums"><time datetime="2026-11-27T00:00:00.000Z">发布于 2026.11.27</time><span>·</span><span>14 分钟阅读</span></div><h1 class="text-2xl sm:text-3xl lg:text-[2.15rem] font-bold tracking-tight text-zinc-950 dark:text-zinc-50 leading-[1.28] max-w-5xl text-balance">Apple ProRAW 胶片显影参数标定：破除 Smart HDR 双重压缩与 EV100 三级分级策略</h1><p class="mt-4 text-[15px] sm:text-base text-zinc-600 dark:text-zinc-400 max-w-4xl leading-[1.7] text-pretty">基于 13 组 48 MP ProRAW 实拍样本与 5 类胶片 LUT 端到端评测，量化剖析 CIRAWFilter 默认 boost=1.0 / ltm=1.0 引发的双重压缩与空间 HDR 扭曲，并给出 B3-NightAdapt 自适应曲线与三级意图分级落地实现。</p><div class="mt-5 flex flex-wrap items-center gap-2"><span class="font-mono text-[11px] px-2.5 py-0.5 rounded-full border border-edge bg-white dark:bg-zinc-950 text-zinc-600 dark:text-zinc-300">#Color Science</span><span class="font-mono text-[11px] px-2.5 py-0.5 rounded-full border border-edge bg-white dark:bg-zinc-950 text-zinc-600 dark:text-zinc-300">#ProRAW</span><span class="font-mono text-[11px] px-2.5 py-0.5 rounded-full border border-edge bg-white dark:bg-zinc-950 text-zinc-600 dark:text-zinc-300">#CIRAWFilter</span><span class="font-mono text-[11px] px-2.5 py-0.5 rounded-full border border-edge bg-white dark:bg-zinc-950 text-zinc-600 dark:text-zinc-300">#ACES</span><span class="font-mono text-[11px] px-2.5 py-0.5 rounded-full border border-edge bg-white dark:bg-zinc-950 text-zinc-600 dark:text-zinc-300">#LUT</span><span class="font-mono text-[11px] px-2.5 py-0.5 rounded-full border border-edge bg-white dark:bg-zinc-950 text-zinc-600 dark:text-zinc-300">#iOS</span></div></header><div class="screen-line-bottom grid grid-cols-1 lg:grid-cols-[minmax(0,1fr)_300px] xl:grid-cols-[minmax(0,1fr)_340px] divide-y lg:divide-y-0 lg:divide-x divide-edge"><!-- Left Column: Illustrated Essay Content --><div class="px-4 sm:px-10 lg:px-14 py-8 sm:py-10 min-w-0"><!-- Mobile Collapsible TOC --><details data-mobile-toc class="lg:hidden mb-6 rounded-lg border border-edge bg-zinc-50/70 dark:bg-zinc-900/40 overflow-hidden group"><summary class="px-4 py-2.5 cursor-pointer list-none flex items-center justify-between font-mono text-xs font-medium text-zinc-700 dark:text-zinc-200"><span class="flex items-center gap-2"><span class="w-1.5 h-1.5 rounded-full bg-espresso-500"></span>文章目录 (22)</span><span class="text-zinc-500 dark:text-zinc-400 transition-transform group-open:rotate-180">▾</span></summary><nav class="px-4 pb-3 pt-1.5 border-t border-edge space-y-1 text-xs max-h-[55vh] overflow-y-auto"><a href="#核心结论tldr" class="block py-1 text-zinc-600 dark:text-zinc-300 hover:text-espresso-500 font-medium">核心结论（TL;DR）</a><a href="#1-proraw-在双轨胶片管线中的位置" class="block py-1 text-zinc-600 dark:text-zinc-300 hover:text-espresso-500 font-medium">1. ProRAW 在双轨胶片管线中的位置</a><a href="#2-boost--10--ltm--10-的物理机制与实测缺陷" class="block py-1 text-zinc-600 dark:text-zinc-300 hover:text-espresso-500 font-medium">2. boost = 1.0 / ltm = 1.0 的物理机制与实测缺陷</a><a href="#21-ltm-与-boost-的真实物理行为" class="block py-1 text-zinc-600 dark:text-zinc-300 hover:text-espresso-500 pl-4 text-[11px] text-zinc-500 dark:text-zinc-400">2.1 ltm 与 boost 的真实物理行为</a><a href="#22-默认配置送入胶片-lut-的四大实测缺陷" class="block py-1 text-zinc-600 dark:text-zinc-300 hover:text-espresso-500 pl-4 text-[11px] text-zinc-500 dark:text-zinc-400">2.2 默认配置送入胶片 LUT 的四大实测缺陷</a><a href="#23-三个容易踩坑的中间方案" class="block py-1 text-zinc-600 dark:text-zinc-300 hover:text-espresso-500 pl-4 text-[11px] text-zinc-500 dark:text-zinc-400">2.3 三个容易踩坑的中间方案</a><a href="#3-四层解耦评测体系与核心量化指标" class="block py-1 text-zinc-600 dark:text-zinc-300 hover:text-espresso-500 font-medium">3. 四层解耦评测体系与核心量化指标</a><a href="#31-客观三角参照系与跨光照样本库" class="block py-1 text-zinc-600 dark:text-zinc-300 hover:text-espresso-500 pl-4 text-[11px] text-zinc-500 dark:text-zinc-400">3.1 客观三角参照系与跨光照样本库</a><a href="#32-三类-lut-曲线原型普查" class="block py-1 text-zinc-600 dark:text-zinc-300 hover:text-espresso-500 pl-4 text-[11px] text-zinc-500 dark:text-zinc-400">3.2 三类 LUT 曲线原型普查</a><a href="#33-核心量化指标定义" class="block py-1 text-zinc-600 dark:text-zinc-300 hover:text-espresso-500 pl-4 text-[11px] text-zinc-500 dark:text-zinc-400">3.3 核心量化指标定义</a><a href="#4-7-场景实测数据与帕累托最优解-b3" class="block py-1 text-zinc-600 dark:text-zinc-300 hover:text-espresso-500 font-medium">4. 7 场景实测数据与帕累托最优解 B3</a><a href="#41-pre-lut-线性底片横评7-场景均值" class="block py-1 text-zinc-600 dark:text-zinc-300 hover:text-espresso-500 pl-4 text-[11px] text-zinc-500 dark:text-zinc-400">4.1 Pre-LUT 线性底片横评（7 场景均值）</a><a href="#42-post-lut-跨-5-类胶片曲线端到端表现7-场景均值" class="block py-1 text-zinc-600 dark:text-zinc-300 hover:text-espresso-500 pl-4 text-[11px] text-zinc-500 dark:text-zinc-400">4.2 Post-LUT 跨 5 类胶片曲线端到端表现（7 场景均值）</a><a href="#43-逐场景稳定性检验genesis-5207" class="block py-1 text-zinc-600 dark:text-zinc-300 hover:text-espresso-500 pl-4 text-[11px] text-zinc-500 dark:text-zinc-400">4.3 逐场景稳定性检验（Genesis 5207）</a><a href="#5-13-场景扩展验证与三级意图分级落地" class="block py-1 text-zinc-600 dark:text-zinc-300 hover:text-espresso-500 font-medium">5. 13 场景扩展验证与三级意图分级落地</a><a href="#6-工程边界与参考文献" class="block py-1 text-zinc-600 dark:text-zinc-300 hover:text-espresso-500 font-medium">6. 工程边界与参考文献</a><a href="#参考文献与标准" class="block py-1 text-zinc-600 dark:text-zinc-300 hover:text-espresso-500 pl-4 text-[11px] text-zinc-500 dark:text-zinc-400">参考文献与标准</a><a href="#常见问题faq" class="block py-1 text-zinc-600 dark:text-zinc-300 hover:text-espresso-500 font-medium">常见问题（FAQ）</a><a href="#为什么把-cirawfilter-默认的-boost10ltm10-直接送入胶片-3d-lut-会导致画面发闷和死黑" class="block py-1 text-zinc-600 dark:text-zinc-300 hover:text-espresso-500 pl-4 text-[11px] text-zinc-500 dark:text-zinc-400">为什么把 CIRAWFilter 默认的 boost=1.0、ltm=1.0 直接送入胶片 3D LUT 会导致画面发闷和死黑？</a><a href="#降低-localtonemapamount-后画面变暗变平怎么办为什么不能锁死-exposure0" class="block py-1 text-zinc-600 dark:text-zinc-300 hover:text-espresso-500 pl-4 text-[11px] text-zinc-500 dark:text-zinc-400">降低 localToneMapAmount 后画面变暗、变平怎么办？为什么不能锁死 exposure=0？</a><a href="#b3-nightadapt-为什么要按场景-ev100-在-15-50-区间做平滑收敛" class="block py-1 text-zinc-600 dark:text-zinc-300 hover:text-espresso-500 pl-4 text-[11px] text-zinc-500 dark:text-zinc-400">B3-NightAdapt 为什么要按场景 EV100 在 [1.5, 5.0] 区间做平滑收敛？</a><a href="#为什么-espresso-要把-proraw-显影参数拆分为胶片模拟显示叠加-lut-与无滤镜直出三级策略" class="block py-1 text-zinc-600 dark:text-zinc-300 hover:text-espresso-500 pl-4 text-[11px] text-zinc-500 dark:text-zinc-400">为什么 Espresso 要把 ProRAW 显影参数拆分为胶片模拟、显示叠加 LUT 与无滤镜直出三级策略？</a></nav></details><script type="module">function e(){document.querySelectorAll(`[data-mobile-toc]`).forEach(e=>{e.dataset.bound!==`true`&&(e.dataset.bound=`true`,e.querySelectorAll(`a`).forEach(t=>{t.addEventListener(`click`,()=>{e.open=!1})}))});let e=document.querySelector(`[data-toc-minimap]`);if(!e||e.dataset.bound===`true`)return;e.dataset.bound=`true`;let t=e.querySelector(`[data-toc-nav]`),n=Array.from(e.querySelectorAll(`[data-toc-link]`)),r=Array.from(e.querySelectorAll(`[data-toc-bar]`)),i=e.querySelector(`[data-toc-progress]`),a=n.map(e=>e.dataset.tocLink||``).filter(Boolean),o=a.map(e=>document.getElementById(e)).filter(e=>!!e),s=``;function c(e){if(e===s)return;s=e;let i=null;if(n.forEach(t=>{let n=t.dataset.tocLink===e;n&&(i=t),t.classList.toggle(`border-espresso-500`,n),t.classList.toggle(`text-zinc-950`,n),t.classList.toggle(`dark:text-zinc-50`,n),t.classList.toggle(`border-transparent`,!n),t.classList.toggle(`text-zinc-500`,!n),t.classList.toggle(`dark:text-zinc-400`,!n)}),t&&i){let e=i,n=t.scrollTop,r=n+t.clientHeight,a=e.offsetTop-t.offsetTop,o=a+e.offsetHeight;(a<n+12||o>r-12)&&t.scrollTo({top:Math.max(0,a-t.clientHeight*.35),behavior:`smooth`})}r.forEach(t=>{let n=t.querySelector(`span`);if(!n)return;let r=t.dataset.tocBar===e;n.classList.toggle(`bg-espresso-500`,r),n.classList.toggle(`h-[3.5px]`,r),n.classList.toggle(`bg-zinc-300`,!r),n.classList.toggle(`dark:bg-zinc-700`,!r)})}function l(){let e=document.querySelector(`[data-article-body]`);if(e&&i){let t=e.getBoundingClientRect(),n=Math.max(1,e.offsetHeight-window.innerHeight*.55),r=Math.min(n,Math.max(0,-t.top+120)),a=Math.round(r/n*100);i.textContent=`${a}%`}let t=a[0]||``;for(let e of o)if(e.getBoundingClientRect().top<=130)t=e.id;else break;t&&c(t)}window.addEventListener(`scroll`,l,{passive:!0}),l()}e(),document.addEventListener(`astro:page-load`,e);</script><!-- Cover Architectural Figure with Lightbox (optional) --><div class="mb-7"><figure data-dai-lightbox class="group/fig rounded-xl border border-edge bg-zinc-50/80 dark:bg-zinc-950/90 p-2 sm:p-2.5 overflow-hidden transition-colors hover:border-espresso-500/45"><div class="relative overflow-hidden rounded-lg border border-edge bg-white dark:bg-zinc-900"><picture class="block"><source srcset="/images/blog/proraw_fig1_pareto_and_shadow_crush.webp" type="image/webp"><img src="/images/blog/proraw_fig1_pareto_and_shadow_crush.png" alt="ProRAW CIRAWFilter 参数标定：Pre-LUT 空间 HDR 扭曲与 EDR 帕累托权衡及 Post-LUT 深暗死黑率对比" width="2800" height="1300" decoding="async" data-lightbox-src="/images/blog/proraw_fig1_pareto_and_shadow_crush.png" data-lightbox-spec="FIG 01 · PRORAW CIRAWFILTER PARETO &amp; SHADOW CRUSH · 13-SCENE BENCHMARK" class="w-full h-auto block cursor-zoom-in transition-transform duration-300 ease-out group-hover/fig:scale-[1.008]" loading="eager"></picture><span aria-hidden="true" class="pointer-events-none absolute right-2.5 bottom-2.5 inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-zinc-950/75 text-zinc-100 backdrop-blur-md border border-white/15 font-mono text-[10px] opacity-0 translate-y-1 group-hover/fig:opacity-100 group-hover/fig:translate-y-0 transition-all duration-200 shadow-sm"><svg class="w-3 h-3" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="7"></circle><path d="m21 21-4.3-4.3"></path><path d="M11 8v6M8 11h6"></path></svg>Inspect</span></div><figcaption class="px-1.5 pt-2.5 pb-0.5 flex items-center justify-between gap-3 font-mono text-[10.5px] text-zinc-500 dark:text-zinc-400"><span class="truncate">ProRAW CIRAWFilter 参数标定：Pre-LUT 空间 HDR 扭曲与 EDR 帕累托权衡及 Post-LUT 深暗死黑率对比</span><span class="text-espresso-600 dark:text-espresso-400 shrink-0">FIG 01 · PRORAW CIRAWFILTER PARETO &amp; SHADOW CRUSH · 13-SCENE BENCHMARK</span></figcaption></figure><p class="mt-1.5 font-mono text-[10px] text-zinc-500 dark:text-zinc-400 text-right">⌕ 点击图表打开蓝图灯箱查看高清细节</p></div><!-- Rendered Markdown Body --><article data-article-body class="espresso-prose max-w-none"><blockquote>
+<p><strong>适用背景</strong>：Espresso 色彩与 RAW 显影管线（iOS 18.2+、<code>CIRAWFilter</code> 线性 DNG 解码、双轨 Metal 3D LUT）<br>
+<strong>核心模块</strong>：<code>SceneRadiometryMath.swift</code>、<code>RawDevelopmentStrategy.swift</code>、<code>FilmColorProfile.swift</code><br>
+<strong>核心问题</strong>：将 Apple ProRAW 送入内置完整银盐特性曲线的 3D 胶片 LUT 前，<code>CIRAWFilter</code> 的 <code>boostAmount</code>、<code>localToneMapAmount</code> 与 <code>exposure</code> 应该如何标定，才能同时避开默认 Smart HDR 的双重压缩与低 <code>boost</code> 带来的灰平感？</p>
+</blockquote>
+<h2 id="核心结论tldr">核心结论（TL;DR）</h2>
+<p>Apple <code>CIRAWFilter</code> 默认的 <code>boost = 1.0 / ltm = 1.0</code> 会提前烘焙显示级 S 曲线与空间局部增益，导致后续胶片 LUT 深暗死黑率暴涨 <strong>+75%</strong>、线性高光余量 <code>EDRMax</code> 腰斩至 <strong>1.94x</strong>。经两轮 <strong>13 组 48 MP ProRAW 实拍样本</strong>（<code>EV100 = 1.96–15.04</code>）与 5 类跨轨道 LUT 量化标定，Espresso 落地了<strong>三级意图分级策略</strong>：胶片模拟 LUT 采用 <strong><code>B3-NightAdapt</code></strong>（白天 <code>0.35 / 0.50 / +0.35 EV</code>，夜景 <code>EV100 ∈ [1.5, 5.0]</code> 经 <math xmlns="http://www.w3.org/1998/Math/MathML"><msup><mi>C</mi><mn>1</mn></msup></math> smoothstep 收敛至 <code>0.35 / 0.35 / +0.10 EV</code>），将 13 场景空间扭曲压低 <strong>43%</strong>、色相偏移削减 <strong>64%</strong>、暗部噪点降低 <strong>23%</strong>；显示叠加类 LUT（Leica LUX）采用 <code>0.55 / 0.55 / +0.30 EV</code>；无滤镜直出采用 <code>NoLUT-B</code>（<code>0.85 / 0.65 / +0.25 EV</code>）。</p>
+<hr>
+<h2 id="1-proraw-在双轨胶片管线中的位置">1. ProRAW 在双轨胶片管线中的位置</h2>
+<p>与单帧拜耳 RAW（Bayer CFA）不同，Apple ProRAW 是 12/14-bit 线性 DNG 容器（<code>PhotometricInterpretation == 34892</code>）。它在保留线性场景光与超白高光余量（EDR Headroom）的同时，在元数据中嵌入了多帧计算摄影生成的局部增益表（DNG 1.6 <code>ProfileGainTableMap</code> / DNG 1.7 <code>ProfileGainTableMap2</code>）和全局渲染意图。</p>
+<p>在 Espresso 的零拷贝拍照管线中，ProRAW 经 <code>CIRAWFilter</code> 渲染到扩展线性 Display P3 浮点纹理（<code>extendedLinearDisplayP3</code>, <code>.rgba16Float</code>），再无损进入双轨 Metal 3D LUT 胶片冲印着色器（<code>LUTShader.metal</code>）：</p>
+<pre class="astro-code astro-code-themes github-light-default github-dark-default" style="background-color:#ffffff;--shiki-dark-bg:#0d1117;color:#1f2328;--shiki-dark:#e6edf3; overflow-x: auto;" tabindex="0" data-language="text"><code><span class="line"><span>Apple ProRAW Linear DNG (12/14-bit + BaselineExposure + ProfileGainTableMap)</span></span>
+<span class="line"><span>  │</span></span>
+<span class="line"><span>  ├─► CIRAWFilter (boost / ltm / exposure, EDR = 1.0)</span></span>
+<span class="line"><span>  │     └─► extendedLinearDisplayP3 (.rgba16Float, preserves > 1.0 EDR)</span></span>
+<span class="line"><span>  │</span></span>
+<span class="line"><span>  ├─► [Track B: ACEScct AP1]</span></span>
+<span class="line"><span>  │     preLUTExposureOffsetEV --> ACEScct Log --> 65³ Film Print LUT</span></span>
+<span class="line"><span>  │     (ARRI / DaVinci / Genesis / Fujifilm / Sony / Zero)</span></span>
+<span class="line"><span>  │     --> applyShadowToeFlareDisplayP3 --> Display P3 10-bit HEIC</span></span>
+<span class="line"><span>  │</span></span>
+<span class="line"><span>  └─► [Track A: Linear Display P3]</span></span>
+<span class="line"><span>        easeHighlightPathToWhiteP3 --> 45³ Film LUT (Dehancer / Leica LUX)</span></span>
+<span class="line"><span>        --> srgb_encode_oetf --> Display P3 10-bit HEIC</span></span></code></pre>
+<p>前端 <code>CIRAWFilter</code> 与后端 3D LUT 构成级联非线性系统。前端如果已经提前烘焙了显示级 S 曲线与重度局部色调映射，后端再精确的胶片特性曲线也会被扭曲。</p>
+<hr>
+<h2 id="2-boost--10--ltm--10-的物理机制与实测缺陷">2. <code>boost = 1.0 / ltm = 1.0</code> 的物理机制与实测缺陷</h2>
+<p><code>CIRAWFilter</code> 打开 ProRAW 时的默认配置为 <code>boostAmount = 1.0</code>、<code>localToneMapAmount = 1.0</code>、<code>exposure = 0.0</code>。这套默认值的目标是让未调色的 ProRAW 直接呈现近似系统相机 HEIC 的即拍即用观感。</p>
+<h3 id="21-ltm-与-boost-的真实物理行为">2.1 <code>ltm</code> 与 <code>boost</code> 的真实物理行为</h3>
+<p>结合 Adobe DNG 1.6 规范与 Apple WWDC21 Session 10160，这两个参数的功能经常被字面意思误导：</p>
+<ol>
+<li><strong><code>localToneMapAmount</code>（<code>ltm</code>）控制 <code>ProfileGainTableMap</code> 空间增益表的介入强度</strong>：<br>
+Apple ProRAW 在多帧融合拍摄时会主动欠曝线性传感器约 <code>1.0–1.5 EV</code> 以保护高光不溢出，再把空间分区的补偿增益存入低分辨率 2D 查表 <code>ProfileGainTableMap</code>。应用 <code>BaselineExposure</code> 后，解码器按像素位置 <math xmlns="http://www.w3.org/1998/Math/MathML"><mrow><mo>(</mo><mi>x</mi><mo>,</mo><mi>y</mi><mo>)</mo></mrow></math> 与亮度指标 <math xmlns="http://www.w3.org/1998/Math/MathML"><mi>I</mi></math> 查表取出标量增益 <math xmlns="http://www.w3.org/1998/Math/MathML"><mrow><mi>g</mi><mo>(</mo><mi>x</mi><mo>,</mo><mi>y</mi><mo>,</mo><mi>I</mi><mo>)</mo></mrow></math> 并乘回线性 RGB：
+<math xmlns="http://www.w3.org/1998/Math/MathML"><mrow><msub><mstyle mathvariant="bold"><mi>C</mi></mstyle><mtext>out</mtext></msub><mo>=</mo><mi>g</mi><mo>(</mo><mi>x</mi><mo>,</mo><mi>y</mi><mo>,</mo><mi>I</mi><mo>)</mo><mo>⋅</mo><msub><mstyle mathvariant="bold"><mi>C</mi></mstyle><mtext>in</mtext></msub><mo>,</mo><mspace width="1em"></mspace><mi>I</mi><mo>=</mo><mi mathvariant="normal">clamp</mi><mspace width="-0.1667em"></mspace><mo minsize="1.2em" maxsize="1.2em">(</mo><mo>(</mo><mi>R</mi><mo>,</mo><mi>G</mi><mo>,</mo><mi>B</mi><mo>,</mo><mi mathvariant="normal">min</mi><mo>,</mo><mi mathvariant="normal">max</mi><mo>)</mo><mo>⋅</mo><msub><mstyle mathvariant="bold"><mi>w</mi></mstyle><mtext>map</mtext></msub><mo>,</mo><mspace width="0.1667em"></mspace><mn>0</mn><mo>,</mo><mspace width="0.1667em"></mspace><mn>1</mn><mo minsize="1.2em" maxsize="1.2em">)</mo></mrow></math>
+实测显示，<code>ltm</code> 是强凹动态范围压缩算子：<code>ltm = 0.95</code>（<code>boost = 0</code>）会将深暗部抬高约 <code>+2.15 EV</code>、中灰抬高 <code>+1.16 EV</code>，高光仅微调 <code>+0.23 EV</code>，直接把物理场景的有效伽马从 <code>1.000</code> 压平至 <code>0.645</code>。</li>
+<li><strong><code>boostAmount</code>（<code>boost</code>）控制 Apple 全局显示级 S 曲线的介入强度</strong>：<br>
+调高 <code>boost</code> 并不会提亮暗部。相反，它会把被 <code>ltm</code> 抬起的暗部重新压黑、拉陡中灰斜率，并通过通道级非线性推高 RGB 彩度，以恢复高反差的显示级观感。</li>
+</ol>
+<h3 id="22-默认配置送入胶片-lut-的四大实测缺陷">2.2 默认配置送入胶片 LUT 的四大实测缺陷</h3>
+<p>在首轮 7 组 iPhone 17 Pro 48 MP ProRAW 样本上，把 <code>1.0 / 1.0</code> 直接送入 5 个跨轨道胶片 LUT 后，量化数据暴露出四处明显退化：</p>
+<ol>
+<li><strong>双重 S 曲线压缩（Double Compression）与暗部死黑</strong>：<code>boost = 1.0</code> 在进 LUT 前就把暗部分位 <code>P05</code> 压低至 <code>5.2</code>（对比 <code>B3</code> 为 <code>11.5</code>）。叠加内置 <math xmlns="http://www.w3.org/1998/Math/MathML"><mrow><mi>γ</mi><mo>=</mo><mn>1.09</mn><mtext>–</mtext><mn>1.67</mn></mrow></math> 的胶片印相 LUT 后，暗部二次塌陷：<code>Genesis 5207</code> 的深暗死黑率（<math xmlns="http://www.w3.org/1998/Math/MathML"><mrow><msup><mi>L</mi><mo>*</mo></msup><mo>&#x3C;</mo><mn>5</mn></mrow></math>）飙升至 <strong>14.97%</strong>（较 <code>B3</code> 的 <code>8.57%</code> 高出 <strong>+75%</strong>），<code>Fujifilm ClassicNeg</code> 达 <strong>14.63%</strong>，<code>ARRI Classic</code> 达 <strong>14.12%</strong>，<code>Dehancer Portra 400</code> 达 <strong>11.58%</strong>（<code>B3</code> 仅 <code>5.59%</code>）。</li>
+<li><strong>重度 Smart HDR 空间扭曲与宏观光影拍平</strong>：<code>ltm = 1.0</code> 产生了全场最高的空间增益畸变（<code>SpatialWarpEV = 0.240 EV</code>，较 <code>B3</code> 高 <strong>+63%</strong>），宏观立体度指标 <code>Loc/Mac</code> 攀升至 <strong>0.363</strong>（全场最差）。强光晴天下，大面积阴影被异常提灰、亮暗纵深感塌陷，同时局部边缘锐度偏硬。</li>
+<li><strong>EDR 高光余量腰斩</strong>：进入 LUT 前的线性峰值 <code>EDRMax</code> 被压至 <strong>1.94x</strong>（仅为纯线性 <code>+0.90 EV</code> 的 32%，比 <code>B3</code> 的 <code>3.12x</code> 少 <strong>38%</strong>），浪费了 ACEScct 电影 LUT 本身最核心的 <code>+5.2</code> 至 <code>+11.3 L*</code> 对数高光肩部空间。</li>
+<li><strong>前端数码增艳覆盖胶片发色（Chroma Override）</strong>：<code>boost = 1.0</code> 在进 LUT 前就把高分位彩度 <code>P90 C*</code> 从纯光学线性的 <code>18.9</code> 硬推到 <strong>27.2</strong>（+44%），导致不同银盐胶片卷原有的肤色与绿色染料区分度被前端数码高饱和掩盖。</li>
+</ol>
+<h3 id="23-三个容易踩坑的中间方案">2.3 三个容易踩坑的中间方案</h3>
+<p>在调优过程中，我们先后排除了三个看似合理、实则存在结构缺陷的参数点：</p>
+<ul>
+<li><strong>误区 A：锁死 <code>exposure = 0.0</code> 仅调低 <code>boost</code>（<code>0.35 / 0.70 / e0</code>）</strong>：<code>ltm = 0.70</code> 已把底图有效反差压低至 <math xmlns="http://www.w3.org/1998/Math/MathML"><mrow><msub><mi>γ</mi><mtext>eff</mtext></msub><mo>=</mo><mn>0.696</mn></mrow></math>，乘以胶片 LUT 斜率后（如 <code>ARRI Classic</code>：<math xmlns="http://www.w3.org/1998/Math/MathML"><mrow><mn>0.696</mn><mo>×</mo><mn>1.09</mn><mo>=</mo><mn>0.76</mn></mrow></math>；<code>Genesis 5207</code>：<math xmlns="http://www.w3.org/1998/Math/MathML"><mrow><mn>0.696</mn><mo>×</mo><mn>1.33</mn><mo>=</mo><mn>0.93</mn></mrow></math>），总反差低于线性，画面整体发灰发平。</li>
+<li><strong>误区 B：在 <code>exposure = 0.0</code> 下同步拉高（<code>0.70–0.75 / 0.95 / e0</code>）</strong>：先用 95% 局部色调映射拍平大光比，再用 75% Apple 显示 S 曲线硬拽回反差与饱和度。其 <code>SpatialWarpEV = 0.214 EV</code>、<code>EDRMax = 1.99x</code>、<code>Loc/Mac = 0.362</code> 与 <code>1.0 / 1.0</code> 几乎处于同一区间，属于手机高反差滤镜观感。</li>
+<li><strong>误区 C：彻底归零（<code>0.00 / 0.00 / +0.90 EV</code>）</strong>：虽然 <code>EffGam = 1.000</code>、<code>SpatialWarpEV = 0.000</code>，但 Apple ProRAW 的欠曝测光策略假设解码时会部分启用局部增益表。完全关闭 <code>ltm</code> 后，大光比逆光与正午强光场景中灰跌至 <code>P50 = 23.3</code>（强光高楼场景 <code>S05</code> 仅 <code>11.7</code>），地铁人像场景 <code>S03</code> 还出现了 <code>0.83%</code> 高光硬裁。</li>
+</ul>
+<blockquote>
+<p><strong>破局关键</strong>：把调参逼入死胡同的约束是“锁死 <code>exposure = 0.0</code>，只靠 <code>ltm</code> 提亮画面”。当把降低 <code>ltm</code>（<code>0.95</code> 降至 <code>0.50</code>）减少的中灰亮度，改由**纯线性标量曝光（<code>exposure = +0.35 EV</code>）**补偿后，既不引入额外空间扭曲，也不压缩反差与 EDR 余量，同时解开了“发平”与“数码 HDR 味”的对立。</p>
+</blockquote>
+<hr>
+<h2 id="3-四层解耦评测体系与核心量化指标">3. 四层解耦评测体系与核心量化指标</h2>
+<p>靠一两张实拍图目测，或者只看 Post-LUT 全局直方图，极易被 <code>ltm</code> 提亮与 <code>boost</code> 压黑的反向抵消蒙蔽。因此我们建立了四层解耦评测框架。</p>
+<h3 id="31-客观三角参照系与跨光照样本库">3.1 客观三角参照系与跨光照样本库</h3>
+<p>早期迭代曾尝试让 ProRAW 解码底图去拟合系统相机 SDR HEIC 的 <code>RMS_L</code> 与 <code>P90 C*</code>。这个方向存在根本偏差：SDR HEIC 已经历不可逆的动态范围压缩并丢失超白高光余量，以它为拟合目标只会把 ProRAW 拉回 <code>1.0 / 1.0</code> 的双重压缩轨道。</p>
+<p>合理的评测基准由三组参照共同锚定：</p>
+<ol>
+<li><strong>物理光学参照（<code>b=0, l=0, exp=0</code> 纯线性 ProRAW）</strong>：用于回归有效伽马 <math xmlns="http://www.w3.org/1998/Math/MathML"><msub><mi>γ</mi><mtext>eff</mtext></msub></math>、空间增益扭曲 <code>SpatialWarpEV</code> 与 <code>EDRMax</code> 保留率；</li>
+<li><strong>Apple 默认渲染参照（<code>b=1.0, l=1.0, exp=0</code>）</strong>：作为系统 Smart HDR 意图基线，锚定合理的中灰落点（<code>P50</code>）并对照双重压缩代价；</li>
+<li><strong>全库 3D LUT 1D 敏感度测绘</strong>：在 <code>-6 EV</code> 至 <code>+4 EV</code>（相对 18% 中灰 <code>0.18</code>）区间测绘各家族 LUT 的真实中灰锚点、对比度斜率与高光肩部容量。</li>
+</ol>
+<p>首轮标定选取 7 组跨度近 10 档的 48 MP ProRAW 实拍样本（下表以 <code>S01</code>–<code>S07</code> 脱敏编号）：</p>
+<table>
+<thead>
+<tr>
+<th align="left">样本编号</th>
+<th align="left">场景与挑战维度</th>
+<th align="right"><code>EV100</code></th>
+<th align="right">ISO</th>
+<th align="right">快门</th>
+<th align="right"><code>BaselineExposure</code></th>
+<th align="right">线性中灰 <code>LinP50</code></th>
+<th align="right">场景跨度 (<code>P99/P05</code>)</th>
+<th align="right">线性峰值 <code>LinMax</code></th>
+<th align="right"><code>LTM=1.0</code> 中灰增益</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td align="left"><code>S01</code></td>
+<td align="left">室内弱光人像（地板镜面反光）</td>
+<td align="right"><code>4.7</code></td>
+<td align="right">400</td>
+<td align="right">1/33 s</td>
+<td align="right"><code>+0.65</code></td>
+<td align="right"><code>34.1</code></td>
+<td align="right"><code>5.68 EV</code></td>
+<td align="right"><code>6.33x</code></td>
+<td align="right"><code>+1.35 EV</code></td>
+</tr>
+<tr>
+<td align="left"><code>S02</code></td>
+<td align="left">地铁侧颜人像（肤色 + 黑大衣 + 亮屏）</td>
+<td align="right"><code>6.6</code></td>
+<td align="right">200</td>
+<td align="right">1/60 s</td>
+<td align="right"><code>-0.06</code></td>
+<td align="right"><code>14.4</code></td>
+<td align="right"><code>6.60 EV</code></td>
+<td align="right"><code>1.31x</code></td>
+<td align="right"><code>+1.50 EV</code></td>
+</tr>
+<tr>
+<td align="left"><code>S03</code></td>
+<td align="left">地铁人像（顶灯高光 + 暗发纹理）</td>
+<td align="right"><code>6.9</code></td>
+<td align="right">160</td>
+<td align="right">1/60 s</td>
+<td align="right"><code>+0.25</code></td>
+<td align="right"><code>15.4</code></td>
+<td align="right"><code>8.56 EV</code></td>
+<td align="right"><code>3.06x</code></td>
+<td align="right"><code>+1.56 EV</code></td>
+</tr>
+<tr>
+<td align="left"><code>S04</code></td>
+<td align="left">极限逆光窗景（暗桌盆栽 + 室外亮天井）</td>
+<td align="right"><code>7.3</code></td>
+<td align="right">100</td>
+<td align="right">1/50 s</td>
+<td align="right"><code>+0.09</code></td>
+<td align="right"><code>23.2</code></td>
+<td align="right"><code>9.95 EV</code></td>
+<td align="right"><code>1.92x</code></td>
+<td align="right"><code>+1.58 EV</code></td>
+</tr>
+<tr>
+<td align="left"><code>S05</code></td>
+<td align="left">正午强光高楼（深阴影树丛 + 日光白楼）</td>
+<td align="right"><code>13.7</code></td>
+<td align="right">64</td>
+<td align="right">1/2747 s</td>
+<td align="right"><code>+0.41</code></td>
+<td align="right"><code>15.3</code></td>
+<td align="right"><code>7.26 EV</code></td>
+<td align="right"><code>2.07x</code></td>
+<td align="right"><code>+1.15 EV</code></td>
+</tr>
+<tr>
+<td align="left"><code>S06</code></td>
+<td align="left">正午硬光街景（单车硬影 + 浓密树荫）</td>
+<td align="right"><code>13.8</code></td>
+<td align="right">80</td>
+<td align="right">1/3650 s</td>
+<td align="right"><code>+0.79</code></td>
+<td align="right"><code>26.9</code></td>
+<td align="right"><code>6.47 EV</code></td>
+<td align="right"><code>6.67x</code></td>
+<td align="right"><code>+1.56 EV</code></td>
+</tr>
+<tr>
+<td align="left"><code>S07</code></td>
+<td align="left">正午强光街道（蓝天白云 + 阴面砖墙）</td>
+<td align="right"><code>14.2</code></td>
+<td align="right">64</td>
+<td align="right">1/3759 s</td>
+<td align="right"><code>+0.56</code></td>
+<td align="right"><code>25.9</code></td>
+<td align="right"><code>6.53 EV</code></td>
+<td align="right"><code>1.04x</code></td>
+<td align="right"><code>+1.33 EV</code></td>
+</tr>
+</tbody>
+</table>
+<h3 id="32-三类-lut-曲线原型普查">3.2 三类 LUT 曲线原型普查</h3>
+<p>按生产着色器配置（含 <code>FilmColorProfile.swift</code> 中的 <code>preLUTExposureOffsetEV</code> 与 <code>shadowToeFlare</code>）普查全库 8 大胶片家族后，111 个预设收敛为三类截然不同的曲线原型：</p>
+<table>
+<thead>
+<tr>
+<th align="left">胶片原型与代表 LUT</th>
+<th align="center">轨道</th>
+<th align="right"><code>0 EV</code> 中灰 <math xmlns="http://www.w3.org/1998/Math/MathML"><msup><mi>L</mi><mo>*</mo></msup></math></th>
+<th align="right">中灰 <math xmlns="http://www.w3.org/1998/Math/MathML"><msub><mi>γ</mi><mtext>LUT</mtext></msub></math></th>
+<th align="right">EDR 高光肩部 (<code>1.0x -> +4 EV</code>)</th>
+<th align="left">对前端底图的核心诉求</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td align="left"><strong>原型 I：场景参考 ACEScct（35 个）</strong>（<code>ARRI Classic</code> / <code>Genesis 5207</code> / <code>DaVinci 2383</code> / <code>Fuji ClassicNeg</code> / <code>Zero Zephyr</code>）</td>
+<td align="center">B</td>
+<td align="right"><code>49.0–50.4</code>（Zero: <code>42–43</code>）</td>
+<td align="right"><code>1.09–1.62</code></td>
+<td align="right"><code>+5.2</code> 至 <code>+11.3 L*</code></td>
+<td align="left">自带完整 S 曲线与对数肩部；需要高 EDR 余量、低空间扭曲、低 <code>boost</code></td>
+</tr>
+<tr>
+<td align="left"><strong>原型 II：有界线性 P3 胶片（49 个）</strong>（<code>Dehancer Portra 400</code> / <code>Gold 200</code> / <code>Vision3 250D</code>）</td>
+<td align="center">A</td>
+<td align="right"><code>39.0–46.3</code></td>
+<td align="right"><code>1.26–1.67</code></td>
+<td align="right"><code>+0.00</code>（<code>[0, 1]</code> 有界）</td>
+<td align="left">自身 S 曲线陡峭且无对数肩部；需适度 <code>ltm</code> 收敛超高光、低 <code>boost</code> 护暗部</td>
+</tr>
+<tr>
+<td align="left"><strong>原型 III：显示参考叠加（27 个）</strong>（<code>Leica Natural</code> / <code>Classic</code> / <code>Vivid</code>）</td>
+<td align="center">A</td>
+<td align="right"><code>49.0–61.1</code></td>
+<td align="right"><code>0.93–1.13</code></td>
+<td align="right"><code>+0.00</code>（<code>[0, 1]</code> 有界）</td>
+<td align="left">曲线接近线性，依赖前端提供基础反差，但同样无需 95% 以上 Smart HDR 拍平</td>
+</tr>
+</tbody>
+</table>
+<p>端到端测试强制覆盖 5 个代表 LUT（<code>Genesis 5207</code>、<code>Fujifilm ClassicNeg</code>、<code>ARRI Classic</code>、<code>Dehancer Portra 400</code>、<code>Leica Classic</code>），1:1 复现生产链路的 <code>preLUTExposureOffsetEV</code>（如 Genesis <code>+0.60 EV</code>、ARRI <code>+0.65 EV</code>）与 <code>applyShadowToeFlareDisplayP3</code>，同时隔离颗粒、Halation、Bloom 等随机空间后效，确保光度学数据零噪声干扰。</p>
+<h3 id="33-核心量化指标定义">3.3 核心量化指标定义</h3>
+<table>
+<thead>
+<tr>
+<th align="left">指标</th>
+<th align="left">数学定义</th>
+<th align="left">视觉与物理含义</th>
+<th align="left">目标导向</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td align="left"><strong><code>EffGam</code>（有效中灰伽马）</strong></td>
+<td align="left">在中灰线性区 <math xmlns="http://www.w3.org/1998/Math/MathML"><mrow><msub><mi>Y</mi><mn>0</mn></msub><mo>∈</mo><mo>[</mo><mn>0.02</mn><mo>,</mo><mn>0.45</mn><mo>]</mo></mrow></math> 上，<math xmlns="http://www.w3.org/1998/Math/MathML"><mrow><msub><mi mathvariant="normal">log</mi><mn>2</mn></msub><msub><mi>Y</mi><mtext>dev</mtext></msub></mrow></math> 对 <math xmlns="http://www.w3.org/1998/Math/MathML"><mrow><msub><mi mathvariant="normal">log</mi><mn>2</mn></msub><msub><mi>Y</mi><mrow><mtext>lin</mtext><mo>(</mo><mn>0</mn><mo>,</mo><mn>0</mn><mo>)</mo></mrow></msub></mrow></math> 最小二乘回归斜率</td>
+<td align="left">衡量 <code>CIRAWFilter</code> 对物理场景反差的压缩程度；真实光学为 <code>1.000</code>，低于 <code>0.72</code> 进 LUT 易发平</td>
+<td align="left"><code>>= 0.75</code>，避开 <code>&#x3C; 0.70</code></td>
+</tr>
+<tr>
+<td align="left"><strong><code>MidEV</code>（中灰增益）</strong></td>
+<td align="left"><math xmlns="http://www.w3.org/1998/Math/MathML"><mrow><msub><mi>Y</mi><mn>0</mn></msub><mo>∈</mo><mo>[</mo><mn>0.05</mn><mo>,</mo><mn>0.25</mn><mo>]</mo></mrow></math> 的 <math xmlns="http://www.w3.org/1998/Math/MathML"><mrow><mi mathvariant="normal">mean</mi><mo>(</mo><msub><mi mathvariant="normal">log</mi><mn>2</mn></msub><mo>(</mo><msub><mi>Y</mi><mtext>dev</mtext></msub><mo>/</mo><msub><mi>Y</mi><mtext>lin</mtext></msub><mo>)</mo><mo>)</mo></mrow></math></td>
+<td align="left">解码器把欠曝线性数据整体提亮的档数，决定成片中灰曝光落点</td>
+<td align="left">稳定在 <code>+1.05</code> 至 <code>+1.15 EV</code></td>
+</tr>
+<tr>
+<td align="left"><strong><code>SpatialWarpEV</code>（空间 HDR 扭曲）</strong></td>
+<td align="left">上述对数回归的残差标准差 <math xmlns="http://www.w3.org/1998/Math/MathML"><mrow><mi mathvariant="normal">std</mi><mspace width="-0.1667em"></mspace><mo minsize="1.2em" maxsize="1.2em">(</mo><msub><mi mathvariant="normal">log</mi><mn>2</mn></msub><msub><mi>Y</mi><mtext>dev</mtext></msub><mo>-</mo><mo>(</mo><msub><mi>γ</mi><mtext>eff</mtext></msub><msub><mi mathvariant="normal">log</mi><mn>2</mn></msub><msub><mi>Y</mi><mn>0</mn></msub><mo>+</mo><mi>b</mi><mo>)</mo><mo minsize="1.2em" maxsize="1.2em">)</mo></mrow></math></td>
+<td align="left">剥离全局曲线后，纯粹由 2D 局部色调映射引起的空间亮度非均匀性</td>
+<td align="left">越低越纯净（<code>&#x3C;= 0.15 EV</code>）</td>
+</tr>
+<tr>
+<td align="left"><strong><code>EDRMax</code>（线性高光余量）</strong></td>
+<td align="left">进 LUT 前 <code>.rgba16Float</code> 线性纹理的最大通道峰值 <math xmlns="http://www.w3.org/1998/Math/MathML"><mrow><mi mathvariant="normal">max</mi><mo>(</mo><mi>R</mi><mo>,</mo><mi>G</mi><mo>,</mo><mi>B</mi><mo>)</mo></mrow></math></td>
+<td align="left">留给 ACEScct 对数高光肩部的超白动态范围</td>
+<td align="left">Track B 越高越好（<code>>= 3.0x</code>）</td>
+</tr>
+<tr>
+<td align="left"><strong><code>Loc/Mac</code>（局部 / 宏观对比度比）</strong></td>
+<td align="left"><math xmlns="http://www.w3.org/1998/Math/MathML"><mrow><mi mathvariant="normal">mean</mi><mo>(</mo><mo>∣</mo><msup><mi>L</mi><mo>*</mo></msup><mo>-</mo><msub><mi>G</mi><mi>σ</mi></msub><mo>(</mo><msup><mi>L</mi><mo>*</mo></msup><mo>)</mo><mo>∣</mo><mo>)</mo><mo>/</mo><mi mathvariant="normal">std</mi><mo>(</mo><msub><mi>G</mi><mi>σ</mi></msub><mo>(</mo><msup><mi>L</mi><mo>*</mo></msup><mo>)</mo><mo>)</mo></mrow></math>（<math xmlns="http://www.w3.org/1998/Math/MathML"><mrow><mi>σ</mi><mo>≈</mo><mn>5</mn><mi>%</mi></mrow></math> 短边）</td>
+<td align="left">重度 LTM 拍平宏观光影（分母缩小）却保留局部锐边（分子不变），使比值偏高、画面平而脆</td>
+<td align="left">越低越具光学立体纵深</td>
+</tr>
+<tr>
+<td align="left"><strong><code>P95 - P25</code>（影调张力跨度）</strong></td>
+<td align="left">成片 CIE <math xmlns="http://www.w3.org/1998/Math/MathML"><msup><mi>L</mi><mo>*</mo></msup></math> 的 95 分位与 25 分位之差</td>
+<td align="left">直观对应画面反差张力与通透度，抗极端死黑噪点干扰</td>
+<td align="left">追平或超越 <code>0.70 / 0.95</code></td>
+</tr>
+<tr>
+<td align="left"><strong><code>L* &#x3C; 5%</code> 与 <code>MaxClip7</code></strong></td>
+<td align="left">深暗像素占比（<math xmlns="http://www.w3.org/1998/Math/MathML"><mrow><msup><mi>L</mi><mo>*</mo></msup><mo>&#x3C;</mo><mn>5</mn></mrow></math>）与 7 场景最坏高光过曝率（<math xmlns="http://www.w3.org/1998/Math/MathML"><mrow><msup><mi>L</mi><mo>*</mo></msup><mo>></mo><mn>98</mn></mrow></math>）</td>
+<td align="left">守住“避免双重压缩死黑”与“零高光硬裁”两条红线</td>
+<td align="left"><code>MaxClip7 = 0.00%</code>（Track B / Dehancer）</td>
+</tr>
+<tr>
+<td align="left"><strong><code>P90 C*</code>（90 分位彩度）</strong></td>
+<td align="left">CIELAB 色度 <math xmlns="http://www.w3.org/1998/Math/MathML"><mrow><msup><mi>C</mi><mo>*</mo></msup><mo>=</mo><msqrt><mrow><msup><mi>a</mi><mrow><mo>*</mo><mn>2</mn></mrow></msup><mo>+</mo><msup><mi>b</mi><mrow><mo>*</mo><mn>2</mn></mrow></msup></mrow></msqrt></mrow></math> 的 90 分位</td>
+<td align="left">监测前端 <code>boost</code> 是否过度推高彩度覆盖 LUT 原生发色</td>
+<td align="left">Pre-LUT 保持 <code>21–23</code></td>
+</tr>
+</tbody>
+</table>
+<hr>
+<h2 id="4-7-场景实测数据与帕累托最优解-b3">4. 7 场景实测数据与帕累托最优解 <code>B3</code></h2>
+<figure class="prose-figure"><picture><source srcset="/images/blog/proraw_fig1_pareto_and_shadow_crush.webp" type="image/webp"><img src="/images/blog/proraw_fig1_pareto_and_shadow_crush.png" alt="图 1：ProRAW CIRAWFilter 参数标定：Pre-LUT 空间 HDR 扭曲与 EDR 帕累托权衡及 Post-LUT 深暗死黑率对比" loading="lazy" decoding="async" width="2800" height="1300"></picture><figcaption>图 1：ProRAW CIRAWFilter 参数标定：Pre-LUT 空间 HDR 扭曲与 EDR 帕累托权衡及 Post-LUT 深暗死黑率对比</figcaption></figure>
+<h3 id="41-pre-lut-线性底片横评7-场景均值">4.1 Pre-LUT 线性底片横评（7 场景均值）</h3>
+<table>
+<thead>
+<tr>
+<th align="left">参数方案 (<code>boost / ltm / exp</code>)</th>
+<th align="right"><code>EffGam</code></th>
+<th align="right"><code>MidEV</code></th>
+<th align="right"><code>WarpEV</code></th>
+<th align="right"><code>EDRMax</code></th>
+<th align="right"><code>P05 / P25 / P50 / P95</code></th>
+<th align="right"><code>RMS_L</code></th>
+<th align="right"><code>Loc/Mac</code></th>
+<th align="right"><code>P90 C*</code></th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td align="left"><code>1.00 / 1.00 / e0.00</code>（Apple 默认）</td>
+<td align="right"><code>0.785</code></td>
+<td align="right"><code>+1.17</code></td>
+<td align="right"><code>0.240</code></td>
+<td align="right"><code>1.94x</code></td>
+<td align="right"><code>5.2 / 21.8 / 39.5 / 80.3</code></td>
+<td align="right"><code>24.1</code></td>
+<td align="right"><code>0.363</code></td>
+<td align="right"><code>27.2</code></td>
+</tr>
+<tr>
+<td align="left"><code>0.35 / 0.70 / e0.00</code>（旧版扁平）</td>
+<td align="right"><code>0.696</code></td>
+<td align="right"><code>+1.02</code></td>
+<td align="right"><code>0.168</code></td>
+<td align="right"><code>2.25x</code></td>
+<td align="right"><code>11.6 / 25.1 / 39.4 / 75.1</code></td>
+<td align="right"><code>20.6</code></td>
+<td align="right"><code>0.353</code></td>
+<td align="right"><code>21.7</code></td>
+</tr>
+<tr>
+<td align="left"><code>0.70 / 0.95 / e0.00</code>（前版）</td>
+<td align="right"><code>0.720</code></td>
+<td align="right"><code>+1.20</code></td>
+<td align="right"><code>0.210</code></td>
+<td align="right"><code>1.99x</code></td>
+<td align="right"><code>9.7 / 25.0 / 41.2 / 79.3</code></td>
+<td align="right"><code>22.4</code></td>
+<td align="right"><code>0.362</code></td>
+<td align="right"><code>25.0</code></td>
+</tr>
+<tr>
+<td align="left"><code>0.75 / 0.95 / e0.00</code></td>
+<td align="right"><code>0.732</code></td>
+<td align="right"><code>+1.19</code></td>
+<td align="right"><code>0.214</code></td>
+<td align="right"><code>1.99x</code></td>
+<td align="right"><code>9.0 / 24.4 / 40.8 / 79.3</code></td>
+<td align="right"><code>22.7</code></td>
+<td align="right"><code>0.362</code></td>
+<td align="right"><code>25.3</code></td>
+</tr>
+<tr>
+<td align="left"><strong><code>B3: 0.35 / 0.50 / +0.35</code>（采用）</strong></td>
+<td align="right"><strong><code>0.753</code></strong></td>
+<td align="right"><strong><code>+1.11</code></strong></td>
+<td align="right"><strong><code>0.147</code></strong></td>
+<td align="right"><strong><code>3.12x</code></strong></td>
+<td align="right"><strong><code>11.5 / 24.8 / 39.2 / 79.1</code></strong></td>
+<td align="right"><code>21.8</code></td>
+<td align="right"><strong><code>0.343</code></strong></td>
+<td align="right"><strong><code>22.0</code></strong></td>
+</tr>
+<tr>
+<td align="left"><code>B4: 0.45 / 0.55 / +0.30</code>（浓重备选）</td>
+<td align="right"><code>0.760</code></td>
+<td align="right"><code>+1.09</code></td>
+<td align="right"><code>0.158</code></td>
+<td align="right"><code>2.93x</code></td>
+<td align="right"><code>10.6 / 24.2 / 38.9 / 78.8</code></td>
+<td align="right"><code>22.0</code></td>
+<td align="right"><code>0.346</code></td>
+<td align="right"><code>22.6</code></td>
+</tr>
+<tr>
+<td align="left"><code>B2: 0.35 / 0.40 / +0.45</code>（硬光备选）</td>
+<td align="right"><code>0.791</code></td>
+<td align="right"><code>+1.05</code></td>
+<td align="right"><code>0.132</code></td>
+<td align="right"><code>3.50x</code></td>
+<td align="right"><code>10.8 / 23.6 / 37.8 / 79.4</code></td>
+<td align="right"><code>22.1</code></td>
+<td align="right"><code>0.337</code></td>
+<td align="right"><code>21.8</code></td>
+</tr>
+<tr>
+<td align="left"><code>C1: 0.00 / 0.00 / +0.90</code>（纯线性极限）</td>
+<td align="right"><code>1.000</code></td>
+<td align="right"><code>+0.90</code></td>
+<td align="right"><code>0.000</code></td>
+<td align="right"><code>5.97x</code></td>
+<td align="right"><code>8.7 / 18.6 / 31.0 / 82.0</code></td>
+<td align="right"><code>24.1</code></td>
+<td align="right"><code>0.299</code></td>
+<td align="right"><code>18.9</code></td>
+</tr>
+</tbody>
+</table>
+<h3 id="42-post-lut-跨-5-类胶片曲线端到端表现7-场景均值">4.2 Post-LUT 跨 5 类胶片曲线端到端表现（7 场景均值）</h3>
+<p>每格依次为：<strong>影调张力 <code>P95-P25</code> / 深暗死黑 <code>L* &#x3C; 5%</code> / 立体度 <code>Loc/Mac</code> / 最坏高光硬裁 <code>MaxClip7</code></strong>。</p>
+<table>
+<thead>
+<tr>
+<th align="left">方案</th>
+<th align="left"><code>Genesis 5207</code> (B)</th>
+<th align="left"><code>Fuji ClassicNeg</code> (B)</th>
+<th align="left"><code>ARRI Classic</code> (B)</th>
+<th align="left"><code>Dehancer Portra400</code> (A)</th>
+<th align="left"><code>Leica Classic</code> (A)</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td align="left"><code>1.00 / 1.00 / e0</code>（默认）</td>
+<td align="left"><code>66.6</code> / <code>14.97%</code> / <code>.344</code> / <code>0%</code></td>
+<td align="left"><code>71.8</code> / <code>14.63%</code> / <code>.335</code> / <code>0%</code></td>
+<td align="left"><code>58.6</code> / <code>14.12%</code> / <code>.354</code> / <code>0%</code></td>
+<td align="left"><code>59.4</code> / <code>11.58%</code> / <code>.347</code> / <code>0%</code></td>
+<td align="left"><code>67.2</code> / <code>9.12%</code> / <code>.357</code> / <code>1.06%</code></td>
+</tr>
+<tr>
+<td align="left"><code>0.35 / 0.70 / e0</code>（旧版）</td>
+<td align="left"><code>60.3</code> / <code>8.37%</code> / <code>.340</code> / <code>0%</code></td>
+<td align="left"><code>66.1</code> / <code>7.94%</code> / <code>.329</code> / <code>0%</code></td>
+<td align="left"><code>51.8</code> / <code>7.50%</code> / <code>.348</code> / <code>0%</code></td>
+<td align="left"><code>51.0</code> / <code>5.41%</code> / <code>.339</code> / <code>0%</code></td>
+<td align="left"><code>59.5</code> / <code>3.40%</code> / <code>.351</code> / <code>1.04%</code></td>
+</tr>
+<tr>
+<td align="left"><code>0.70 / 0.95 / e0</code>（前版）</td>
+<td align="left"><code>62.9</code> / <code>10.21%</code> / <code>.348</code> / <code>0%</code></td>
+<td align="left"><code>68.6</code> / <code>9.76%</code> / <code>.336</code> / <code>0%</code></td>
+<td align="left"><code>54.5</code> / <code>9.31%</code> / <code>.358</code> / <code>0%</code></td>
+<td align="left"><code>55.8</code> / <code>6.99%</code> / <code>.348</code> / <code>0%</code></td>
+<td align="left"><code>62.2</code> / <code>4.85%</code> / <code>.360</code> / <code>1.05%</code></td>
+</tr>
+<tr>
+<td align="left"><code>0.75 / 0.95 / e0</code></td>
+<td align="left"><code>63.6</code> / <code>11.02%</code> / <code>.347</code> / <code>0%</code></td>
+<td align="left"><code>69.2</code> / <code>10.58%</code> / <code>.336</code> / <code>0%</code></td>
+<td align="left"><code>55.2</code> / <code>10.11%</code> / <code>.357</code> / <code>0%</code></td>
+<td align="left"><code>56.3</code> / <code>7.67%</code> / <code>.347</code> / <code>0%</code></td>
+<td align="left"><code>63.1</code> / <code>5.43%</code> / <code>.359</code> / <code>1.05%</code></td>
+</tr>
+<tr>
+<td align="left"><strong><code>B3: 0.35 / 0.50 / +0.35</code></strong></td>
+<td align="left"><strong><code>63.1</code> / <code>8.57%</code> / <code>.331</code> / <code>0%</code></strong></td>
+<td align="left"><strong><code>68.7</code> / <code>8.21%</code> / <code>.320</code> / <code>0%</code></strong></td>
+<td align="left"><strong><code>54.7</code> / <code>7.69%</code> / <code>.341</code> / <code>0%</code></strong></td>
+<td align="left"><strong><code>55.9</code> / <code>5.59%</code> / <code>.330</code> / <code>0%</code></strong></td>
+<td align="left"><strong><code>62.5</code> / <code>3.49%</code> / <code>.343</code> / <code>1.08%</code></strong></td>
+</tr>
+<tr>
+<td align="left"><code>B4: 0.45 / 0.55 / +0.30</code></td>
+<td align="left"><code>63.6</code> / <code>9.48%</code> / <code>.332</code> / <code>0%</code></td>
+<td align="left"><code>69.2</code> / <code>9.05%</code> / <code>.321</code> / <code>0%</code></td>
+<td align="left"><code>55.4</code> / <code>8.52%</code> / <code>.342</code> / <code>0%</code></td>
+<td align="left"><code>56.0</code> / <code>6.28%</code> / <code>.332</code> / <code>0%</code></td>
+<td align="left"><code>63.2</code> / <code>4.07%</code> / <code>.344</code> / <code>1.07%</code></td>
+</tr>
+<tr>
+<td align="left"><code>B2: 0.35 / 0.40 / +0.45</code></td>
+<td align="left"><code>64.5</code> / <code>9.48%</code> / <code>.323</code> / <code>0.14%</code></td>
+<td align="left"><code>70.0</code> / <code>9.02%</code> / <code>.312</code> / <code>0.08%</code></td>
+<td align="left"><code>56.3</code> / <code>8.50%</code> / <code>.333</code> / <code>0%</code></td>
+<td align="left"><code>57.3</code> / <code>6.27%</code> / <code>.324</code> / <code>0%</code></td>
+<td align="left"><code>64.3</code> / <code>4.04%</code> / <code>.335</code> / <code>1.10%</code></td>
+</tr>
+<tr>
+<td align="left"><code>C1: 0.00 / 0.00 / +0.90</code></td>
+<td align="left"><code>70.2</code> / <code>15.44%</code> / <code>.282</code> / <code>0.83%</code></td>
+<td align="left"><code>75.1</code> / <code>14.51%</code> / <code>.274</code> / <code>0.36%</code></td>
+<td align="left"><code>62.7</code> / <code>13.44%</code> / <code>.288</code> / <code>0%</code></td>
+<td align="left"><code>64.1</code> / <code>9.74%</code> / <code>.288</code> / <code>0%</code></td>
+<td align="left"><code>72.2</code> / <code>6.87%</code> / <code>.292</code> / <code>1.29%</code></td>
+</tr>
+</tbody>
+</table>
+<h3 id="43-逐场景稳定性检验genesis-5207">4.3 逐场景稳定性检验（<code>Genesis 5207</code>）</h3>
+<p>每格格式为：<code>P50</code> / <code>P95-P25</code> / <code>L* > 98%</code> / <code>Loc/Mac</code>。</p>
+<table>
+<thead>
+<tr>
+<th align="left">样本</th>
+<th align="left"><code>0.75 / 0.95 / e0</code></th>
+<th align="left"><strong><code>B3 (0.35 / 0.50 / +0.35)</code></strong></th>
+<th align="left"><code>B2 (0.35 / 0.40 / +0.45)</code></th>
+<th align="left"><code>C1 (0.00 / 0.00 / +0.90)</code></th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td align="left"><code>S01</code>（室内弱光）</td>
+<td align="left"><code>47.0 / 58.5 / 0.00% / .508</code></td>
+<td align="left"><strong><code>46.7 / 56.3 / 0.00% / .497</code></strong></td>
+<td align="left"><code>45.6 / 57.5 / 0.14% / .493</code></td>
+<td align="left"><code>43.4 / 59.5 / 0.44% / .470</code></td>
+</tr>
+<tr>
+<td align="left"><code>S02</code>（地铁侧颜）</td>
+<td align="left"><code>19.4 / 69.5 / 0.00% / .308</code></td>
+<td align="left"><strong><code>19.1 / 68.2 / 0.00% / .295</code></strong></td>
+<td align="left"><code>17.3 / 69.5 / 0.00% / .286</code></td>
+<td align="left"><code>10.9 / 74.4 / 0.00% / .244</code></td>
+</tr>
+<tr>
+<td align="left"><code>S03</code>（地铁人像）</td>
+<td align="left"><code>25.3 / 68.5 / 0.00% / .358</code></td>
+<td align="left"><strong><code>23.8 / 67.4 / 0.00% / .340</code></strong></td>
+<td align="left"><code>21.4 / 68.9 / 0.00% / .330</code></td>
+<td align="left"><code>12.1 / 74.8 / 0.83% / .279</code></td>
+</tr>
+<tr>
+<td align="left"><code>S04</code>（10 档逆光）</td>
+<td align="left"><code>47.6 / 77.1 / 0.00% / .333</code></td>
+<td align="left"><strong><code>43.3 / 78.7 / 0.00% / .312</code></strong></td>
+<td align="left"><code>40.7 / 79.7 / 0.00% / .304</code></td>
+<td align="left"><code>24.7 / 83.8 / 0.00% / .254</code></td>
+</tr>
+<tr>
+<td align="left"><code>S05</code>（强光高楼）</td>
+<td align="left"><code>30.3 / 58.6 / 0.00% / .243</code></td>
+<td align="left"><strong><code>26.8 / 59.8 / 0.00% / .224</code></strong></td>
+<td align="left"><code>24.2 / 61.8 / 0.00% / .216</code></td>
+<td align="left"><code>11.7 / 71.7 / 0.00% / .170</code></td>
+</tr>
+<tr>
+<td align="left"><code>S06</code>（强光单车）</td>
+<td align="left"><code>44.1 / 57.9 / 0.00% / .418</code></td>
+<td align="left"><strong><code>41.6 / 56.4 / 0.00% / .402</code></strong></td>
+<td align="left"><code>39.5 / 57.9 / 0.00% / .394</code></td>
+<td align="left"><code>30.8 / 63.1 / 0.00% / .349</code></td>
+</tr>
+<tr>
+<td align="left"><code>S07</code>（蓝天街景）</td>
+<td align="left"><code>44.9 / 54.8 / 0.00% / .261</code></td>
+<td align="left"><strong><code>41.7 / 54.8 / 0.00% / .247</code></strong></td>
+<td align="left"><code>39.5 / 56.4 / 0.00% / .241</code></td>
+<td align="left"><code>29.5 / 63.9 / 0.00% / .206</code></td>
+</tr>
+</tbody>
+</table>
+<p>从图 1 与三张实测表可以看出，<code>B3</code>（<code>0.35 / 0.50 / +0.35 EV</code>）处在所有维度的帕累托拐点上：</p>
+<ul>
+<li>相比扁平旧版 <code>0.35 / 0.70</code>，<code>EffGam</code> 从 <code>0.696</code> 回升至 <code>0.753</code>，5 个 LUT 的影调张力 <code>P95 - P25</code> 全面追平甚至略高于 <code>0.70 / 0.95</code>；</li>
+<li>相比默认 <code>1.0 / 1.0</code>，<code>SpatialWarpEV</code> 下降 <strong>39%</strong>（<code>0.240 -> 0.147 EV</code>），<code>EDRMax</code> 提升 <strong>+61%</strong>（<code>1.94x -> 3.12x</code>），Track B 与 Dehancer 在全部 7 组场景中均实现 <code>0.00%</code> 高光硬裁（而 <code>B2</code> 在 <code>S01</code> 开始出现 <code>0.14%</code> 硬裁）；</li>
+<li>深暗部死黑率较 <code>1.0 / 1.0</code> 削减 <strong>43%–52%</strong>，同时避免 <code>C1</code> 在强光逆光场景中灰塌陷的问题；</li>
+<li>Pre-LUT 彩度收敛在 <code>22.0</code>，把发色主导权完整交还给下游胶片 LUT。</li>
+</ul>
+<hr>
+<h2 id="5-13-场景扩展验证与三级意图分级落地">5. 13 场景扩展验证与三级意图分级落地</h2>
+<p>首轮 7 组样本最低光照停留在 <code>EV100 = 4.7</code>（室内弱光），尚未覆盖高 ISO 真夜景、饱和色相恒定性压力测试以及无滤镜直出场景。第二轮将评测集扩充至 <strong>13 组 48 MP ProRAW（<code>EV100 = 1.96–15.04</code>）</strong>，新增 6 组边界样本：</p>
+<ul>
+<li><code>S08</code>：真夜景天际线（<code>EV100 = 1.96</code>，ISO 1250）</li>
+<li><code>S09</code>：蓝调夜景路灯（<code>EV100 = 4.02</code>）</li>
+<li><code>S10</code>：人像肤色 + 高饱和大红马甲（<code>EV100 = 5.06</code>）</li>
+<li><code>S11</code>：地铁拥挤人群（<code>EV100 = 6.23</code>）</li>
+<li><code>S12</code>：MUJI 全光谱彩色笔架（<code>EV100 = 9.34</code>）</li>
+<li><code>S13</code>：正午极限硬光商铺（<code>EV100 = 15.04</code>）</li>
+</ul>
+<p>同时新增两项诊断指标：<strong>饱和色相偏移（<code>HueDeg</code>）<strong>与</strong>暗部高频噪点（<code>ShNois</code>）</strong>。</p>
+<figure class="prose-figure"><picture><source srcset="/images/blog/proraw_fig2_night_adapt_and_13scene.webp" type="image/webp"><img src="/images/blog/proraw_fig2_night_adapt_and_13scene.png" alt="图 2：13 场景扩展验证：B3-NightAdapt 的 C1 平滑过渡曲线与饱和色相偏移及暗部高频噪点对比" loading="lazy" decoding="async" width="2800" height="1240"></picture><figcaption>图 2：13 场景扩展验证：B3-NightAdapt 的 C1 平滑过渡曲线与饱和色相偏移及暗部高频噪点对比</figcaption></figure>
+<table>
+<thead>
+<tr>
+<th align="left">13 场景 Pre-LUT 均值</th>
+<th align="right"><code>EffGam</code></th>
+<th align="right"><code>MidEV</code></th>
+<th align="right"><code>WarpEV</code></th>
+<th align="right"><code>EDRMax</code></th>
+<th align="right"><code>P05 / P50 / P95</code></th>
+<th align="right"><code>Loc/Mac</code></th>
+<th align="right"><code>P90 C*</code></th>
+<th align="right"><code>HueDeg</code></th>
+<th align="right"><code>ShNois</code></th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td align="left"><code>Default (1.00/1.00/e0)</code></td>
+<td align="right"><code>0.919</code></td>
+<td align="right"><code>+1.10</code></td>
+<td align="right"><code>0.222</code></td>
+<td align="right"><code>2.13x</code></td>
+<td align="right"><code>4.8 / 39.0 / 78.4</code></td>
+<td align="right"><code>0.380</code></td>
+<td align="right"><code>27.5</code></td>
+<td align="right"><code>2.22°</code></td>
+<td align="right"><code>6.426</code></td>
+</tr>
+<tr>
+<td align="left"><code>B3 (0.35/0.50/+0.35)</code></td>
+<td align="right"><code>0.835</code></td>
+<td align="right"><code>+1.07</code></td>
+<td align="right"><code>0.128</code></td>
+<td align="right"><code>4.08x</code></td>
+<td align="right"><code>11.2 / 39.7 / 77.0</code></td>
+<td align="right"><code>0.366</code></td>
+<td align="right"><code>22.8</code></td>
+<td align="right"><code>0.81°</code></td>
+<td align="right"><code>4.979</code></td>
+</tr>
+<tr>
+<td align="left"><strong><code>B3-NightAdapt</code></strong></td>
+<td align="right"><code>0.836</code></td>
+<td align="right"><code>+1.03</code></td>
+<td align="right"><strong><code>0.126</code></strong></td>
+<td align="right"><strong><code>4.14x</code></strong></td>
+<td align="right"><code>11.1 / 39.4 / 76.4</code></td>
+<td align="right"><code>0.366</code></td>
+<td align="right"><code>22.7</code></td>
+<td align="right"><strong><code>0.81°</code></strong></td>
+<td align="right"><strong><code>4.949</code></strong></td>
+</tr>
+<tr>
+<td align="left"><strong><code>Leica (0.55/0.55/+0.30)</code></strong></td>
+<td align="right"><code>0.876</code></td>
+<td align="right"><code>+1.00</code></td>
+<td align="right"><code>0.144</code></td>
+<td align="right"><code>3.69x</code></td>
+<td align="right"><code>9.1 / 38.2 / 76.4</code></td>
+<td align="right"><code>0.367</code></td>
+<td align="right"><code>23.7</code></td>
+<td align="right"><code>1.28°</code></td>
+<td align="right"><code>5.047</code></td>
+</tr>
+<tr>
+<td align="left"><strong><code>NoLUT-B (0.85/0.65/+0.25)</code></strong></td>
+<td align="right"><code>0.945</code></td>
+<td align="right"><code>+0.90</code></td>
+<td align="right"><code>0.179</code></td>
+<td align="right"><code>3.09x</code></td>
+<td align="right"><code>5.3 / 36.0 / 75.6</code></td>
+<td align="right"><code>0.370</code></td>
+<td align="right"><code>25.4</code></td>
+<td align="right"><code>1.98°</code></td>
+<td align="right"><code>5.405</code></td>
+</tr>
+</tbody>
+</table>
+<p>扩展实验揭示了三项必须靠分级策略才能同时解决的现象：</p>
+<ol>
+<li><strong>高饱和色相恒定性优势明确</strong>：在人像 + 大红马甲（<code>S10</code>）上，<code>Default</code> 产生 <strong>3.92°</strong> 色相漂移，而 <code>B3</code> 仅 <strong>1.08°</strong>（降幅 72%）；在 MUJI 全光谱彩色笔架（<code>S12</code>）上，<code>Default</code> 偏移 <code>2.13°</code>，<code>B3</code> 仅 <code>0.87°</code>。13 场景均值从 <code>2.22°</code> 降至 <code>0.81°</code>（-64%）。</li>
+<li><strong>真夜景需要 <code>EV100</code> 自适应收敛（<code>B3-NightAdapt</code>）</strong>：在 <code>S08</code>（<code>EV100 = 1.96</code>, ISO 1250）上，固定 <code>B3</code> 的 <code>+0.35 EV</code> 线性增益会把中灰推高至 <code>+0.61 EV</code>，使深邃夜空云层提灰。经 <code>EV100 ∈ [1.5, 5.0]</code> 的 <math xmlns="http://www.w3.org/1998/Math/MathML"><msup><mi>C</mi><mn>1</mn></msup></math> 三次 Hermite smoothstep 收敛至 <code>ltm = 0.35, exp = +0.10 EV</code> 后，<code>S08</code> 的 <code>MidEV</code> 精准回到 <code>+0.24 EV</code>（贴合系统夜景意图），<code>WarpEV</code> 降至 <code>0.052</code>，<code>ShNois</code> 再降 10%（<code>3.268 -> 2.931</code>），且 <code>EV100 >= 5.0</code> 的全部白天与室内场景维持与原 <code>B3</code> 零差异。</li>
+<li><strong>显示叠加 LUT 与无滤镜直出必须解耦</strong>：
+<ul>
+<li>无滤镜直出（<code>simulation == nil</code>）缺少下游胶片 S 曲线承接，若沿用 <code>B3</code> 会出现黑位偏灰（<code>P05 = 11.2</code>）的负片观感。改用 <strong><code>NoLUT-B</code>（<code>0.85 / 0.65 / +0.25 EV</code>）</strong> 后，黑位回落至扎实的 <code>P05 = 5.3</code>，同时仍比 <code>Default</code> 减少 <strong>19%</strong> 空间 HDR 扭曲（<code>0.222 -> 0.179</code>）和 <strong>16%</strong> 暗部噪点（<code>6.426 -> 5.405</code>）。</li>
+<li>显示叠加类 LUT（Leica LUX，原型 III，<math xmlns="http://www.w3.org/1998/Math/MathML"><mrow><mi>γ</mi><mo>≈</mo><mn>0.93</mn><mtext>–</mtext><mn>1.13</mn></mrow></math>）改用 <strong><code>0.55 / 0.55 / +0.30 EV</code></strong>，将黑位从 <code>8.2</code> 收紧至 <code>6.5</code>，同时深暗死黑率仅 <code>6.52%</code>，不到系统默认 <code>12.19%</code> 的一半。</li>
+</ul>
+</li>
+</ol>
+<p>最终生产路由与平滑调度代码固化在无 UI 依赖的核心数学包中：</p>
+<pre class="astro-code astro-code-themes github-light-default github-dark-default" style="background-color:#ffffff;--shiki-dark-bg:#0d1117;color:#1f2328;--shiki-dark:#e6edf3; overflow-x: auto;" tabindex="0" data-language="swift"><code><span class="line"><span style="color:#6E7781;--shiki-dark:#8B949E">// Packages/EspressoCore/Sources/EspressoColor/Color/SceneRadiometryMath.swift</span></span>
+<span class="line"><span style="color:#CF222E;--shiki-dark:#FF7B72">public</span><span style="color:#CF222E;--shiki-dark:#FF7B72"> static</span><span style="color:#CF222E;--shiki-dark:#FF7B72"> func</span><span style="color:#8250DF;--shiki-dark:#D2A8FF"> resolveProRawToneParameters</span><span style="color:#1F2328;--shiki-dark:#E6EDF3">(</span></span>
+<span class="line"><span style="color:#8250DF;--shiki-dark:#D2A8FF">    intent</span><span style="color:#1F2328;--shiki-dark:#E6EDF3">: ProRawToneIntent,</span></span>
+<span class="line"><span style="color:#8250DF;--shiki-dark:#D2A8FF">    sceneEV100</span><span style="color:#1F2328;--shiki-dark:#E6EDF3">: </span><span style="color:#0550AE;--shiki-dark:#79C0FF">Float</span><span style="color:#CF222E;--shiki-dark:#FF7B72">?</span></span>
+<span class="line"><span style="color:#1F2328;--shiki-dark:#E6EDF3">) </span><span style="color:#CF222E;--shiki-dark:#FF7B72">-></span><span style="color:#1F2328;--shiki-dark:#E6EDF3"> ProRawToneParameters {</span></span>
+<span class="line"><span style="color:#CF222E;--shiki-dark:#FF7B72">    switch</span><span style="color:#1F2328;--shiki-dark:#E6EDF3"> intent {</span></span>
+<span class="line"><span style="color:#CF222E;--shiki-dark:#FF7B72">    case</span><span style="color:#1F2328;--shiki-dark:#E6EDF3"> .unfiltered</span><span style="color:#CF222E;--shiki-dark:#FF7B72">:</span></span>
+<span class="line"><span style="color:#CF222E;--shiki-dark:#FF7B72">        return</span><span style="color:#0550AE;--shiki-dark:#79C0FF"> ProRawToneParameters</span><span style="color:#1F2328;--shiki-dark:#E6EDF3">(</span></span>
+<span class="line"><span style="color:#0550AE;--shiki-dark:#79C0FF">            boostAmount</span><span style="color:#1F2328;--shiki-dark:#E6EDF3">: </span><span style="color:#0550AE;--shiki-dark:#79C0FF">0.85</span><span style="color:#1F2328;--shiki-dark:#E6EDF3">,</span></span>
+<span class="line"><span style="color:#0550AE;--shiki-dark:#79C0FF">            localToneMapAmount</span><span style="color:#1F2328;--shiki-dark:#E6EDF3">: </span><span style="color:#0550AE;--shiki-dark:#79C0FF">0.65</span><span style="color:#1F2328;--shiki-dark:#E6EDF3">,</span></span>
+<span class="line"><span style="color:#0550AE;--shiki-dark:#79C0FF">            exposureEV</span><span style="color:#1F2328;--shiki-dark:#E6EDF3">: </span><span style="color:#0550AE;--shiki-dark:#79C0FF">0.25</span></span>
+<span class="line"><span style="color:#1F2328;--shiki-dark:#E6EDF3">        )</span></span>
+<span class="line"><span style="color:#CF222E;--shiki-dark:#FF7B72">    case</span><span style="color:#1F2328;--shiki-dark:#E6EDF3"> .displayOverlay</span><span style="color:#CF222E;--shiki-dark:#FF7B72">:</span></span>
+<span class="line"><span style="color:#CF222E;--shiki-dark:#FF7B72">        return</span><span style="color:#0550AE;--shiki-dark:#79C0FF"> ProRawToneParameters</span><span style="color:#1F2328;--shiki-dark:#E6EDF3">(</span></span>
+<span class="line"><span style="color:#0550AE;--shiki-dark:#79C0FF">            boostAmount</span><span style="color:#1F2328;--shiki-dark:#E6EDF3">: </span><span style="color:#0550AE;--shiki-dark:#79C0FF">0.55</span><span style="color:#1F2328;--shiki-dark:#E6EDF3">,</span></span>
+<span class="line"><span style="color:#0550AE;--shiki-dark:#79C0FF">            localToneMapAmount</span><span style="color:#1F2328;--shiki-dark:#E6EDF3">: </span><span style="color:#0550AE;--shiki-dark:#79C0FF">0.55</span><span style="color:#1F2328;--shiki-dark:#E6EDF3">,</span></span>
+<span class="line"><span style="color:#0550AE;--shiki-dark:#79C0FF">            exposureEV</span><span style="color:#1F2328;--shiki-dark:#E6EDF3">: </span><span style="color:#0550AE;--shiki-dark:#79C0FF">0.30</span></span>
+<span class="line"><span style="color:#1F2328;--shiki-dark:#E6EDF3">        )</span></span>
+<span class="line"><span style="color:#CF222E;--shiki-dark:#FF7B72">    case</span><span style="color:#1F2328;--shiki-dark:#E6EDF3"> .filmSimulation</span><span style="color:#CF222E;--shiki-dark:#FF7B72">:</span></span>
+<span class="line"><span style="color:#CF222E;--shiki-dark:#FF7B72">        guard</span><span style="color:#CF222E;--shiki-dark:#FF7B72"> let</span><span style="color:#1F2328;--shiki-dark:#E6EDF3"> ev </span><span style="color:#CF222E;--shiki-dark:#FF7B72">=</span><span style="color:#1F2328;--shiki-dark:#E6EDF3"> sceneEV100, ev.</span><span style="color:#0550AE;--shiki-dark:#79C0FF">isFinite</span><span style="color:#CF222E;--shiki-dark:#FF7B72"> else</span><span style="color:#1F2328;--shiki-dark:#E6EDF3"> {</span></span>
+<span class="line"><span style="color:#CF222E;--shiki-dark:#FF7B72">            return</span><span style="color:#0550AE;--shiki-dark:#79C0FF"> ProRawToneParameters</span><span style="color:#1F2328;--shiki-dark:#E6EDF3">(</span></span>
+<span class="line"><span style="color:#0550AE;--shiki-dark:#79C0FF">                boostAmount</span><span style="color:#1F2328;--shiki-dark:#E6EDF3">: </span><span style="color:#0550AE;--shiki-dark:#79C0FF">0.35</span><span style="color:#1F2328;--shiki-dark:#E6EDF3">,</span></span>
+<span class="line"><span style="color:#0550AE;--shiki-dark:#79C0FF">                localToneMapAmount</span><span style="color:#1F2328;--shiki-dark:#E6EDF3">: </span><span style="color:#0550AE;--shiki-dark:#79C0FF">0.50</span><span style="color:#1F2328;--shiki-dark:#E6EDF3">,</span></span>
+<span class="line"><span style="color:#0550AE;--shiki-dark:#79C0FF">                exposureEV</span><span style="color:#1F2328;--shiki-dark:#E6EDF3">: </span><span style="color:#0550AE;--shiki-dark:#79C0FF">0.35</span></span>
+<span class="line"><span style="color:#1F2328;--shiki-dark:#E6EDF3">            )</span></span>
+<span class="line"><span style="color:#1F2328;--shiki-dark:#E6EDF3">        }</span></span>
+<span class="line"><span style="color:#CF222E;--shiki-dark:#FF7B72">        let</span><span style="color:#1F2328;--shiki-dark:#E6EDF3"> t </span><span style="color:#CF222E;--shiki-dark:#FF7B72">=</span><span style="color:#0550AE;--shiki-dark:#79C0FF"> min</span><span style="color:#1F2328;--shiki-dark:#E6EDF3">(</span><span style="color:#0550AE;--shiki-dark:#79C0FF">max</span><span style="color:#1F2328;--shiki-dark:#E6EDF3">((ev </span><span style="color:#CF222E;--shiki-dark:#FF7B72">-</span><span style="color:#0550AE;--shiki-dark:#79C0FF"> 1.5</span><span style="color:#1F2328;--shiki-dark:#E6EDF3">) </span><span style="color:#CF222E;--shiki-dark:#FF7B72">/</span><span style="color:#0550AE;--shiki-dark:#79C0FF"> 3.5</span><span style="color:#1F2328;--shiki-dark:#E6EDF3">, </span><span style="color:#0550AE;--shiki-dark:#79C0FF">0.0</span><span style="color:#1F2328;--shiki-dark:#E6EDF3">), </span><span style="color:#0550AE;--shiki-dark:#79C0FF">1.0</span><span style="color:#1F2328;--shiki-dark:#E6EDF3">)</span></span>
+<span class="line"><span style="color:#CF222E;--shiki-dark:#FF7B72">        let</span><span style="color:#1F2328;--shiki-dark:#E6EDF3"> w </span><span style="color:#CF222E;--shiki-dark:#FF7B72">=</span><span style="color:#1F2328;--shiki-dark:#E6EDF3"> t </span><span style="color:#CF222E;--shiki-dark:#FF7B72">*</span><span style="color:#1F2328;--shiki-dark:#E6EDF3"> t </span><span style="color:#CF222E;--shiki-dark:#FF7B72">*</span><span style="color:#1F2328;--shiki-dark:#E6EDF3"> (</span><span style="color:#0550AE;--shiki-dark:#79C0FF">3.0</span><span style="color:#CF222E;--shiki-dark:#FF7B72"> -</span><span style="color:#0550AE;--shiki-dark:#79C0FF"> 2.0</span><span style="color:#CF222E;--shiki-dark:#FF7B72"> *</span><span style="color:#1F2328;--shiki-dark:#E6EDF3"> t)</span></span>
+<span class="line"><span style="color:#CF222E;--shiki-dark:#FF7B72">        let</span><span style="color:#1F2328;--shiki-dark:#E6EDF3"> ltm </span><span style="color:#CF222E;--shiki-dark:#FF7B72">=</span><span style="color:#0550AE;--shiki-dark:#79C0FF"> 0.35</span><span style="color:#CF222E;--shiki-dark:#FF7B72"> +</span><span style="color:#1F2328;--shiki-dark:#E6EDF3"> (</span><span style="color:#0550AE;--shiki-dark:#79C0FF">0.50</span><span style="color:#CF222E;--shiki-dark:#FF7B72"> -</span><span style="color:#0550AE;--shiki-dark:#79C0FF"> 0.35</span><span style="color:#1F2328;--shiki-dark:#E6EDF3">) </span><span style="color:#CF222E;--shiki-dark:#FF7B72">*</span><span style="color:#1F2328;--shiki-dark:#E6EDF3"> w</span></span>
+<span class="line"><span style="color:#CF222E;--shiki-dark:#FF7B72">        let</span><span style="color:#1F2328;--shiki-dark:#E6EDF3"> exp </span><span style="color:#CF222E;--shiki-dark:#FF7B72">=</span><span style="color:#0550AE;--shiki-dark:#79C0FF"> 0.10</span><span style="color:#CF222E;--shiki-dark:#FF7B72"> +</span><span style="color:#1F2328;--shiki-dark:#E6EDF3"> (</span><span style="color:#0550AE;--shiki-dark:#79C0FF">0.35</span><span style="color:#CF222E;--shiki-dark:#FF7B72"> -</span><span style="color:#0550AE;--shiki-dark:#79C0FF"> 0.10</span><span style="color:#1F2328;--shiki-dark:#E6EDF3">) </span><span style="color:#CF222E;--shiki-dark:#FF7B72">*</span><span style="color:#1F2328;--shiki-dark:#E6EDF3"> w</span></span>
+<span class="line"><span style="color:#CF222E;--shiki-dark:#FF7B72">        return</span><span style="color:#0550AE;--shiki-dark:#79C0FF"> ProRawToneParameters</span><span style="color:#1F2328;--shiki-dark:#E6EDF3">(</span></span>
+<span class="line"><span style="color:#0550AE;--shiki-dark:#79C0FF">            boostAmount</span><span style="color:#1F2328;--shiki-dark:#E6EDF3">: </span><span style="color:#0550AE;--shiki-dark:#79C0FF">0.35</span><span style="color:#1F2328;--shiki-dark:#E6EDF3">,</span></span>
+<span class="line"><span style="color:#0550AE;--shiki-dark:#79C0FF">            localToneMapAmount</span><span style="color:#1F2328;--shiki-dark:#E6EDF3">: ltm,</span></span>
+<span class="line"><span style="color:#0550AE;--shiki-dark:#79C0FF">            exposureEV</span><span style="color:#1F2328;--shiki-dark:#E6EDF3">: exp</span></span>
+<span class="line"><span style="color:#1F2328;--shiki-dark:#E6EDF3">        )</span></span>
+<span class="line"><span style="color:#1F2328;--shiki-dark:#E6EDF3">    }</span></span>
+<span class="line"><span style="color:#1F2328;--shiki-dark:#E6EDF3">}</span></span></code></pre>
+<p>上游策略类 <code>ProRawDevelopmentStrategy.resolveToneIntent(for:)</code> 则只需三行映射即可完成解耦：<code>nil -> .unfiltered</code>、<code>.leica -> .displayOverlay</code>，其余胶片模拟统一路由至 <code>.filmSimulation</code>。</p>
+<hr>
+<h2 id="6-工程边界与参考文献">6. 工程边界与参考文献</h2>
+<p>这套标定策略也有明确边界：</p>
+<ul>
+<li><strong>依赖 EXIF 辐射度元数据</strong>：<code>B3-NightAdapt</code> 通过 <math xmlns="http://www.w3.org/1998/Math/MathML"><mrow><mi>E</mi><msub><mi>V</mi><mn>100</mn></msub><mo>=</mo><msub><mi mathvariant="normal">log</mi><mn>2</mn></msub><mo>(</mo><msup><mi>N</mi><mn>2</mn></msup><mo>/</mo><mi>t</mi><mo>)</mo><mo>-</mo><msub><mi mathvariant="normal">log</mi><mn>2</mn></msub><mo>(</mo><mtext>ISO</mtext><mo>/</mo><mn>100</mn><mo>)</mo></mrow></math> 判定夜景，当外部导入 DNG 缺失光圈、快门或 ISO 任一字段时，代码安全回落至固定 <code>B3</code>（<code>0.35 / 0.50 / +0.35 EV</code>）。</li>
+<li><strong>单帧 Bayer RAW 不共享此套参数</strong>：单帧 Bayer CFA RAW 不支持 <code>ProfileGainTableMap</code>（<code>isLocalToneMapSupported == false</code>），由独立的 <code>NativeBayerRawDevelopmentStrategy</code> 管理其噪声感知 <code>boost</code>（<code>0.12–0.25</code>）与暗部趾部偏置，不混用 ProRAW 的三级表。</li>
+<li><strong>不向 <code>CIRAWFilter.exposure</code> 注入用户 <code>ExposureBiasValue</code></strong>：硬件 AE 拍摄时已将曝光补偿落实在物理快门与 ISO 上，解码端若重复叠加会造成二次曝光偏移。</li>
+</ul>
+<h3 id="参考文献与标准">参考文献与标准</h3>
+<ol>
+<li><strong>Apple Inc. (WWDC21 Session 10160)</strong> — <em>Capture and process ProRAW images</em>：ProRAW Linear DNG 架构、<code>BaselineExposure</code> 中灰锚定与 <code>CIRAWFilter</code> 线性提取规范。</li>
+<li><strong>Apple Developer Documentation</strong> — <a href="https://developer.apple.com/documentation/coreimage/cirawfilter"><code>CIRAWFilter</code></a>（<code>boostAmount</code>、<code>localToneMapAmount</code>、<code>extendedDynamicRangeAmount</code>、<code>isGamutMappingEnabled</code>）。</li>
+<li><strong>Adobe Inc.</strong> — <em>Digital Negative (DNG) Specification v1.6 (<code>ProfileGainTableMap</code>) &#x26; v1.7 / 1.7.1 (<code>ProfileGainTableMap2</code>, Tag <code>52544</code>)</em>：空间分区增益表的插值与超范围值（<code>> 1.0</code>）保留规范。</li>
+<li><strong>AMPAS</strong> — <em>ACES 2.0 Output Transform</em> &#x26; Hellwig, L., &#x26; Fairchild, M. D. (2022), <em>Brightness, lightness, colorfulness, and chroma in CIECAM02 and CAM16</em>, Color Research &#x26; Application。</li>
+<li><strong>Hasinoff, S. W. et al. (ACM SIGGRAPH Asia 2016)</strong> — <em>Burst photography for high dynamic range and low-light imaging on mobile cameras</em>：移动端多帧欠曝保高光与局部/全局色调压缩耦合机制。</li>
+<li><strong>Paris, S., Hasinoff, S. W., &#x26; Kautz, J. (SIGGRAPH 2011)</strong> / <strong>Aubry, M. et al. (ACM TOG 2014)</strong> — <em>Local Laplacian Filters</em>：多尺度局部动态范围压缩的细节保留与光晕边界。</li>
+<li><strong>Yeganeh, H., &#x26; Wang, Z. (IEEE TIP 2013)</strong> — <em>Objective Quality Assessment of Tone-Mapped Images (TMQI)</em>：色调映射结构保真与自然度客观评价框架。</li>
+</ol>
+<hr>
+<h2 id="常见问题faq">常见问题（FAQ）</h2>
+<h3 id="为什么把-cirawfilter-默认的-boost10ltm10-直接送入胶片-3d-lut-会导致画面发闷和死黑">为什么把 CIRAWFilter 默认的 boost=1.0、ltm=1.0 直接送入胶片 3D LUT 会导致画面发闷和死黑？</h3>
+<p>默认配置面向即拍即用的 Smart HDR 观感，会在进 LUT 前施加 100% <code>ProfileGainTableMap</code> 局部提亮与全局显示级 S 曲线。实测在 7 组 48 MP ProRAW 样本上，该配置使 Pre-LUT 线性高光余量 <code>EDRMax</code> 压缩至 1.94x、空间扭曲 <code>SpatialWarpEV</code> 达 0.240 EV、高分位彩度 <code>P90 C*</code> 被硬推至 27.2；叠加内置 S 曲线的胶片 LUT 后触发双重压缩，<code>Genesis 5207</code> 与 <code>Fuji ClassicNeg</code> 的深暗死黑率（<math xmlns="http://www.w3.org/1998/Math/MathML"><mrow><msup><mi>L</mi><mo>*</mo></msup><mo>&#x3C;</mo><mn>5</mn></mrow></math>）分别达到 14.97% 与 14.63%。</p>
+<h3 id="降低-localtonemapamount-后画面变暗变平怎么办为什么不能锁死-exposure0">降低 localToneMapAmount 后画面变暗、变平怎么办？为什么不能锁死 exposure=0？</h3>
+<p>Apple ProRAW 拍摄时会主动欠曝约 1.0 至 1.5 EV 以保护高光，再依赖局部增益表提亮中灰。如果锁死 <code>exposure=0</code> 仅调低 <code>boost</code>（如 <code>0.35 / 0.70</code>），有效伽马会跌至 0.696，抵消胶片 LUT 反差；同步拉高 <code>boost</code> 与 <code>ltm</code>（<code>0.75 / 0.95</code>）又会回到空间拍平与高光腰斩的死循环。破局做法是用纯线性标量曝光（<code>exposure = +0.35 EV</code>）补偿降 <code>ltm</code>（0.95 降至 0.50）减少的中灰亮度，零空间扭曲地恢复反差与 EDR 余量。</p>
+<h3 id="b3-nightadapt-为什么要按场景-ev100-在-15-50-区间做平滑收敛">B3-NightAdapt 为什么要按场景 EV100 在 [1.5, 5.0] 区间做平滑收敛？</h3>
+<p>在 <code>EV100 = 1.96</code>（ISO 1250）的真实夜景天际线上，固定 <code>B3</code>（<code>0.35 / 0.50 / +0.35 EV</code>）会把中灰增益推高至 +0.61 EV，导致夜空云层发灰并放大暗部噪点。在 <code>EV100 ∈ [1.5, 5.0]</code> 引入 <math xmlns="http://www.w3.org/1998/Math/MathML"><msup><mi>C</mi><mn>1</mn></msup></math> 连续 Hermite smoothstep 将 <code>ltm</code> 收敛至 0.35、<code>exposure</code> 收敛至 +0.10 EV 后，夜景中灰回到 +0.24 EV、空间扭曲降至 0.052 EV、暗部高频噪点 <code>ShNois</code> 再降 10%，同时白天与常规室内（<code>EV100 >= 5.0</code>）保持与 <code>B3</code> 完全一致。</p>
+<h3 id="为什么-espresso-要把-proraw-显影参数拆分为胶片模拟显示叠加-lut-与无滤镜直出三级策略">为什么 Espresso 要把 ProRAW 显影参数拆分为胶片模拟、显示叠加 LUT 与无滤镜直出三级策略？</h3>
+<p>三类下游消费者的传递曲线截然不同：ACEScct 与胶片印相 LUT 自带完整 S 曲线（<math xmlns="http://www.w3.org/1998/Math/MathML"><mrow><mi>γ</mi><mo>=</mo><mn>1.09</mn><mtext>–</mtext><mn>1.67</mn></mrow></math>），需要克制的 <code>B3-NightAdapt</code> 光学负片；Leica LUX 等显示叠加 LUT 接近线性（<math xmlns="http://www.w3.org/1998/Math/MathML"><mrow><mi>γ</mi><mo>=</mo><mn>0.93</mn><mtext>–</mtext><mn>1.13</mn></mrow></math>），需要 <code>0.55 / 0.55 / +0.30 EV</code> 补足基础黑位；无滤镜直出没有下游曲线接管反差，直接输出 <code>B3</code> 会显得黑位偏灰，因此使用 <code>NoLUT-B</code>（<code>0.85 / 0.65 / +0.25 EV</code>），在恢复扎实黑位（<code>P05 = 5.3</code>）的同时较系统默认减少 19% 空间 HDR 扭曲与 16% 暗部噪点。</p></article><!-- Prev / Next Navigation --><nav class="mt-12 pt-6 border-t border-edge grid grid-cols-1 sm:grid-cols-2 gap-4"><a href="/blog/cross-camera-metamerism-analysis/" class="p-4 rounded-lg border border-edge bg-white dark:bg-zinc-950 hover:bg-zinc-50/70 dark:hover:bg-zinc-900/40 hover:border-espresso-500 transition-colors"><span class="font-mono text-[10px] uppercase tracking-wider text-zinc-500 dark:text-zinc-400">← 上一篇</span><div class="mt-1 text-xs sm:text-sm font-semibold text-zinc-900 dark:text-zinc-100 line-clamp-2">跨相机同色异谱（Cross-Camera Metamerism）科学量化与可视化分析</div></a><a href="/blog/ppocrv6-coreml-migration/" class="p-4 rounded-lg border border-edge bg-white dark:bg-zinc-950 hover:bg-zinc-50/70 dark:hover:bg-zinc-900/40 hover:border-espresso-500 transition-colors sm:text-right"><span class="font-mono text-[10px] uppercase tracking-wider text-zinc-500 dark:text-zinc-400">下一篇 →</span><div class="mt-1 text-xs sm:text-sm font-semibold text-zinc-900 dark:text-zinc-100 line-clamp-2">PP-OCRv6 迁移至 Apple Core ML 实战：图改写、数值审计与反直觉调优</div></a></nav></div><!-- Right Rail: Sticky TOC Minimap (desktop) + Linked Project Card --><div class="p-4 sm:p-6 lg:p-7 bg-zinc-50/35 dark:bg-zinc-950"><div class="lg:sticky lg:top-20 flex flex-col gap-5 lg:max-h-[calc(100vh-6rem)]"><aside data-toc-minimap aria-label="文章目录" class="hidden lg:flex flex-col gap-3.5 min-h-0 flex-1 font-sans"><!-- Header & Live Scroll Progress --><div class="shrink-0 flex items-center justify-between border-b border-edge pb-2.5"><span class="font-mono text-[11px] font-semibold uppercase tracking-widest text-zinc-500 dark:text-zinc-400">文章目录</span><span data-toc-progress class="font-mono text-[10px] px-1.5 py-0.5 rounded border border-edge text-espresso-600 dark:text-espresso-400 tabular-nums">0%</span></div><!-- ChanhDai Signature Proportional Minimap Scale Bars --><div class="shrink-0 p-2.5 rounded-lg border border-edge bg-zinc-50/70 dark:bg-zinc-900/40" aria-hidden="true"><div class="flex items-center justify-between font-mono text-[9px] uppercase tracking-wider text-zinc-500 dark:text-zinc-400 mb-1.5"><span>章节缩略图</span><span>22 SEC</span></div><div class="flex flex-col gap-1"><a href="#核心结论tldr" data-toc-bar="核心结论tldr" title="核心结论（TL;DR）" class="group/bar flex items-center py-[1px]"><span style="width: 58%" class="block h-[2.5px] rounded-full transition-all duration-200 bg-espresso-500"></span></a><a href="#1-proraw-在双轨胶片管线中的位置" data-toc-bar="1-proraw-在双轨胶片管线中的位置" title="1. ProRAW 在双轨胶片管线中的位置" class="group/bar flex items-center py-[1px]"><span style="width: 67.2%" class="block h-[2.5px] rounded-full transition-all duration-200 bg-zinc-300 dark:bg-zinc-700 group-hover/bar:bg-zinc-500"></span></a><a href="#2-boost--10--ltm--10-的物理机制与实测缺陷" data-toc-bar="2-boost--10--ltm--10-的物理机制与实测缺陷" title="2. boost = 1.0 / ltm = 1.0 的物理机制与实测缺陷" class="group/bar flex items-center py-[1px]"><span style="width: 92%" class="block h-[2.5px] rounded-full transition-all duration-200 bg-zinc-300 dark:bg-zinc-700 group-hover/bar:bg-zinc-500"></span></a><a href="#21-ltm-与-boost-的真实物理行为" data-toc-bar="21-ltm-与-boost-的真实物理行为" title="2.1 ltm 与 boost 的真实物理行为" class="group/bar flex items-center py-[1px]"><span style="width: 55.199999999999996%" class="block h-[2.5px] rounded-full transition-all duration-200 ml-3 bg-zinc-300 dark:bg-zinc-700 group-hover/bar:bg-zinc-500"></span></a><a href="#22-默认配置送入胶片-lut-的四大实测缺陷" data-toc-bar="22-默认配置送入胶片-lut-的四大实测缺陷" title="2.2 默认配置送入胶片 LUT 的四大实测缺陷" class="group/bar flex items-center py-[1px]"><span style="width: 57.599999999999994%" class="block h-[2.5px] rounded-full transition-all duration-200 ml-3 bg-zinc-300 dark:bg-zinc-700 group-hover/bar:bg-zinc-500"></span></a><a href="#23-三个容易踩坑的中间方案" data-toc-bar="23-三个容易踩坑的中间方案" title="2.3 三个容易踩坑的中间方案" class="group/bar flex items-center py-[1px]"><span style="width: 36%" class="block h-[2.5px] rounded-full transition-all duration-200 ml-3 bg-zinc-300 dark:bg-zinc-700 group-hover/bar:bg-zinc-500"></span></a><a href="#3-四层解耦评测体系与核心量化指标" data-toc-bar="3-四层解耦评测体系与核心量化指标" title="3. 四层解耦评测体系与核心量化指标" class="group/bar flex items-center py-[1px]"><span style="width: 58%" class="block h-[2.5px] rounded-full transition-all duration-200 bg-zinc-300 dark:bg-zinc-700 group-hover/bar:bg-zinc-500"></span></a><a href="#31-客观三角参照系与跨光照样本库" data-toc-bar="31-客观三角参照系与跨光照样本库" title="3.1 客观三角参照系与跨光照样本库" class="group/bar flex items-center py-[1px]"><span style="width: 43.199999999999996%" class="block h-[2.5px] rounded-full transition-all duration-200 ml-3 bg-zinc-300 dark:bg-zinc-700 group-hover/bar:bg-zinc-500"></span></a><a href="#32-三类-lut-曲线原型普查" data-toc-bar="32-三类-lut-曲线原型普查" title="3.2 三类 LUT 曲线原型普查" class="group/bar flex items-center py-[1px]"><span style="width: 40.8%" class="block h-[2.5px] rounded-full transition-all duration-200 ml-3 bg-zinc-300 dark:bg-zinc-700 group-hover/bar:bg-zinc-500"></span></a><a href="#33-核心量化指标定义" data-toc-bar="33-核心量化指标定义" title="3.3 核心量化指标定义" class="group/bar flex items-center py-[1px]"><span style="width: 36%" class="block h-[2.5px] rounded-full transition-all duration-200 ml-3 bg-zinc-300 dark:bg-zinc-700 group-hover/bar:bg-zinc-500"></span></a><a href="#4-7-场景实测数据与帕累托最优解-b3" data-toc-bar="4-7-场景实测数据与帕累托最优解-b3" title="4. 7 场景实测数据与帕累托最优解 B3" class="group/bar flex items-center py-[1px]"><span style="width: 67.2%" class="block h-[2.5px] rounded-full transition-all duration-200 bg-zinc-300 dark:bg-zinc-700 group-hover/bar:bg-zinc-500"></span></a><a href="#41-pre-lut-线性底片横评7-场景均值" data-toc-bar="41-pre-lut-线性底片横评7-场景均值" title="4.1 Pre-LUT 线性底片横评（7 场景均值）" class="group/bar flex items-center py-[1px]"><span style="width: 62.4%" class="block h-[2.5px] rounded-full transition-all duration-200 ml-3 bg-zinc-300 dark:bg-zinc-700 group-hover/bar:bg-zinc-500"></span></a><a href="#42-post-lut-跨-5-类胶片曲线端到端表现7-场景均值" data-toc-bar="42-post-lut-跨-5-类胶片曲线端到端表现7-场景均值" title="4.2 Post-LUT 跨 5 类胶片曲线端到端表现（7 场景均值）" class="group/bar flex items-center py-[1px]"><span style="width: 68%" class="block h-[2.5px] rounded-full transition-all duration-200 ml-3 bg-zinc-300 dark:bg-zinc-700 group-hover/bar:bg-zinc-500"></span></a><a href="#43-逐场景稳定性检验genesis-5207" data-toc-bar="43-逐场景稳定性检验genesis-5207" title="4.3 逐场景稳定性检验（Genesis 5207）" class="group/bar flex items-center py-[1px]"><span style="width: 62.4%" class="block h-[2.5px] rounded-full transition-all duration-200 ml-3 bg-zinc-300 dark:bg-zinc-700 group-hover/bar:bg-zinc-500"></span></a><a href="#5-13-场景扩展验证与三级意图分级落地" data-toc-bar="5-13-场景扩展验证与三级意图分级落地" title="5. 13 场景扩展验证与三级意图分级落地" class="group/bar flex items-center py-[1px]"><span style="width: 67.2%" class="block h-[2.5px] rounded-full transition-all duration-200 bg-zinc-300 dark:bg-zinc-700 group-hover/bar:bg-zinc-500"></span></a><a href="#6-工程边界与参考文献" data-toc-bar="6-工程边界与参考文献" title="6. 工程边界与参考文献" class="group/bar flex items-center py-[1px]"><span style="width: 58%" class="block h-[2.5px] rounded-full transition-all duration-200 bg-zinc-300 dark:bg-zinc-700 group-hover/bar:bg-zinc-500"></span></a><a href="#参考文献与标准" data-toc-bar="参考文献与标准" title="参考文献与标准" class="group/bar flex items-center py-[1px]"><span style="width: 36%" class="block h-[2.5px] rounded-full transition-all duration-200 ml-3 bg-zinc-300 dark:bg-zinc-700 group-hover/bar:bg-zinc-500"></span></a><a href="#常见问题faq" data-toc-bar="常见问题faq" title="常见问题（FAQ）" class="group/bar flex items-center py-[1px]"><span style="width: 58%" class="block h-[2.5px] rounded-full transition-all duration-200 bg-zinc-300 dark:bg-zinc-700 group-hover/bar:bg-zinc-500"></span></a><a href="#为什么把-cirawfilter-默认的-boost10ltm10-直接送入胶片-3d-lut-会导致画面发闷和死黑" data-toc-bar="为什么把-cirawfilter-默认的-boost10ltm10-直接送入胶片-3d-lut-会导致画面发闷和死黑" title="为什么把 CIRAWFilter 默认的 boost=1.0、ltm=1.0 直接送入胶片 3D LUT 会导致画面发闷和死黑？" class="group/bar flex items-center py-[1px]"><span style="width: 68%" class="block h-[2.5px] rounded-full transition-all duration-200 ml-3 bg-zinc-300 dark:bg-zinc-700 group-hover/bar:bg-zinc-500"></span></a><a href="#降低-localtonemapamount-后画面变暗变平怎么办为什么不能锁死-exposure0" data-toc-bar="降低-localtonemapamount-后画面变暗变平怎么办为什么不能锁死-exposure0" title="降低 localToneMapAmount 后画面变暗、变平怎么办？为什么不能锁死 exposure=0？" class="group/bar flex items-center py-[1px]"><span style="width: 68%" class="block h-[2.5px] rounded-full transition-all duration-200 ml-3 bg-zinc-300 dark:bg-zinc-700 group-hover/bar:bg-zinc-500"></span></a><a href="#b3-nightadapt-为什么要按场景-ev100-在-15-50-区间做平滑收敛" data-toc-bar="b3-nightadapt-为什么要按场景-ev100-在-15-50-区间做平滑收敛" title="B3-NightAdapt 为什么要按场景 EV100 在 [1.5, 5.0] 区间做平滑收敛？" class="group/bar flex items-center py-[1px]"><span style="width: 68%" class="block h-[2.5px] rounded-full transition-all duration-200 ml-3 bg-zinc-300 dark:bg-zinc-700 group-hover/bar:bg-zinc-500"></span></a><a href="#为什么-espresso-要把-proraw-显影参数拆分为胶片模拟显示叠加-lut-与无滤镜直出三级策略" data-toc-bar="为什么-espresso-要把-proraw-显影参数拆分为胶片模拟显示叠加-lut-与无滤镜直出三级策略" title="为什么 Espresso 要把 ProRAW 显影参数拆分为胶片模拟、显示叠加 LUT 与无滤镜直出三级策略？" class="group/bar flex items-center py-[1px]"><span style="width: 68%" class="block h-[2.5px] rounded-full transition-all duration-200 ml-3 bg-zinc-300 dark:bg-zinc-700 group-hover/bar:bg-zinc-500"></span></a></div></div><!-- Full Textual Section Links --><nav data-toc-nav class="space-y-0.5 text-[12.5px] min-h-24 flex-1 overflow-y-auto pr-1"><a href="#核心结论tldr" data-toc-link="核心结论tldr" class="block py-1.5 border-l-2 transition-colors leading-[1.45] text-pretty pl-3 font-medium border-espresso-500 text-zinc-950 dark:text-zinc-50">核心结论（TL;DR）</a><a href="#1-proraw-在双轨胶片管线中的位置" data-toc-link="1-proraw-在双轨胶片管线中的位置" class="block py-1.5 border-l-2 transition-colors leading-[1.45] text-pretty pl-3 font-medium border-transparent text-zinc-500 dark:text-zinc-400 hover:text-zinc-900 dark:hover:text-zinc-200 hover:border-zinc-300 dark:hover:border-zinc-700">1. ProRAW 在双轨胶片管线中的位置</a><a href="#2-boost--10--ltm--10-的物理机制与实测缺陷" data-toc-link="2-boost--10--ltm--10-的物理机制与实测缺陷" class="block py-1.5 border-l-2 transition-colors leading-[1.45] text-pretty pl-3 font-medium border-transparent text-zinc-500 dark:text-zinc-400 hover:text-zinc-900 dark:hover:text-zinc-200 hover:border-zinc-300 dark:hover:border-zinc-700">2. boost = 1.0 / ltm = 1.0 的物理机制与实测缺陷</a><a href="#21-ltm-与-boost-的真实物理行为" data-toc-link="21-ltm-与-boost-的真实物理行为" class="block py-1.5 border-l-2 transition-colors leading-[1.45] text-pretty pl-5 text-[12px] border-transparent text-zinc-500 dark:text-zinc-400 hover:text-zinc-900 dark:hover:text-zinc-200 hover:border-zinc-300 dark:hover:border-zinc-700">2.1 ltm 与 boost 的真实物理行为</a><a href="#22-默认配置送入胶片-lut-的四大实测缺陷" data-toc-link="22-默认配置送入胶片-lut-的四大实测缺陷" class="block py-1.5 border-l-2 transition-colors leading-[1.45] text-pretty pl-5 text-[12px] border-transparent text-zinc-500 dark:text-zinc-400 hover:text-zinc-900 dark:hover:text-zinc-200 hover:border-zinc-300 dark:hover:border-zinc-700">2.2 默认配置送入胶片 LUT 的四大实测缺陷</a><a href="#23-三个容易踩坑的中间方案" data-toc-link="23-三个容易踩坑的中间方案" class="block py-1.5 border-l-2 transition-colors leading-[1.45] text-pretty pl-5 text-[12px] border-transparent text-zinc-500 dark:text-zinc-400 hover:text-zinc-900 dark:hover:text-zinc-200 hover:border-zinc-300 dark:hover:border-zinc-700">2.3 三个容易踩坑的中间方案</a><a href="#3-四层解耦评测体系与核心量化指标" data-toc-link="3-四层解耦评测体系与核心量化指标" class="block py-1.5 border-l-2 transition-colors leading-[1.45] text-pretty pl-3 font-medium border-transparent text-zinc-500 dark:text-zinc-400 hover:text-zinc-900 dark:hover:text-zinc-200 hover:border-zinc-300 dark:hover:border-zinc-700">3. 四层解耦评测体系与核心量化指标</a><a href="#31-客观三角参照系与跨光照样本库" data-toc-link="31-客观三角参照系与跨光照样本库" class="block py-1.5 border-l-2 transition-colors leading-[1.45] text-pretty pl-5 text-[12px] border-transparent text-zinc-500 dark:text-zinc-400 hover:text-zinc-900 dark:hover:text-zinc-200 hover:border-zinc-300 dark:hover:border-zinc-700">3.1 客观三角参照系与跨光照样本库</a><a href="#32-三类-lut-曲线原型普查" data-toc-link="32-三类-lut-曲线原型普查" class="block py-1.5 border-l-2 transition-colors leading-[1.45] text-pretty pl-5 text-[12px] border-transparent text-zinc-500 dark:text-zinc-400 hover:text-zinc-900 dark:hover:text-zinc-200 hover:border-zinc-300 dark:hover:border-zinc-700">3.2 三类 LUT 曲线原型普查</a><a href="#33-核心量化指标定义" data-toc-link="33-核心量化指标定义" class="block py-1.5 border-l-2 transition-colors leading-[1.45] text-pretty pl-5 text-[12px] border-transparent text-zinc-500 dark:text-zinc-400 hover:text-zinc-900 dark:hover:text-zinc-200 hover:border-zinc-300 dark:hover:border-zinc-700">3.3 核心量化指标定义</a><a href="#4-7-场景实测数据与帕累托最优解-b3" data-toc-link="4-7-场景实测数据与帕累托最优解-b3" class="block py-1.5 border-l-2 transition-colors leading-[1.45] text-pretty pl-3 font-medium border-transparent text-zinc-500 dark:text-zinc-400 hover:text-zinc-900 dark:hover:text-zinc-200 hover:border-zinc-300 dark:hover:border-zinc-700">4. 7 场景实测数据与帕累托最优解 B3</a><a href="#41-pre-lut-线性底片横评7-场景均值" data-toc-link="41-pre-lut-线性底片横评7-场景均值" class="block py-1.5 border-l-2 transition-colors leading-[1.45] text-pretty pl-5 text-[12px] border-transparent text-zinc-500 dark:text-zinc-400 hover:text-zinc-900 dark:hover:text-zinc-200 hover:border-zinc-300 dark:hover:border-zinc-700">4.1 Pre-LUT 线性底片横评（7 场景均值）</a><a href="#42-post-lut-跨-5-类胶片曲线端到端表现7-场景均值" data-toc-link="42-post-lut-跨-5-类胶片曲线端到端表现7-场景均值" class="block py-1.5 border-l-2 transition-colors leading-[1.45] text-pretty pl-5 text-[12px] border-transparent text-zinc-500 dark:text-zinc-400 hover:text-zinc-900 dark:hover:text-zinc-200 hover:border-zinc-300 dark:hover:border-zinc-700">4.2 Post-LUT 跨 5 类胶片曲线端到端表现（7 场景均值）</a><a href="#43-逐场景稳定性检验genesis-5207" data-toc-link="43-逐场景稳定性检验genesis-5207" class="block py-1.5 border-l-2 transition-colors leading-[1.45] text-pretty pl-5 text-[12px] border-transparent text-zinc-500 dark:text-zinc-400 hover:text-zinc-900 dark:hover:text-zinc-200 hover:border-zinc-300 dark:hover:border-zinc-700">4.3 逐场景稳定性检验（Genesis 5207）</a><a href="#5-13-场景扩展验证与三级意图分级落地" data-toc-link="5-13-场景扩展验证与三级意图分级落地" class="block py-1.5 border-l-2 transition-colors leading-[1.45] text-pretty pl-3 font-medium border-transparent text-zinc-500 dark:text-zinc-400 hover:text-zinc-900 dark:hover:text-zinc-200 hover:border-zinc-300 dark:hover:border-zinc-700">5. 13 场景扩展验证与三级意图分级落地</a><a href="#6-工程边界与参考文献" data-toc-link="6-工程边界与参考文献" class="block py-1.5 border-l-2 transition-colors leading-[1.45] text-pretty pl-3 font-medium border-transparent text-zinc-500 dark:text-zinc-400 hover:text-zinc-900 dark:hover:text-zinc-200 hover:border-zinc-300 dark:hover:border-zinc-700">6. 工程边界与参考文献</a><a href="#参考文献与标准" data-toc-link="参考文献与标准" class="block py-1.5 border-l-2 transition-colors leading-[1.45] text-pretty pl-5 text-[12px] border-transparent text-zinc-500 dark:text-zinc-400 hover:text-zinc-900 dark:hover:text-zinc-200 hover:border-zinc-300 dark:hover:border-zinc-700">参考文献与标准</a><a href="#常见问题faq" data-toc-link="常见问题faq" class="block py-1.5 border-l-2 transition-colors leading-[1.45] text-pretty pl-3 font-medium border-transparent text-zinc-500 dark:text-zinc-400 hover:text-zinc-900 dark:hover:text-zinc-200 hover:border-zinc-300 dark:hover:border-zinc-700">常见问题（FAQ）</a><a href="#为什么把-cirawfilter-默认的-boost10ltm10-直接送入胶片-3d-lut-会导致画面发闷和死黑" data-toc-link="为什么把-cirawfilter-默认的-boost10ltm10-直接送入胶片-3d-lut-会导致画面发闷和死黑" class="block py-1.5 border-l-2 transition-colors leading-[1.45] text-pretty pl-5 text-[12px] border-transparent text-zinc-500 dark:text-zinc-400 hover:text-zinc-900 dark:hover:text-zinc-200 hover:border-zinc-300 dark:hover:border-zinc-700">为什么把 CIRAWFilter 默认的 boost=1.0、ltm=1.0 直接送入胶片 3D LUT 会导致画面发闷和死黑？</a><a href="#降低-localtonemapamount-后画面变暗变平怎么办为什么不能锁死-exposure0" data-toc-link="降低-localtonemapamount-后画面变暗变平怎么办为什么不能锁死-exposure0" class="block py-1.5 border-l-2 transition-colors leading-[1.45] text-pretty pl-5 text-[12px] border-transparent text-zinc-500 dark:text-zinc-400 hover:text-zinc-900 dark:hover:text-zinc-200 hover:border-zinc-300 dark:hover:border-zinc-700">降低 localToneMapAmount 后画面变暗、变平怎么办？为什么不能锁死 exposure=0？</a><a href="#b3-nightadapt-为什么要按场景-ev100-在-15-50-区间做平滑收敛" data-toc-link="b3-nightadapt-为什么要按场景-ev100-在-15-50-区间做平滑收敛" class="block py-1.5 border-l-2 transition-colors leading-[1.45] text-pretty pl-5 text-[12px] border-transparent text-zinc-500 dark:text-zinc-400 hover:text-zinc-900 dark:hover:text-zinc-200 hover:border-zinc-300 dark:hover:border-zinc-700">B3-NightAdapt 为什么要按场景 EV100 在 [1.5, 5.0] 区间做平滑收敛？</a><a href="#为什么-espresso-要把-proraw-显影参数拆分为胶片模拟显示叠加-lut-与无滤镜直出三级策略" data-toc-link="为什么-espresso-要把-proraw-显影参数拆分为胶片模拟显示叠加-lut-与无滤镜直出三级策略" class="block py-1.5 border-l-2 transition-colors leading-[1.45] text-pretty pl-5 text-[12px] border-transparent text-zinc-500 dark:text-zinc-400 hover:text-zinc-900 dark:hover:text-zinc-200 hover:border-zinc-300 dark:hover:border-zinc-700">为什么 Espresso 要把 ProRAW 显影参数拆分为胶片模拟、显示叠加 LUT 与无滤镜直出三级策略？</a></nav></aside><div class="shrink-0 p-4 rounded-lg border border-edge bg-white dark:bg-zinc-900/40 space-y-2.5"><div class="flex items-center justify-between font-mono text-[10px] uppercase tracking-wider text-zinc-500 dark:text-zinc-400"><span>关联项目</span><span>iOS · App Store</span></div><div class="flex items-center gap-2.5"><img src="/images/apps/espresso.png" alt="Espresso — 真实色彩胶片相机" width="32" height="32" loading="lazy" class="w-8 h-8 rounded-lg border border-edge shrink-0 object-cover"><a href="/apps/espresso/" class="block text-sm font-bold text-zinc-900 dark:text-zinc-100 hover:text-espresso-500 transition-colors truncate">Espresso — 真实色彩胶片相机</a></div><p class="text-xs text-zinc-500 dark:text-zinc-400 leading-relaxed">基于 Metal 3D LUT 实时渲染与场景线性 Bayer RAW 显影的专业胶片模拟相机</p><div class="pt-1 flex items-center justify-between font-mono text-[11px]"><span class="inline-flex items-center gap-1.5 text-zinc-500"><span class="w-2 h-2 rounded-full" style="background-color: #F05138;"></span>Swift · v1.7.18</span><a href="https://apps.apple.com/cn/app/espresso-%E7%9C%9F%E5%AE%9E%E8%89%B2%E5%BD%A9%E8%83%B6%E7%89%87%E7%9B%B8%E6%9C%BA/id6802915035" target="_blank" rel="noopener noreferrer" class="text-espresso-600 dark:text-espresso-400 hover:underline">App Store ↗</a></div></div></div></div></div><div id="espresso-lightbox-modal" role="dialog" aria-modal="true" aria-hidden="true" class="fixed inset-0 z-50 hidden flex-col justify-between bg-[#070a12]/92 backdrop-blur-2xl select-none opacity-0 transition-opacity duration-200 ease-out"><!-- Top Floating Glass HUD --><header class="relative z-20 flex items-center justify-between gap-3 px-4 sm:px-6 py-3.5 border-b border-white/[0.08] bg-zinc-950/55 backdrop-blur-md"><div class="flex items-center gap-3 min-w-0"><span id="espresso-lightbox-counter" class="hidden sm:inline-flex items-center px-2 py-0.5 rounded-md bg-white/[0.07] border border-white/10 font-mono text-[11px] text-zinc-200 tabular-nums shrink-0">01 / 01</span><span id="espresso-lightbox-spec" class="font-mono text-[11px] text-espresso-400 truncate">FIG · BLUEPRINT INSPECTOR</span><span id="espresso-lightbox-dims" class="hidden md:inline-flex font-mono text-[10.5px] text-zinc-400 shrink-0 tabular-nums"></span></div><!-- Zoom & Action Toolbar --><div class="flex items-center gap-1.5 shrink-0"><div class="hidden sm:inline-flex items-center p-0.5 rounded-lg border border-white/10 bg-white/[0.05] font-mono text-[11px] text-zinc-300"><button type="button" id="espresso-lightbox-zoom-out" title="Zoom out (-)" aria-label="Zoom out" class="w-7 h-7 inline-flex items-center justify-center rounded-md hover:bg-white/10 hover:text-white transition-colors cursor-pointer">−</button><button type="button" id="espresso-lightbox-zoom-reset" title="Reset zoom (0)" class="min-w-[46px] h-7 px-2 inline-flex items-center justify-center rounded-md hover:bg-white/10 hover:text-white transition-colors cursor-pointer tabular-nums">Fit</button><button type="button" id="espresso-lightbox-zoom-in" title="Zoom in (+)" aria-label="Zoom in" class="w-7 h-7 inline-flex items-center justify-center rounded-md hover:bg-white/10 hover:text-white transition-colors cursor-pointer">+</button></div><a id="espresso-lightbox-raw" href="#" target="_blank" rel="noopener noreferrer" title="Open original image" aria-label="Open original image" class="w-8 h-8 inline-flex items-center justify-center rounded-lg border border-white/10 bg-white/[0.05] text-zinc-300 hover:bg-white/12 hover:text-white transition-colors"><svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 3h6v6"></path><path d="M10 14 21 3"></path><path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"></path></svg></a><button type="button" id="espresso-lightbox-close" title="Close (ESC)" aria-label="Close lightbox" class="inline-flex items-center gap-1.5 h-8 px-3 rounded-lg border border-white/12 bg-white/[0.07] text-zinc-100 hover:bg-white/15 font-mono text-[11px] transition-colors cursor-pointer"><svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 6 6 18"></path><path d="m6 6 12 12"></path></svg><span class="hidden sm:inline">ESC</span></button></div></header><!-- Center Stage --><div id="espresso-lightbox-stage" class="relative flex-1 min-h-0 flex items-center justify-center overflow-hidden px-4 sm:px-16 py-4"><!-- Prev Button --><button type="button" id="espresso-lightbox-prev" aria-label="Previous image" class="hidden absolute left-3 sm:left-5 z-20 w-10 h-10 rounded-full border border-white/12 bg-zinc-950/70 backdrop-blur-md text-zinc-200 hover:text-white hover:bg-zinc-900 hover:border-white/25 items-center justify-center transition-all cursor-pointer shadow-lg"><svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m15 18-6-6 6-6"></path></svg></button><!-- Image Frame --><div id="espresso-lightbox-viewport" class="relative max-w-full max-h-full flex items-center justify-center transition-transform duration-200 ease-out origin-center"><img id="espresso-lightbox-img" alt="" draggable="false" class="max-w-[92vw] sm:max-w-[84vw] max-h-[68vh] sm:max-h-[72vh] w-auto h-auto object-contain rounded-xl ring-1 ring-white/15 shadow-[0_28px_90px_-18px_rgba(0,0,0,0.85)] bg-white cursor-zoom-in transition-[opacity,transform] duration-200 ease-out"></div><!-- Next Button --><button type="button" id="espresso-lightbox-next" aria-label="Next image" class="hidden absolute right-3 sm:right-5 z-20 w-10 h-10 rounded-full border border-white/12 bg-zinc-950/70 backdrop-blur-md text-zinc-200 hover:text-white hover:bg-zinc-900 hover:border-white/25 items-center justify-center transition-all cursor-pointer shadow-lg"><svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9 18 6-6-6-6"></path></svg></button></div><!-- Bottom Caption & Filmstrip Dock --><footer class="relative z-20 px-4 sm:px-6 pb-4 pt-2.5 border-t border-white/[0.08] bg-zinc-950/60 backdrop-blur-md flex flex-col items-center gap-2.5"><p id="espresso-lightbox-caption" class="text-xs sm:text-[13px] text-zinc-200 text-center max-w-3xl leading-relaxed line-clamp-2"></p><div id="espresso-lightbox-thumbs" class="hidden items-center gap-2 overflow-x-auto max-w-full py-0.5 px-1"></div></footer></div><script type="module" src="/_astro/DaiLightbox.astro_astro_type_script_index_0_lang.B9mndA7q.js"></script></div><div class="flex-1"></div><!-- Minimalist Site Footer --><footer class="mt-[-1px] screen-line-top bg-slate-50/50 dark:bg-[#090d16] px-6 py-6"><div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4 text-xs text-zinc-500 dark:text-zinc-400"><!-- Brand & Copyright --><div class="flex flex-wrap items-center gap-2"><a href="/" class="group inline-flex items-center"><span class="inline-flex items-center gap-1.5"><svg viewBox="11.6 8.6 42 46" fill="none" aria-hidden="true" class="shrink-0 text-slate-900 dark:text-slate-100 w-3.5 h-4"><path d="M 15.4 9.6 H 21.6 A 1.4 1.4 0 0 1 23 11 V 31.2 A 2 2 0 0 0 25 33.2 H 42.4 A 10.2 10.2 0 0 1 42.4 53.6 H 15.4 A 2.8 2.8 0 0 1 12.6 50.8 V 12.4 A 2.8 2.8 0 0 1 15.4 9.6 Z" fill="currentColor"></path><path d="M 29 9.6 H 40 A 9.8 9.8 0 0 1 40 29.2 H 29 A 1.6 1.6 0 0 1 27.4 27.6 V 11.2 A 1.6 1.6 0 0 1 29 9.6 Z" class="fill-espresso-600 dark:fill-espresso-500 transition-transform duration-200 ease-out group-hover:translate-x-[1.2px] group-hover:-translate-y-[0.8px]"></path></svg><span class="inline-flex items-baseline leading-none select-none font-sans text-[13.5px] tracking-[-0.03em]"><span class="font-bold text-zinc-950 dark:text-zinc-50">bitsbytes</span><span class="font-medium text-zinc-500 dark:text-zinc-400 group-hover:text-zinc-800 dark:group-hover:text-zinc-200 transition-colors">lab</span></span></span></a><span class="text-zinc-300 dark:text-zinc-700">·</span><span>独立开发 · 技术分享</span><span class="text-zinc-300 dark:text-zinc-700">·</span><span>© 2026 MIT &amp; CC BY 4.0</span></div><!-- Related Links (GitHub, Navigation, llms.txt, RSS) --><nav aria-label="Footer" class="flex flex-wrap items-center gap-x-5 gap-y-2 font-mono text-[11.5px]"><a href="https://github.com/twn39" target="_blank" rel="noopener noreferrer" class="text-zinc-600 dark:text-zinc-400 hover:text-zinc-950 dark:hover:text-white transition-colors">github.com/twn39</a><a href="/projects/" class="text-zinc-600 dark:text-zinc-400 hover:text-zinc-950 dark:hover:text-white transition-colors font-sans text-xs">开源项目</a><a href="/closed-source/" class="text-zinc-600 dark:text-zinc-400 hover:text-zinc-950 dark:hover:text-white transition-colors font-sans text-xs">闭源项目</a><a href="/blog/" class="text-zinc-600 dark:text-zinc-400 hover:text-zinc-950 dark:hover:text-white transition-colors font-sans text-xs">技术博客</a><a href="/llms.txt" class="text-zinc-600 dark:text-zinc-400 hover:text-espresso-600 dark:hover:text-espresso-400 transition-colors">llms.txt</a><a href="/llms-full.txt" class="text-zinc-600 dark:text-zinc-400 hover:text-espresso-600 dark:hover:text-espresso-400 transition-colors">llms-full.txt</a><a href="/rss.xml" class="text-zinc-600 dark:text-zinc-400 hover:text-zinc-950 dark:hover:text-white transition-colors">RSS</a></nav></div></footer></main><!-- Global Search Command Palette --><div id="espresso-search-modal" role="dialog" aria-modal="true" aria-hidden="true" class="fixed inset-0 z-50 hidden items-start justify-center pt-[12vh] px-4 bg-zinc-950/75 backdrop-blur-xs"><div class="w-full max-w-xl rounded-xl border border-edge bg-white dark:bg-zinc-950 shadow-2xl overflow-hidden"><div class="px-4 py-3 border-b border-edge flex items-center gap-3"><span class="font-mono text-xs text-espresso-500">⌘K</span><input id="espresso-search-input" type="search" autocomplete="off" placeholder="搜索项目名称、技术文章标题或标签..." class="w-full bg-transparent text-sm text-zinc-900 dark:text-zinc-100 placeholder:text-zinc-400 focus:outline-none"><button type="button" id="espresso-search-close" class="font-mono text-[10px] px-2 py-1 rounded border border-edge text-zinc-400 hover:text-zinc-700 dark:hover:text-zinc-200 cursor-pointer shrink-0">ESC 关闭</button></div><div id="espresso-search-results" class="max-h-80 overflow-y-auto divide-y divide-edge"><a href="/projects/#pylibheif" data-search-item data-search-haystack="pylibheif 基于 nanobind 构建的高性能 libheif (heic / avif / jpeg2000) python 零拷贝绑定 python twn39/pylibheif" class="block px-4 py-3 hover:bg-zinc-50 dark:hover:bg-zinc-900/70 transition-colors"><div class="flex items-center justify-between gap-2"><span class="text-xs sm:text-sm font-medium text-zinc-900 dark:text-zinc-100 truncate">pylibheif</span><span class="font-mono text-[10px] px-1.5 py-0.5 rounded border border-zinc-200 dark:border-zinc-800 text-zinc-400 shrink-0">开源仓库</span></div><p class="mt-0.5 text-xs text-zinc-500 dark:text-zinc-400 truncate">基于 nanobind 构建的高性能 libheif (HEIC / AVIF / JPEG2000) Python 零拷贝绑定</p></a><a href="/projects/#pyopenxlsx" data-search-item data-search-haystack="pyopenxlsx 基于 openxlsx-nx c++ 内核的高吞吐 python excel (.xlsx) 读写引擎 python twn39/pyopenxlsx" class="block px-4 py-3 hover:bg-zinc-50 dark:hover:bg-zinc-900/70 transition-colors"><div class="flex items-center justify-between gap-2"><span class="text-xs sm:text-sm font-medium text-zinc-900 dark:text-zinc-100 truncate">pyopenxlsx</span><span class="font-mono text-[10px] px-1.5 py-0.5 rounded border border-zinc-200 dark:border-zinc-800 text-zinc-400 shrink-0">开源仓库</span></div><p class="mt-0.5 text-xs text-zinc-500 dark:text-zinc-400 truncate">基于 OpenXLSX-NX C++ 内核的高吞吐 Python Excel (.xlsx) 读写引擎</p></a><a href="/projects/#codegraph-gen" data-search-item data-search-haystack="codegraph-gen 面向 claude code / codex 等编码 agent 的多语言静态代码知识图谱编译器 python twn39/codegraph-gen" class="block px-4 py-3 hover:bg-zinc-50 dark:hover:bg-zinc-900/70 transition-colors"><div class="flex items-center justify-between gap-2"><span class="text-xs sm:text-sm font-medium text-zinc-900 dark:text-zinc-100 truncate">codegraph-gen</span><span class="font-mono text-[10px] px-1.5 py-0.5 rounded border border-zinc-200 dark:border-zinc-800 text-zinc-400 shrink-0">开源仓库</span></div><p class="mt-0.5 text-xs text-zinc-500 dark:text-zinc-400 truncate">面向 Claude Code / Codex 等编码 Agent 的多语言静态代码知识图谱编译器</p></a><a href="/projects/#yt-dlp-qt-gui" data-search-item data-search-haystack="yt-dlp-qt-gui 基于 pyside6 与 yt-dlp 内核构建的轻量级现代化跨平台流媒体下载工具 python twn39/yt-dlp-qt-gui" class="block px-4 py-3 hover:bg-zinc-50 dark:hover:bg-zinc-900/70 transition-colors"><div class="flex items-center justify-between gap-2"><span class="text-xs sm:text-sm font-medium text-zinc-900 dark:text-zinc-100 truncate">yt-dlp-qt-gui</span><span class="font-mono text-[10px] px-1.5 py-0.5 rounded border border-zinc-200 dark:border-zinc-800 text-zinc-400 shrink-0">开源仓库</span></div><p class="mt-0.5 text-xs text-zinc-500 dark:text-zinc-400 truncate">基于 PySide6 与 yt-dlp 内核构建的轻量级现代化跨平台流媒体下载工具</p></a><a href="/projects/#openxlsx-nx" data-search-item data-search-haystack="openxlsx-nx 面向现代 c++17 安全加固与流式性能优化的下一代 .xlsx 文档引擎 c++ twn39/openxlsx-nx" class="block px-4 py-3 hover:bg-zinc-50 dark:hover:bg-zinc-900/70 transition-colors"><div class="flex items-center justify-between gap-2"><span class="text-xs sm:text-sm font-medium text-zinc-900 dark:text-zinc-100 truncate">OpenXLSX-NX</span><span class="font-mono text-[10px] px-1.5 py-0.5 rounded border border-zinc-200 dark:border-zinc-800 text-zinc-400 shrink-0">开源仓库</span></div><p class="mt-0.5 text-xs text-zinc-500 dark:text-zinc-400 truncate">面向现代 C++17 安全加固与流式性能优化的下一代 .xlsx 文档引擎</p></a><a href="/projects/#tex2math" data-search-item data-search-haystack="tex2math 极速、零拷贝、高容错的 rust latex 数学公式转原生 mathml 编译器与 cli rust twn39/tex2math" class="block px-4 py-3 hover:bg-zinc-50 dark:hover:bg-zinc-900/70 transition-colors"><div class="flex items-center justify-between gap-2"><span class="text-xs sm:text-sm font-medium text-zinc-900 dark:text-zinc-100 truncate">tex2math</span><span class="font-mono text-[10px] px-1.5 py-0.5 rounded border border-zinc-200 dark:border-zinc-800 text-zinc-400 shrink-0">开源仓库</span></div><p class="mt-0.5 text-xs text-zinc-500 dark:text-zinc-400 truncate">极速、零拷贝、高容错的 Rust LaTeX 数学公式转原生 MathML 编译器与 CLI</p></a><a href="/apps/photocleaner/" data-search-item data-search-haystack="photocleaner 100% 纯离线原生 ios 相册整理与瘦身工具：按月轻划清理、4k 视频与实况照片瘦身、本机相似与模糊废片筛查，无账号零上传 swift ios app store · id 6849510458" class="block px-4 py-3 hover:bg-zinc-50 dark:hover:bg-zinc-900/70 transition-colors"><div class="flex items-center justify-between gap-2"><span class="text-xs sm:text-sm font-medium text-zinc-900 dark:text-zinc-100 truncate">PhotoCleaner</span><span class="font-mono text-[10px] px-1.5 py-0.5 rounded border border-zinc-200 dark:border-zinc-800 text-zinc-400 shrink-0">闭源系统</span></div><p class="mt-0.5 text-xs text-zinc-500 dark:text-zinc-400 truncate">100% 纯离线原生 iOS 相册整理与瘦身工具：按月轻划清理、4K 视频与实况照片瘦身、本机相似与模糊废片筛查，无账号零上传</p></a><a href="/apps/docscanner/" data-search-item data-search-haystack="docscanner 100% 纯离线端侧 ai 文档扫描仪：集成 10 款本地 coreml 模型，集曲面展平、去影去手写、50 语种 ocr 与多格式导出于一体 swift ios app store · id 6846714280" class="block px-4 py-3 hover:bg-zinc-50 dark:hover:bg-zinc-900/70 transition-colors"><div class="flex items-center justify-between gap-2"><span class="text-xs sm:text-sm font-medium text-zinc-900 dark:text-zinc-100 truncate">DocScanner</span><span class="font-mono text-[10px] px-1.5 py-0.5 rounded border border-zinc-200 dark:border-zinc-800 text-zinc-400 shrink-0">闭源系统</span></div><p class="mt-0.5 text-xs text-zinc-500 dark:text-zinc-400 truncate">100% 纯离线端侧 AI 文档扫描仪：集成 10 款本地 CoreML 模型，集曲面展平、去影去手写、50 语种 OCR 与多格式导出于一体</p></a><a href="/apps/corehud/" data-search-item data-search-haystack="corehud 基于 swift 6 与零分配 rust 遥测内核打造的轻量级 macos 桌面悬浮与菜单栏硬件监控工具 swift macos app store · id 6842302319" class="block px-4 py-3 hover:bg-zinc-50 dark:hover:bg-zinc-900/70 transition-colors"><div class="flex items-center justify-between gap-2"><span class="text-xs sm:text-sm font-medium text-zinc-900 dark:text-zinc-100 truncate">CoreHUD</span><span class="font-mono text-[10px] px-1.5 py-0.5 rounded border border-zinc-200 dark:border-zinc-800 text-zinc-400 shrink-0">闭源系统</span></div><p class="mt-0.5 text-xs text-zinc-500 dark:text-zinc-400 truncate">基于 Swift 6 与零分配 Rust 遥测内核打造的轻量级 macOS 桌面悬浮与菜单栏硬件监控工具</p></a><a href="/apps/espresso/" data-search-item data-search-haystack="espresso 基于 metal 3d lut 实时渲染与场景线性 bayer raw 显影的专业胶片模拟相机 swift ios app store · id 6802915035" class="block px-4 py-3 hover:bg-zinc-50 dark:hover:bg-zinc-900/70 transition-colors"><div class="flex items-center justify-between gap-2"><span class="text-xs sm:text-sm font-medium text-zinc-900 dark:text-zinc-100 truncate">Espresso</span><span class="font-mono text-[10px] px-1.5 py-0.5 rounded border border-zinc-200 dark:border-zinc-800 text-zinc-400 shrink-0">闭源系统</span></div><p class="mt-0.5 text-xs text-zinc-500 dark:text-zinc-400 truncate">基于 Metal 3D LUT 实时渲染与场景线性 Bayer RAW 显影的专业胶片模拟相机</p></a><a href="/apps/fangcun/" data-search-item data-search-haystack="fangcun 拍摄即创作：融合程序化齿孔几何、本地优先 grdb 存储与 icloud 同步的复古邮票相机 swift ios app store · id 6795181081" class="block px-4 py-3 hover:bg-zinc-50 dark:hover:bg-zinc-900/70 transition-colors"><div class="flex items-center justify-between gap-2"><span class="text-xs sm:text-sm font-medium text-zinc-900 dark:text-zinc-100 truncate">Fangcun</span><span class="font-mono text-[10px] px-1.5 py-0.5 rounded border border-zinc-200 dark:border-zinc-800 text-zinc-400 shrink-0">闭源系统</span></div><p class="mt-0.5 text-xs text-zinc-500 dark:text-zinc-400 truncate">拍摄即创作：融合程序化齿孔几何、本地优先 GRDB 存储与 iCloud 同步的复古邮票相机</p></a><a href="/apps/cappuccino/" data-search-item data-search-haystack="cappuccino 基于纯代码 appkit、screencapturekit 与端侧视觉 ai 构建的 macos 菜单栏截屏利器 swift macos mac app store · id 6792465311" class="block px-4 py-3 hover:bg-zinc-50 dark:hover:bg-zinc-900/70 transition-colors"><div class="flex items-center justify-between gap-2"><span class="text-xs sm:text-sm font-medium text-zinc-900 dark:text-zinc-100 truncate">Cappuccino</span><span class="font-mono text-[10px] px-1.5 py-0.5 rounded border border-zinc-200 dark:border-zinc-800 text-zinc-400 shrink-0">闭源系统</span></div><p class="mt-0.5 text-xs text-zinc-500 dark:text-zinc-400 truncate">基于纯代码 AppKit、ScreenCaptureKit 与端侧视觉 AI 构建的 macOS 菜单栏截屏利器</p></a><a href="/apps/symmath/" data-search-item data-search-haystack="symmath 通过 swift 原生 c++ 互操作驱动 symengine 的 apple 跨平台符号代数计算器与函数绘图仪 swift ios &amp; macos app store · id 6765642699" class="block px-4 py-3 hover:bg-zinc-50 dark:hover:bg-zinc-900/70 transition-colors"><div class="flex items-center justify-between gap-2"><span class="text-xs sm:text-sm font-medium text-zinc-900 dark:text-zinc-100 truncate">SymMath</span><span class="font-mono text-[10px] px-1.5 py-0.5 rounded border border-zinc-200 dark:border-zinc-800 text-zinc-400 shrink-0">闭源系统</span></div><p class="mt-0.5 text-xs text-zinc-500 dark:text-zinc-400 truncate">通过 Swift 原生 C++ 互操作驱动 SymEngine 的 Apple 跨平台符号代数计算器与函数绘图仪</p></a><a href="/blog/on-device-meeting-asr-diarization-coreml/" data-search-item data-search-haystack="端侧会议转写管线演进：apple silicon 上 moss-transcribe 与 nemotron-3 的选型、调优与说话人漂移根治 在 apple m1 pro 上基于 18 分钟真实双轨会议录音，对比 pyannotecommunity1 与 nemotron-3-diarization、fun-asr-nano 与 moss-transcribe-diarize-coreml 的实测表现，复盘 core ml 异构调度、qwen3 尾段 prefill 优化及 aosc 说话人漂移的根因与修复。 core ml asr speaker diarization swift apple silicon audio" class="block px-4 py-3 hover:bg-zinc-50 dark:hover:bg-zinc-900/70 transition-colors"><div class="flex items-center justify-between gap-2"><span class="text-xs sm:text-sm font-medium text-zinc-900 dark:text-zinc-100 truncate">端侧会议转写管线演进：Apple Silicon 上 MOSS-Transcribe 与 Nemotron-3 的选型、调优与说话人漂移根治</span><span class="font-mono text-[10px] px-1.5 py-0.5 rounded border border-zinc-200 dark:border-zinc-800 text-zinc-400 shrink-0">技术长文</span></div><p class="mt-0.5 text-xs text-zinc-500 dark:text-zinc-400 truncate">在 Apple M1 Pro 上基于 18 分钟真实双轨会议录音，对比 PyannoteCommunity1 与 Nemotron-3-Diarization、Fun-ASR-Nano 与 MOSS-Transcribe-Diarize-CoreML 的实测表现，复盘 Core ML 异构调度、Qwen3 尾段 prefill 优化及 AOSC 说话人漂移的根因与修复。</p></a><a href="/blog/nanobind-3-pytafast-architecture/" data-search-item data-search-haystack="nanobind 3.x 高性能数值扩展实战：从 pytafast 封装 150+ ta-lib 指标看零拷贝、free-threading 与架构取舍 结合 pytafast v0.6.2 在 nanobind 3.2.0 上封装 150+ ta-lib 指标的工程实践，剖析 split mode 与 linked mode 选型、nb::ndarray 零拷贝与 nb::capsule 交接、free-threaded 并发边界，以及反过度抽象的 python 适配层设计。 pytafast nanobind c++17 python ta-lib free-threading zero-copy" class="block px-4 py-3 hover:bg-zinc-50 dark:hover:bg-zinc-900/70 transition-colors"><div class="flex items-center justify-between gap-2"><span class="text-xs sm:text-sm font-medium text-zinc-900 dark:text-zinc-100 truncate">nanobind 3.x 高性能数值扩展实战：从 pytafast 封装 150+ TA-Lib 指标看零拷贝、Free-Threading 与架构取舍</span><span class="font-mono text-[10px] px-1.5 py-0.5 rounded border border-zinc-200 dark:border-zinc-800 text-zinc-400 shrink-0">技术长文</span></div><p class="mt-0.5 text-xs text-zinc-500 dark:text-zinc-400 truncate">结合 pytafast v0.6.2 在 nanobind 3.2.0 上封装 150+ TA-Lib 指标的工程实践，剖析 Split Mode 与 Linked Mode 选型、nb::ndarray 零拷贝与 nb::capsule 交接、Free-Threaded 并发边界，以及反过度抽象的 Python 适配层设计。</p></a><a href="/blog/film-bloom-optical-diffusion-architecture/" data-search-item data-search-haystack="胶片光学泛光（bloom）架构解析：米氏散射建模、metal 金字塔与 edr 线性管线 解析 ios 胶片相机 espresso 的光学泛光（bloom）架构：以 cauchy-lorentzian 幂律重尾复刻黑柔滤镜，在 apple silicon metal 上构建 11 级 fp16 原地金字塔与 bridge-fine 混合，并论证 pre-lut edr 场景线性管线的物理必要性。 espresso color science metal bloom aces edr apple silicon" class="block px-4 py-3 hover:bg-zinc-50 dark:hover:bg-zinc-900/70 transition-colors"><div class="flex items-center justify-between gap-2"><span class="text-xs sm:text-sm font-medium text-zinc-900 dark:text-zinc-100 truncate">胶片光学泛光（Bloom）架构解析：米氏散射建模、Metal 金字塔与 EDR 线性管线</span><span class="font-mono text-[10px] px-1.5 py-0.5 rounded border border-zinc-200 dark:border-zinc-800 text-zinc-400 shrink-0">技术长文</span></div><p class="mt-0.5 text-xs text-zinc-500 dark:text-zinc-400 truncate">解析 iOS 胶片相机 Espresso 的光学泛光（Bloom）架构：以 Cauchy-Lorentzian 幂律重尾复刻黑柔滤镜，在 Apple Silicon Metal 上构建 11 级 FP16 原地金字塔与 Bridge-Fine 混合，并论证 Pre-LUT EDR 场景线性管线的物理必要性。</p></a><a href="/blog/ppocrv6-coreml-migration/" data-search-item data-search-haystack="pp-ocrv6 迁移至 apple core ml 实战：图改写、数值审计与反直觉调优 记录 macos 截图工具 cappuccino 将 pp-ocrv6 从 onnx runtime 迁移至 core ml 的工程复盘：解决 same_upper 填充溢出与 svtr 动态宽度固化，以 fp16 将模型体积减半至 14.8 mb，并通过实测推翻 enumeratedshapes 与 .all 默认配置。 cappuccino core ml pp-ocrv6 macos onnx apple silicon swift" class="block px-4 py-3 hover:bg-zinc-50 dark:hover:bg-zinc-900/70 transition-colors"><div class="flex items-center justify-between gap-2"><span class="text-xs sm:text-sm font-medium text-zinc-900 dark:text-zinc-100 truncate">PP-OCRv6 迁移至 Apple Core ML 实战：图改写、数值审计与反直觉调优</span><span class="font-mono text-[10px] px-1.5 py-0.5 rounded border border-zinc-200 dark:border-zinc-800 text-zinc-400 shrink-0">技术长文</span></div><p class="mt-0.5 text-xs text-zinc-500 dark:text-zinc-400 truncate">记录 macOS 截图工具 Cappuccino 将 PP-OCRv6 从 ONNX Runtime 迁移至 Core ML 的工程复盘：解决 SAME_UPPER 填充溢出与 SVTR 动态宽度固化，以 FP16 将模型体积减半至 14.8 MB，并通过实测推翻 EnumeratedShapes 与 .all 默认配置。</p></a><a href="/blog/proraw-film-tone-calibration/" data-search-item data-search-haystack="apple proraw 胶片显影参数标定：破除 smart hdr 双重压缩与 ev100 三级分级策略 基于 13 组 48 mp proraw 实拍样本与 5 类胶片 lut 端到端评测，量化剖析 cirawfilter 默认 boost=1.0 / ltm=1.0 引发的双重压缩与空间 hdr 扭曲，并给出 b3-nightadapt 自适应曲线与三级意图分级落地实现。 espresso color science proraw cirawfilter aces lut ios" class="block px-4 py-3 hover:bg-zinc-50 dark:hover:bg-zinc-900/70 transition-colors"><div class="flex items-center justify-between gap-2"><span class="text-xs sm:text-sm font-medium text-zinc-900 dark:text-zinc-100 truncate">Apple ProRAW 胶片显影参数标定：破除 Smart HDR 双重压缩与 EV100 三级分级策略</span><span class="font-mono text-[10px] px-1.5 py-0.5 rounded border border-zinc-200 dark:border-zinc-800 text-zinc-400 shrink-0">技术长文</span></div><p class="mt-0.5 text-xs text-zinc-500 dark:text-zinc-400 truncate">基于 13 组 48 MP ProRAW 实拍样本与 5 类胶片 LUT 端到端评测，量化剖析 CIRAWFilter 默认 boost=1.0 / ltm=1.0 引发的双重压缩与空间 HDR 扭曲，并给出 B3-NightAdapt 自适应曲线与三级意图分级落地实现。</p></a><a href="/blog/cross-camera-metamerism-analysis/" data-search-item data-search-haystack="跨相机同色异谱（cross-camera metamerism）科学量化与可视化分析 基于 cie 1931 2° 标准观察者、ciede2000、iso 17321 smi 与 vora–trussell 子空间测度，系统量化 iphone pro 传感器与 fujifilm、sony、arri 专业相机之间的同色异谱残差与窄带 led 色相边界。 espresso color science metamerism ciede2000 aces proraw lut" class="block px-4 py-3 hover:bg-zinc-50 dark:hover:bg-zinc-900/70 transition-colors"><div class="flex items-center justify-between gap-2"><span class="text-xs sm:text-sm font-medium text-zinc-900 dark:text-zinc-100 truncate">跨相机同色异谱（Cross-Camera Metamerism）科学量化与可视化分析</span><span class="font-mono text-[10px] px-1.5 py-0.5 rounded border border-zinc-200 dark:border-zinc-800 text-zinc-400 shrink-0">技术长文</span></div><p class="mt-0.5 text-xs text-zinc-500 dark:text-zinc-400 truncate">基于 CIE 1931 2° 标准观察者、CIEDE2000、ISO 17321 SMI 与 Vora–Trussell 子空间测度，系统量化 iPhone Pro 传感器与 Fujifilm、Sony、ARRI 专业相机之间的同色异谱残差与窄带 LED 色相边界。</p></a><a href="/llms.txt" data-search-item data-search-haystack="/llms.txt 结构化 ai 搜索索引目录清单 llm ai index markdown geo" class="block px-4 py-3 hover:bg-zinc-50 dark:hover:bg-zinc-900/70 transition-colors"><div class="flex items-center justify-between gap-2"><span class="text-xs sm:text-sm font-medium text-zinc-900 dark:text-zinc-100 truncate">/llms.txt</span><span class="font-mono text-[10px] px-1.5 py-0.5 rounded border border-zinc-200 dark:border-zinc-800 text-zinc-400 shrink-0">AI / GEO</span></div><p class="mt-0.5 text-xs text-zinc-500 dark:text-zinc-400 truncate">结构化 AI 搜索索引目录清单</p></a><a href="/llms-full.txt" data-search-item data-search-haystack="/llms-full.txt 全站开源项目与双语技术博客全量语料库 llm full corpus rag context" class="block px-4 py-3 hover:bg-zinc-50 dark:hover:bg-zinc-900/70 transition-colors"><div class="flex items-center justify-between gap-2"><span class="text-xs sm:text-sm font-medium text-zinc-900 dark:text-zinc-100 truncate">/llms-full.txt</span><span class="font-mono text-[10px] px-1.5 py-0.5 rounded border border-zinc-200 dark:border-zinc-800 text-zinc-400 shrink-0">AI / GEO</span></div><p class="mt-0.5 text-xs text-zinc-500 dark:text-zinc-400 truncate">全站开源项目与双语技术博客全量语料库</p></a><p id="espresso-search-empty" class="hidden px-4 py-8 text-center font-mono text-xs text-zinc-400">未找到匹配的项目或技术文章</p></div></div></div><script type="module">function e(){let e=document.getElementById(`espresso-search-modal`),t=document.getElementById(`espresso-search-input`),n=document.getElementById(`espresso-search-close`),r=document.getElementById(`espresso-search-empty`);if(!e||!t||e.dataset.bound===`true`)return;e.dataset.bound=`true`;let i=Array.from(e.querySelectorAll(`[data-search-item]`));function a(){e&&t&&(e.classList.remove(`hidden`),e.classList.add(`flex`),e.setAttribute(`aria-hidden`,`false`),t.value=``,s(``),setTimeout(()=>t.focus(),20))}function o(){e&&(e.classList.add(`hidden`),e.classList.remove(`flex`),e.setAttribute(`aria-hidden`,`true`))}function s(e){let t=e.trim().toLowerCase(),n=0;i.forEach(e=>{let r=e.dataset.searchHaystack||``,i=!t||r.includes(t);e.classList.toggle(`hidden`,!i),i&&n++}),r?.classList.toggle(`hidden`,n>0)}document.querySelectorAll(`[data-open-search]`).forEach(e=>{e.addEventListener(`click`,a)}),t.addEventListener(`input`,()=>s(t.value)),n?.addEventListener(`click`,o),e.addEventListener(`click`,t=>{t.target===e&&o()}),document.addEventListener(`keydown`,t=>{(t.metaKey||t.ctrlKey)&&t.key.toLowerCase()===`k`?(t.preventDefault(),e.classList.contains(`hidden`)?a():o()):t.key===`Escape`&&!e.classList.contains(`hidden`)&&o()})}e(),document.addEventListener(`astro:page-load`,e);</script><script type="module">function e(){let e=document.getElementById(`theme-toggle`);e&&e.dataset.bound!==`true`&&(e.dataset.bound=`true`,e.addEventListener(`click`,()=>{let e=document.documentElement.classList.toggle(`dark`);localStorage.setItem(`espresso-theme`,e?`dark`:`light`)}))}e(),document.addEventListener(`astro:page-load`,e);</script></body></html><script type="module">function e(){let e=document.getElementById(`copy-llm-md-btn`),t=document.getElementById(`llm-markdown-template`);e&&t&&e.dataset.bound!==`true`&&(e.dataset.bound=`true`,e.addEventListener(`click`,async()=>{let n=t.innerHTML.replace(/&lt;/g,`<`).replace(/&gt;/g,`>`).replace(/&amp;/g,`&`);try{await navigator.clipboard.writeText(n);let t=e.dataset.copiedLabel||`Copied!`,r=e.dataset.defaultLabel||`Copy Markdown`;e.textContent=`✓ ${t}`,setTimeout(()=>{e.textContent=`✦ ${r}`},1800)}catch{}})),document.querySelectorAll(`.espresso-prose pre`).forEach(e=>{if(e.dataset.copyBound===`true`)return;e.dataset.copyBound=`true`;let t=(e.dataset.language||`code`).toUpperCase(),n=document.createElement(`div`);n.className=`espresso-code-frame`;let r=document.createElement(`div`);r.className=`flex items-center justify-between px-3.5 py-1.5 border-b border-edge bg-zinc-100/75 dark:bg-zinc-900/80 font-mono text-[10px]`;let i=document.createElement(`span`);i.textContent=t,i.className=`uppercase tracking-wider text-zinc-500 dark:text-zinc-400 select-none`;let a=document.createElement(`button`);a.type=`button`,a.textContent=`Copy`,a.className=`px-2 py-0.5 rounded border border-edge bg-white dark:bg-zinc-950 font-mono text-[10px] text-zinc-600 dark:text-zinc-300 hover:text-espresso-600 dark:hover:text-espresso-400 hover:border-espresso-500/60 cursor-pointer transition-colors`,a.addEventListener(`click`,async()=>{let t=e.querySelector(`code`)?.textContent||``;try{await navigator.clipboard.writeText(t),a.textContent=`Copied ✓`,setTimeout(()=>{a.textContent=`Copy`},1500)}catch{}}),r.appendChild(i),r.appendChild(a),e.parentNode?.insertBefore(n,e),n.appendChild(r),n.appendChild(e)})}e(),document.addEventListener(`astro:page-load`,e);</script>

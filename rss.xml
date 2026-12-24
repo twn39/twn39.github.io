@@ -1,0 +1,63 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<rss version="2.0" xmlns:atom="http://www.w3.org/2005/Atom">
+  <channel>
+    <title>bitsbyteslab · 独立开发与技术分享</title>
+    <link>https://bitsbyteslab.com/</link>
+    <description>聚焦独立开发、开源底层库、原生应用架构与一线工程实践。</description>
+    <language>zh-CN</language>
+    <atom:link href="https://bitsbyteslab.com/rss.xml" rel="self" type="application/rss+xml" />
+    <item>
+      <title>端侧会议转写管线演进：Apple Silicon 上 MOSS-Transcribe 与 Nemotron-3 的选型、调优与说话人漂移根治</title>
+      <link>https://bitsbyteslab.com/blog/on-device-meeting-asr-diarization-coreml/</link>
+      <guid isPermaLink="true">https://bitsbyteslab.com/blog/on-device-meeting-asr-diarization-coreml/</guid>
+      <description>在 Apple M1 Pro 上基于 18 分钟真实双轨会议录音，对比 PyannoteCommunity1 与 Nemotron-3-Diarization、Fun-ASR-Nano 与 MOSS-Transcribe-Diarize-CoreML 的实测表现，复盘 Core ML 异构调度、Qwen3 尾段 prefill 优化及 AOSC 说话人漂移的根因与修复。</description>
+      <pubDate>Thu, 24 Dec 2026 00:00:00 GMT</pubDate>
+      <category>Core ML</category>
+    </item>
+    <item>
+      <title>nanobind 3.x 高性能数值扩展实战：从 pytafast 封装 150+ TA-Lib 指标看零拷贝、Free-Threading 与架构取舍</title>
+      <link>https://bitsbyteslab.com/blog/nanobind-3-pytafast-architecture/</link>
+      <guid isPermaLink="true">https://bitsbyteslab.com/blog/nanobind-3-pytafast-architecture/</guid>
+      <description>结合 pytafast v0.6.2 在 nanobind 3.2.0 上封装 150+ TA-Lib 指标的工程实践，剖析 Split Mode 与 Linked Mode 选型、nb::ndarray 零拷贝与 nb::capsule 交接、Free-Threaded 并发边界，以及反过度抽象的 Python 适配层设计。</description>
+      <pubDate>Wed, 23 Dec 2026 00:00:00 GMT</pubDate>
+      <category>pytafast</category>
+      <enclosure url="https://bitsbyteslab.com/images/blog/nanobind3_fig1_pytafast_benchmark.png" length="224296" type="image/png" />
+    </item>
+    <item>
+      <title>胶片光学泛光（Bloom）架构解析：米氏散射建模、Metal 金字塔与 EDR 线性管线</title>
+      <link>https://bitsbyteslab.com/blog/film-bloom-optical-diffusion-architecture/</link>
+      <guid isPermaLink="true">https://bitsbyteslab.com/blog/film-bloom-optical-diffusion-architecture/</guid>
+      <description>解析 iOS 胶片相机 Espresso 的光学泛光（Bloom）架构：以 Cauchy-Lorentzian 幂律重尾复刻黑柔滤镜，在 Apple Silicon Metal 上构建 11 级 FP16 原地金字塔与 Bridge-Fine 混合，并论证 Pre-LUT EDR 场景线性管线的物理必要性。</description>
+      <pubDate>Fri, 27 Nov 2026 00:00:00 GMT</pubDate>
+      <category>espresso</category>
+      <enclosure url="https://bitsbyteslab.com/images/blog/bloom_fig1_psf_radial_decay.png" length="265087" type="image/png" />
+    </item>
+    <item>
+      <title>PP-OCRv6 迁移至 Apple Core ML 实战：图改写、数值审计与反直觉调优</title>
+      <link>https://bitsbyteslab.com/blog/ppocrv6-coreml-migration/</link>
+      <guid isPermaLink="true">https://bitsbyteslab.com/blog/ppocrv6-coreml-migration/</guid>
+      <description>记录 macOS 截图工具 Cappuccino 将 PP-OCRv6 从 ONNX Runtime 迁移至 Core ML 的工程复盘：解决 SAME_UPPER 填充溢出与 SVTR 动态宽度固化，以 FP16 将模型体积减半至 14.8 MB，并通过实测推翻 EnumeratedShapes 与 .all 默认配置。</description>
+      <pubDate>Fri, 27 Nov 2026 00:00:00 GMT</pubDate>
+      <category>cappuccino</category>
+      <enclosure url="https://bitsbyteslab.com/images/blog/ppocrv6_fig1_runtime_benchmark.png" length="191293" type="image/png" />
+    </item>
+    <item>
+      <title>Apple ProRAW 胶片显影参数标定：破除 Smart HDR 双重压缩与 EV100 三级分级策略</title>
+      <link>https://bitsbyteslab.com/blog/proraw-film-tone-calibration/</link>
+      <guid isPermaLink="true">https://bitsbyteslab.com/blog/proraw-film-tone-calibration/</guid>
+      <description>基于 13 组 48 MP ProRAW 实拍样本与 5 类胶片 LUT 端到端评测，量化剖析 CIRAWFilter 默认 boost=1.0 / ltm=1.0 引发的双重压缩与空间 HDR 扭曲，并给出 B3-NightAdapt 自适应曲线与三级意图分级落地实现。</description>
+      <pubDate>Fri, 27 Nov 2026 00:00:00 GMT</pubDate>
+      <category>espresso</category>
+      <enclosure url="https://bitsbyteslab.com/images/blog/proraw_fig1_pareto_and_shadow_crush.png" length="342697" type="image/png" />
+    </item>
+    <item>
+      <title>跨相机同色异谱（Cross-Camera Metamerism）科学量化与可视化分析</title>
+      <link>https://bitsbyteslab.com/blog/cross-camera-metamerism-analysis/</link>
+      <guid isPermaLink="true">https://bitsbyteslab.com/blog/cross-camera-metamerism-analysis/</guid>
+      <description>基于 CIE 1931 2° 标准观察者、CIEDE2000、ISO 17321 SMI 与 Vora–Trussell 子空间测度，系统量化 iPhone Pro 传感器与 Fujifilm、Sony、ARRI 专业相机之间的同色异谱残差与窄带 LED 色相边界。</description>
+      <pubDate>Mon, 23 Nov 2026 00:00:00 GMT</pubDate>
+      <category>espresso</category>
+      <enclosure url="https://bitsbyteslab.com/images/blog/metamerism_fig1_ssf_vora.png" length="447178" type="image/png" />
+    </item>
+  </channel>
+</rss>

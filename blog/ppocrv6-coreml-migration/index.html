@@ -1,0 +1,808 @@
+<!DOCTYPE html><html lang="zh-CN" class="dark"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1.0"><link rel="icon" type="image/svg+xml" href="/favicon.svg"><link rel="icon" type="image/png" sizes="192x192" href="/icon-192.png"><link rel="apple-touch-icon" sizes="180x180" href="/apple-touch-icon.png"><link rel="manifest" href="/site.webmanifest"><meta name="theme-color" content="#ffffff" media="(prefers-color-scheme: light)"><meta name="theme-color" content="#090d16" media="(prefers-color-scheme: dark)"><title>PP-OCRv6 迁移至 Apple Core ML 实战：图改写、数值审计与反直觉调优 — bitsbyteslab</title><meta name="description" content="记录 macOS 截图工具 Cappuccino 将 PP-OCRv6 从 ONNX Runtime 迁移至 Core ML 的工程复盘：解决 SAME_UPPER 填充溢出与 SVTR 动态宽度固化，以 FP16 将模型体积减半至 14.8 MB，并通过实测推翻 EnumeratedShapes 与 .all 默认配置。"><meta name="robots" content="index, follow, max-image-preview:large, max-snippet:-1, max-video-preview:-1"><meta name="generator" content="Astro v7.5.2"><link rel="canonical" href="https://bitsbyteslab.com/blog/ppocrv6-coreml-migration/"><!-- Bilingual hreflang SEO --><link rel="alternate" hreflang="zh-CN" href="https://bitsbyteslab.com/blog/ppocrv6-coreml-migration/"><link rel="alternate" hreflang="en" href="https://bitsbyteslab.com/en/blog/ppocrv6-coreml-migration/"><link rel="alternate" hreflang="x-default" href="https://bitsbyteslab.com/blog/ppocrv6-coreml-migration/"><!-- AI Agent & LLM Search Indexing Discovery --><link rel="describedby" href="/llms.txt"><link rel="alternate" type="text/plain" title="LLMs.txt" href="/llms.txt"><link rel="alternate" type="text/plain" title="LLMs Full Corpus" href="/llms-full.txt"><link rel="alternate" type="application/rss+xml" title="bitsbyteslab RSS" href="/rss.xml"><link rel="alternate" type="text/markdown" title="Clean Markdown for AI" href="/blog/ppocrv6-coreml-migration.md"><!-- OpenGraph --><meta property="og:type" content="article"><meta property="og:title" content="PP-OCRv6 迁移至 Apple Core ML 实战：图改写、数值审计与反直觉调优 — bitsbyteslab"><meta property="og:description" content="记录 macOS 截图工具 Cappuccino 将 PP-OCRv6 从 ONNX Runtime 迁移至 Core ML 的工程复盘：解决 SAME_UPPER 填充溢出与 SVTR 动态宽度固化，以 FP16 将模型体积减半至 14.8 MB，并通过实测推翻 EnumeratedShapes 与 .all 默认配置。"><meta property="og:url" content="https://bitsbyteslab.com/blog/ppocrv6-coreml-migration/"><meta property="og:site_name" content="bitsbyteslab"><meta property="og:locale" content="zh_CN"><meta property="og:locale:alternate" content="en_US"><meta property="og:image" content="https://bitsbyteslab.com/images/blog/ppocrv6_fig1_runtime_benchmark.png"><meta property="og:image:alt" content="Apple Silicon 上 PP-OCRv6 的 ONNX Runtime CPU、Core ML FP32 与 FP16 推理耗时及计算单元对比"><meta property="article:published_time" content="2026-11-27T00:00:00.000Z"><meta property="article:modified_time" content="2026-11-27T00:00:00.000Z"><meta property="article:author" content="Tang Weinan (twn39)"><meta property="article:tag" content="Core ML"><meta property="article:tag" content="PP-OCRv6"><meta property="article:tag" content="macOS"><meta property="article:tag" content="ONNX"><meta property="article:tag" content="Apple Silicon"><meta property="article:tag" content="Swift"><!-- Twitter / X Card --><meta name="twitter:card" content="summary_large_image"><meta name="twitter:title" content="PP-OCRv6 迁移至 Apple Core ML 实战：图改写、数值审计与反直觉调优 — bitsbyteslab"><meta name="twitter:description" content="记录 macOS 截图工具 Cappuccino 将 PP-OCRv6 从 ONNX Runtime 迁移至 Core ML 的工程复盘：解决 SAME_UPPER 填充溢出与 SVTR 动态宽度固化，以 FP16 将模型体积减半至 14.8 MB，并通过实测推翻 EnumeratedShapes 与 .all 默认配置。"><meta name="twitter:image" content="https://bitsbyteslab.com/images/blog/ppocrv6_fig1_runtime_benchmark.png"><meta name="twitter:image:alt" content="Apple Silicon 上 PP-OCRv6 的 ONNX Runtime CPU、Core ML FP32 与 FP16 推理耗时及计算单元对比"><!-- Fonts --><link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin><link href="https://fonts.googleapis.com/css2?family=Caveat:wght@600&family=Inter:ital,opsz,wght@0,14..32,400..700;1,14..32,400..700&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet"><!-- Zero-FOUC Theme Initialization --><script>
+      (function () {
+        const saved = localStorage.getItem('espresso-theme');
+        if (saved === 'light') {
+          document.documentElement.classList.remove('dark');
+        } else if (saved === 'dark') {
+          document.documentElement.classList.add('dark');
+        } else if (window.matchMedia('(prefers-color-scheme: light)').matches) {
+          document.documentElement.classList.remove('dark');
+        }
+      })();
+    </script><script type="application/ld+json">{"@context":"https://schema.org","@graph":[{"@type":"Person","@id":"https://bitsbyteslab.com/#person","name":"Tang Weinan (twn39)","alternateName":"twn39","jobTitle":"Independent Software Engineer","description":"Indie developer building C++/Python nanobind libraries, Rust compilers, and native Swift/Metal/CoreML Apple apps at bitsbyteslab.","url":"https://bitsbyteslab.com","image":"https://avatars.githubusercontent.com/u/1572872?u=84d9a0f4c72eaa93fd934968f9bc353db42f888b&v=4","sameAs":["https://github.com/twn39"],"knowsAbout":["C++17","Python","nanobind","Rust","Swift","Metal","CoreML","Computational Photography","Document Intelligence","Computer Algebra"]},{"@type":"WebSite","@id":"https://bitsbyteslab.com/#website","url":"https://bitsbyteslab.com","name":"bitsbyteslab","alternateName":"bitsbyteslab · 独立开发与技术分享","description":"Bilingual technical engineering lab showcasing open-source C++/Python/Rust libraries, native iOS/macOS apps, and deep-dive engineering articles.","inLanguage":["zh-CN","en"],"publisher":{"@id":"https://bitsbyteslab.com/#person"}},{"@type":"BreadcrumbList","@id":"https://bitsbyteslab.com/blog/ppocrv6-coreml-migration/#breadcrumb","itemListElement":[{"@type":"ListItem","position":1,"name":"首页","item":"https://bitsbyteslab.com/"},{"@type":"ListItem","position":2,"name":"技术博客","item":"https://bitsbyteslab.com/blog/"},{"@type":"ListItem","position":3,"name":"PP-OCRv6 迁移至 Apple Core ML 实战：图改写、数值审计与反直觉调优","item":"https://bitsbyteslab.com/blog/ppocrv6-coreml-migration/"}]},{"@type":"WebPage","@id":"https://bitsbyteslab.com/blog/ppocrv6-coreml-migration/#webpage","url":"https://bitsbyteslab.com/blog/ppocrv6-coreml-migration/","name":"PP-OCRv6 迁移至 Apple Core ML 实战：图改写、数值审计与反直觉调优","description":"记录 macOS 截图工具 Cappuccino 将 PP-OCRv6 从 ONNX Runtime 迁移至 Core ML 的工程复盘：解决 SAME_UPPER 填充溢出与 SVTR 动态宽度固化，以 FP16 将模型体积减半至 14.8 MB，并通过实测推翻 EnumeratedShapes 与 .all 默认配置。","inLanguage":"zh-CN","isPartOf":{"@id":"https://bitsbyteslab.com/#website"},"breadcrumb":{"@id":"https://bitsbyteslab.com/blog/ppocrv6-coreml-migration/#breadcrumb"},"mainEntity":{"@id":"https://bitsbyteslab.com/blog/ppocrv6-coreml-migration/#article"}},{"@type":"TechArticle","@id":"https://bitsbyteslab.com/blog/ppocrv6-coreml-migration/#article","isPartOf":{"@id":"https://bitsbyteslab.com/blog/ppocrv6-coreml-migration/#webpage"},"mainEntityOfPage":{"@id":"https://bitsbyteslab.com/blog/ppocrv6-coreml-migration/#webpage"},"headline":"PP-OCRv6 迁移至 Apple Core ML 实战：图改写、数值审计与反直觉调优","description":"记录 macOS 截图工具 Cappuccino 将 PP-OCRv6 从 ONNX Runtime 迁移至 Core ML 的工程复盘：解决 SAME_UPPER 填充溢出与 SVTR 动态宽度固化，以 FP16 将模型体积减半至 14.8 MB，并通过实测推翻 EnumeratedShapes 与 .all 默认配置。","image":"https://bitsbyteslab.com/images/blog/ppocrv6_fig1_runtime_benchmark.png","datePublished":"2026-11-27T00:00:00.000Z","dateModified":"2026-11-27T00:00:00.000Z","inLanguage":"zh-CN","articleSection":"cappuccino","keywords":"Core ML, PP-OCRv6, macOS, ONNX, Apple Silicon, Swift","wordCount":2962,"timeRequired":"PT11M","url":"https://bitsbyteslab.com/blog/ppocrv6-coreml-migration/","author":{"@id":"https://bitsbyteslab.com/#person"},"publisher":{"@id":"https://bitsbyteslab.com/#person"},"about":{"@type":"SoftwareApplication","@id":"https://bitsbyteslab.com/closed-source/#cappuccino","name":"Cappuccino — 截屏神器 & AI","description":"摒弃一切 Storyboard/XIB 历史包袱，以 100% 纯代码 AppKit 与 Swift 6 完整数据竞争检查（Strict Concurrency Complete）打造。集区域捕捉、滚动长截图拼接、贴图钉选、矢量标注、端侧 OCR 与多语种 AI 翻译于一体。","operatingSystem":"macOS","applicationCategory":"UtilitiesApplication","softwareVersion":"v1.3.0","image":"https://bitsbyteslab.com/images/apps/cappuccino.png","installUrl":"https://apps.apple.com/cn/app/cappuccino-%E6%88%AA%E5%B1%8F%E7%A5%9E%E5%A5%87-ai/id6792465311?mt=12","url":"https://bitsbyteslab.com/apps/cappuccino/","sameAs":"https://apps.apple.com/cn/app/cappuccino-%E6%88%AA%E5%B1%8F%E7%A5%9E%E5%A5%87-ai/id6792465311?mt=12","author":{"@id":"https://bitsbyteslab.com/#person"}}},{"@type":"FAQPage","@id":"https://bitsbyteslab.com/blog/ppocrv6-coreml-migration/#faq","mainEntity":[{"@type":"Question","name":"PP-OCRv6 识别模型转为 Core ML 后，如何保留 [1, 3, 48, W] 动态宽度？","acceptedAnswer":{"@type":"Answer","text":"onnx2torch 在 torch.jit.trace 阶段会把 Shape 与 Reshape 推导出的序列长度固化为静态常量。定位 SVTR 注意力头中的 4 处动态 Reshape 节点（Reshape.54、Reshape.58、Reshape.66、Reshape.73），将其目标形状改写为含 -1 的静态张量（如 [0, 8, -1, 15] 与 [0, 1, -1, 120]）后，模型即可在 W = 32 至 3200 全范围内保持 T = W / 8 的动态输出。"}},{"@type":"Question","name":"PP-OCRv6 在 Core ML 上应该用 FP32 还是 FP16？精度会下降吗？","acceptedAnswer":{"@type":"Answer","text":"在 Apple M1 Pro 实测中，FP16 将 det 与 rec 模型总体积从 29.5 MB 降至 14.8 MB，960x640 检测耗时从 82.5 ms 降至 51.4 ms，W = 320 识别耗时从 7.8 ms 降至 4.0 ms。数值对齐上，FP16 检测掩码与 ONNX Runtime 的 IoU 达到 0.998511，5 组中英文与超长文本样本的 CTC 解码逐字一致率保持 100%。"}},{"@type":"Question","name":"为什么 PP-OCRv6 在 macOS 上选择 RangeDim + .cpuAndGPU，而非 EnumeratedShapes + .all？","acceptedAnswer":{"@type":"Answer","text":"实测显示 PP-OCRv6 识别模型在 EnumeratedShapes 与 .all 下仍会触发 ANECCompile() 失败并回落，加载耗时飙升至 3595 ms，热身推理退化至 62.7 至 94.9 ms。改用 FP16 RangeDim 配合 .cpuAndGPU 后，加载降至 239.5 ms，热身推理降至 10.1 至 24.7 ms；再由 Swift 侧将输入宽度收敛至 9 档离散桶，兼顾高速推理与 E5RT 缓存边界。"}},{"@type":"Question","name":"预编译的 .mlmodelc 目录可以直接随 macOS 通用架构（arm64 + x86_64）应用分发吗？","acceptedAnswer":{"@type":"Answer","text":"可以。核查 coremlcompiler 输出的 det_inference.mlmodelc 与 rec_inference.mlmodelc，内部仅包含 model.mil、weights/weight.bin、coremldata.bin 与 metadata.json，不含架构绑定的 Mach-O 或硬件固件二进制；硬件内核由目标机运行期 E5RT 按当前芯片编译。"}}]}]}</script><link rel="stylesheet" href="/_astro/BlueprintLayout.C8BT4WC9.css"></head><body class="bg-white dark:bg-[#090d16] text-slate-900 dark:text-slate-50 antialiased selection:bg-espresso-500 selection:text-white"><!-- Sticky Minimalist Blueprint Header --><header class="sticky top-0 z-40 backdrop-blur-md bg-white/90 dark:bg-[#090d16]/90 border-b border-edge"><div class="max-w-7xl mx-auto px-3.5 sm:px-6 py-2.5 md:py-0 md:h-15 flex flex-wrap md:flex-nowrap items-center justify-between gap-x-2 sm:gap-x-4 gap-y-2 border-x border-edge"><!-- Left: Brand Identity --><a href="/" aria-label="bitsbyteslab — 独立开发 · 技术分享" class="order-1 flex items-center gap-2.5 group shrink-0"><span class="inline-flex items-center gap-2"><svg viewBox="11.6 8.6 42 46" fill="none" aria-hidden="true" class="shrink-0 text-slate-900 dark:text-slate-100 w-[17px] h-[19px]"><path d="M 15.4 9.6 H 21.6 A 1.4 1.4 0 0 1 23 11 V 31.2 A 2 2 0 0 0 25 33.2 H 42.4 A 10.2 10.2 0 0 1 42.4 53.6 H 15.4 A 2.8 2.8 0 0 1 12.6 50.8 V 12.4 A 2.8 2.8 0 0 1 15.4 9.6 Z" fill="currentColor"></path><path d="M 29 9.6 H 40 A 9.8 9.8 0 0 1 40 29.2 H 29 A 1.6 1.6 0 0 1 27.4 27.6 V 11.2 A 1.6 1.6 0 0 1 29 9.6 Z" class="fill-espresso-600 dark:fill-espresso-500 transition-transform duration-200 ease-out group-hover:translate-x-[1.2px] group-hover:-translate-y-[0.8px]"></path></svg><span class="inline-flex items-baseline leading-none select-none font-sans text-[17px] tracking-[-0.035em]"><span class="font-bold text-zinc-950 dark:text-zinc-50">bitsbytes</span><span class="font-medium text-zinc-500 dark:text-zinc-400 group-hover:text-zinc-800 dark:group-hover:text-zinc-200 transition-colors">lab</span></span></span><span class="hidden lg:inline-block h-3.5 w-px bg-zinc-200 dark:bg-zinc-800" aria-hidden="true"></span><span class="hidden lg:inline text-xs text-zinc-500 dark:text-zinc-400">独立开发 · 技术分享</span></a><!-- Center: Clean Pill Navigation (full-width second row on <md, centered pill on md+) --><nav aria-label="Primary" class="order-3 md:order-2 w-full md:w-auto flex items-center justify-between md:justify-start gap-0.5 sm:gap-1 p-1 rounded-xl border border-edge bg-zinc-100/70 dark:bg-zinc-900/70"><a href="/" class="flex-1 md:flex-none text-center px-1.5 sm:px-3.5 py-1 rounded-lg text-[11.5px] sm:text-[13px] transition-all whitespace-nowrap text-zinc-600 dark:text-zinc-400 hover:text-zinc-950 dark:hover:text-zinc-100">首页</a><a href="/projects/" class="flex-1 md:flex-none text-center px-1.5 sm:px-3.5 py-1 rounded-lg text-[11.5px] sm:text-[13px] transition-all whitespace-nowrap text-zinc-600 dark:text-zinc-400 hover:text-zinc-950 dark:hover:text-zinc-100">开源项目</a><a href="/closed-source/" class="flex-1 md:flex-none text-center px-1.5 sm:px-3.5 py-1 rounded-lg text-[11.5px] sm:text-[13px] transition-all whitespace-nowrap text-zinc-600 dark:text-zinc-400 hover:text-zinc-950 dark:hover:text-zinc-100">闭源项目</a><a href="/blog/" aria-current="page" class="flex-1 md:flex-none text-center px-1.5 sm:px-3.5 py-1 rounded-lg text-[11.5px] sm:text-[13px] transition-all whitespace-nowrap bg-white dark:bg-zinc-800 text-zinc-950 dark:text-zinc-50 font-semibold shadow-2xs ring-1 ring-zinc-950/5 dark:ring-white/10">技术博客</a></nav><!-- Right Controls: Search ⌘K + Language Switcher + GitHub + Theme (Unified 32px h-8 grid) --><div class="order-2 md:order-3 flex items-center gap-1.5 sm:gap-2 shrink-0"><button type="button" data-open-search class="inline-flex items-center justify-center gap-1.5 w-8 sm:w-auto h-8 px-0 sm:px-2.5 rounded-lg border border-edge bg-zinc-50/70 dark:bg-zinc-900/60 text-xs text-zinc-500 dark:text-zinc-400 hover:text-zinc-950 dark:hover:text-zinc-100 hover:border-zinc-300 dark:hover:border-zinc-700 transition-colors cursor-pointer" aria-label="检索"><svg class="w-3.5 h-3.5 shrink-0 opacity-75" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="8"></circle><path d="m21 21-4.3-4.3"></path></svg><span class="hidden sm:inline text-[11.5px]">检索</span><kbd class="hidden sm:inline font-mono text-[10px] px-1 py-0.5 rounded bg-white dark:bg-zinc-800 border border-edge text-zinc-400 leading-none">⌘K</kbd></button><!-- Bilingual Segmented Control (Balanced pill geometry, subtle elevation) --><div role="group" aria-label="Language switcher" class="inline-grid grid-cols-2 items-center h-8 p-0.5 rounded-lg border border-edge bg-zinc-100/85 dark:bg-zinc-900/85 font-mono text-[11px]"><a href="/blog/ppocrv6-coreml-migration/" aria-current="true" class="h-full min-w-[30px] px-2 inline-flex items-center justify-center rounded-[6px] transition-all leading-none bg-white text-zinc-950 font-semibold shadow-2xs ring-1 ring-zinc-950/5 dark:bg-zinc-800 dark:text-zinc-50 dark:ring-white/10">中</a><a href="/en/blog/ppocrv6-coreml-migration/" class="h-full min-w-[30px] px-2 inline-flex items-center justify-center rounded-[6px] transition-all leading-none text-zinc-500 dark:text-zinc-400 hover:text-zinc-900 dark:hover:text-zinc-200">EN</a></div><!-- GitHub Link --><a href="https://github.com/twn39" target="_blank" rel="noopener noreferrer" aria-label="GitHub (@twn39)" class="inline-flex items-center justify-center w-8 h-8 rounded-lg border border-edge bg-white dark:bg-zinc-950 text-zinc-600 dark:text-zinc-400 hover:text-zinc-950 dark:hover:text-white hover:bg-zinc-100/80 dark:hover:bg-zinc-900 hover:border-zinc-300 dark:hover:border-zinc-700 transition-colors"><svg class="w-4 h-4" viewBox="0 0 16 16" fill="currentColor" aria-hidden="true"><path d="M8 0c4.42 0 8 3.58 8 8a8.013 8.013 0 0 1-5.45 7.59c-.4.08-.55-.17-.55-.38 0-.27.01-1.13.01-2.2 0-.75-.25-1.23-.54-1.48 1.78-.2 3.65-.88 3.65-3.95 0-.88-.31-1.59-.82-2.15.08-.2.36-1.02-.08-2.12 0 0-.67-.22-2.2.82-.64-.18-1.32-.27-2-.27-.68 0-1.36.09-2 .27-1.53-1.03-2.2-.82-2.2-.82-.44 1.1-.16 1.92-.08 2.12-.51.56-.82 1.28-.82 2.15 0 3.06 1.86 3.75 3.64 3.95-.23.2-.44.55-.51 1.07-.46.21-1.61.55-2.33-.66-.15-.24-.6-.83-1.23-.82-.67.01-.27.38.01.53.34.19.73.9.82 1.13.16.45.68 1.31 2.69.94 0 .67.01 1.3.01 1.49 0 .21-.15.45-.55.38A7.995 7.995 0 0 1 0 8c0-4.42 3.58-8 8-8Z"></path></svg></a><!-- Theme Toggle (Crisp Vector Sun & Moon SVGs) --><button id="theme-toggle" type="button" aria-label="切换主题" title="切换主题" class="inline-flex items-center justify-center w-8 h-8 rounded-lg border border-edge bg-white dark:bg-zinc-950 text-zinc-600 dark:text-zinc-400 hover:text-zinc-950 dark:hover:text-white hover:bg-zinc-100/80 dark:hover:bg-zinc-900 hover:border-zinc-300 dark:hover:border-zinc-700 transition-colors cursor-pointer group"><!-- Moon Icon (shown in Light Mode) --><svg class="w-4 h-4 dark:hidden transition-transform duration-200 group-hover:-rotate-12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z"></path></svg><!-- Sun Icon (shown in Dark Mode) --><svg class="w-4 h-4 hidden dark:block transition-transform duration-200 group-hover:rotate-45" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="4"></circle><path d="M12 2v2"></path><path d="M12 20v2"></path><path d="m4.93 4.93 1.41 1.41"></path><path d="m17.66 17.66 1.41 1.41"></path><path d="M2 12h2"></path><path d="M20 12h2"></path><path d="m6.34 17.66-1.41 1.41"></path><path d="m19.07 4.93-1.41 1.41"></path></svg></button></div></div></header><!-- Main Blueprint Rail Container --><main class="max-w-7xl mx-auto border-x border-edge min-h-[calc(100vh-3.75rem)] flex flex-col"><div><div class="screen-line-bottom px-4 sm:px-10 lg:px-12 py-3 bg-zinc-50/70 dark:bg-zinc-900/30 flex flex-wrap items-center justify-between gap-3 font-mono text-xs"><div class="flex items-center gap-2 text-zinc-500 dark:text-zinc-400"><a href="/blog/" class="hover:text-zinc-900 dark:hover:text-white transition-colors">← 返回博客列表</a><span>/</span><a href="/apps/cappuccino/" class="inline-flex items-center gap-1.5 text-espresso-600 dark:text-espresso-400 hover:underline"><span class="w-1.5 h-1.5 rounded-full" style="background-color: #F05138;"></span>Cappuccino — 截屏神器 &amp; AI</a></div><!-- Copy Markdown for LLM + Raw .md Endpoint --><div class="flex items-center gap-2"><button type="button" id="copy-llm-md-btn" data-copied-label="已复制 Markdown 全文" data-default-label="复制全文 Markdown (供 AI 阅读)" class="px-2.5 py-1 rounded border border-edge bg-white dark:bg-zinc-950 text-[11px] text-zinc-700 dark:text-zinc-300 hover:border-espresso-500 transition-colors cursor-pointer">✦ 复制全文 Markdown (供 AI 阅读)</button><a href="/blog/ppocrv6-coreml-migration.md" class="px-2.5 py-1 rounded border border-edge bg-white dark:bg-zinc-950 text-[11px] text-zinc-600 dark:text-zinc-400 hover:text-espresso-600 dark:hover:text-espresso-400 transition-colors">原始 .md 索引 ↗</a></div></div><template id="llm-markdown-template"># PP-OCRv6 迁移至 Apple Core ML 实战：图改写、数值审计与反直觉调优
+&gt; 记录 macOS 截图工具 Cappuccino 将 PP-OCRv6 从 ONNX Runtime 迁移至 Core ML 的工程复盘：解决 SAME_UPPER 填充溢出与 SVTR 动态宽度固化，以 FP16 将模型体积减半至 14.8 MB，并通过实测推翻 EnumeratedShapes 与 .all 默认配置。
+
+- Canonical URL: https://bitsbyteslab.com/blog/ppocrv6-coreml-migration/
+- Related Project: Cappuccino — 截屏神器 &amp; AI (Proprietary)
+- Published: 2026-11-27
+- Tags: Core ML, PP-OCRv6, macOS, ONNX, Apple Silicon, Swift
+---
+
+&gt; **适用环境**：Cappuccino（macOS 15.0+ 通用架构）、Apple M1 Pro、macOS 26.6.2、Xcode 26.2  
+&gt; **转换工具链**：`coremltools 9.0`、`onnx 1.23.2`、`onnx2torch 1.5.15`、`onnxruntime 1.32.0`、`torch 2.15.0`  
+&gt; **核心问题**：移除外部 ONNX Runtime 依赖、将 PP-OCRv6（small det + rec）完整迁移至系统原生 Core ML 时，如何解决动态图算子语义偏差并跑出优于 CPU 的推理延迟？
+
+## 核心结论（TL;DR）
+
+将 PP-OCRv6 的检测与识别模型从 ONNX Runtime 迁移至 Core ML（`MLProgram`）后，Cappuccino 彻底移除了第三方 C++ 运行时依赖。通过规范化 3 处 `SAME_UPPER` 填充、消除 FP16 下的 `MaxPool` 负无穷溢出、改写 4 处 SVTR 动态 `Reshape`，模型在 `W = 32` 至 `3200` 全宽度下与 ONNX Runtime 保持 100% Top-1 对齐。最终采用 **FP16 + `RangeDim` + `.cpuAndGPU` + Swift 侧 9 档宽度分桶**，模型总体积从 **29.4 MB 降至 14.8 MB**，热身推理较原版 CPU 快 **1.8x 至 3.2x**。
+
+---
+
+## 1. 迁移起因与模型契约
+
+Cappuccino 的截图取字、OCR 翻译面板与贴图划词功能均运行同一套本地 PP-OCRv6 管线。旧版本通过 `onnxruntime-swift-package-manager` 在 CPU 上执行推理，上游 SPM 仓库突发 404 且二进制分发域名出现 TLS 证书 SAN 不匹配后，全新环境直接无法拉取依赖构建。
+
+从 macOS 原生架构审视，系统已内置 `CoreML.framework` 与 Metal/MPSGraph 后端。把 29.4 MB 的 ONNX 模型转为 Core ML，既能消除外部 XCFramework 供应链风险，也能把原本吃 CPU 的卷积与注意力算子迁到 GPU 上执行。
+
+动手前，先提取两个原版 ONNX 模型的算子与输入输出契约：
+
+| 模型 | Opset | 输入 `x` | 输出 `fetch_name_0` | 算子数 | 结构特征 |
+| :--- | ---: | :--- | :--- | ---: | :--- |
+| `det_inference.onnx` | 14 | `[N, 3, H, W]` | `[N, 1, H, W]` | 14 | DBNet 检测头，含 6 个 `Resize` 与 3 个 `SAME_UPPER` 节点 |
+| `rec_inference.onnx` | 11 | `[N, 3, 48, W]` | `[N, T, 18710]` | 25 | 骨干网络 + 2 层 SVTR 注意力头 + 18,710 类 CTC 输出（$T = W/8$） |
+
+新版 `coremltools` 已移除直接的 ONNX 前端，整体转换链路按以下 5 步展开：
+
+```text
+ONNX 原模型 (.onnx)
+  --&gt; 图规范化 (SAME_UPPER -&gt; pads / SVTR Reshape -&gt; -1)
+  --&gt; onnx2torch (PyTorch FX)
+  --&gt; torch.jit.trace + coremltools (FP16 MLProgram)
+  --&gt; xcrun coremlcompiler compile (.mlmodelc)
+```
+
+---
+
+## 2. 转换链路中的四个核心坑与解法
+
+`det` 与 `rec` 的主干算子都很常规，真正卡住转换或静默引入 Bug 的点集中在图规范化、边界填充值与动态形状追踪。
+
+### 2.1 `onnx2torch` 拒绝 `auto_pad=&quot;SAME_UPPER&quot;`
+
+直接调用 `onnx2torch.convert` 会在第一个带自动填充的卷积节点中断：
+
+```text
+NotImplementedError: &quot;SAME_UPPER&quot; auto_pad is not implemented
+```
+
+PaddlePaddle 导出 `padding=&quot;SAME&quot;` 时会写入 `auto_pad=&quot;SAME_UPPER&quot;`。遍历两个 ONNX 图确认，各自仅有 3 个节点触发该属性（`Conv.1`、`Conv.2`、`MaxPool.0`），且超参数完全一致：`kernel_shape = [2, 2]`、`strides = [1, 1]`、`dilations = [1, 1]`。
+
+代入 ONNX `SAME_UPPER` 定义计算任意空间维度 $N$ 的总填充量：
+
+$$\text{pad\_total} = \left(\lceil N / 1 \rceil - 1\right) \cdot 1 + \left((2 - 1) \cdot 1 + 1\right) - N = 1$$
+
+步长为 1、核宽为 2 时，总填充量恒等于 1，与输入尺寸无关。按 `SAME_UPPER` 前少后多规则拆分，将 3 个节点的属性改写为 `auto_pad = &quot;NOTSET&quot;` 与固定非对称 `pads = [0, 0, 1, 1]`，数学上与原图严格等价。
+
+### 2.2 `MaxPool` 边界填充值与 FP16 溢出陷阱
+
+把 `MaxPool.0` 改成显式非对称 `pads = [0, 0, 1, 1]` 后，必须核查边界填充值。ONNX 规范要求 `MaxPool` 的越界填充视为 $-\infty$，否则特征图为负值时，零填充会被误选为局部最大值。
+
+查阅 `onnx2torch/node_converters/max_pool.py` 源码可知，它在遇到非对称填充时会自动在池化前插入 `OnnxPadStatic` 并设置 `constant_value = float(&quot;-inf&quot;)`。在 FP32 生成的 `model.mil` 中，`Conv` 使用 `0.0`，`MaxPool` 使用 `-3.40e38`（`-FLT_MAX`），语义准确。
+
+问题出现在切换至 FP16 时，`coremltools` 报出常量类型转换溢出警告：
+
+```text
+coremltools/converters/mil/mil/ops/defs/iOS15/elementwise_unary.py:889:
+RuntimeWarning: overflow encountered in cast
+```
+
+`-FLT_MAX` 远超 FP16 表示下限（$-65504$）。回查两个模型的拓扑结构，发现 `MaxPool.0` 的直接前驱算子均是 `Relu`，其输出恒满足 $x \ge 0$。在非负输入前提下，$\max(x, -\infty)$ 与 $\max(x, 0.0)$ 完全等价。我们在转换阶段将前驱为 `Relu` 的 `OnnxPadStatic(constant_value=-inf)` 显式改为 `0.0`，彻底消除溢出警告且零精度损失。
+
+### 2.3 `torch.jit.trace` 固化 SVTR 识别头动态宽度
+
+解决填充问题后，`det` 模型一次通过多分辨率校验，但 `rec` 模型在推理非 trace 宽度时触发 E5RT 运行时崩溃：
+
+```text
+E5RT encountered an STL exception. msg = Failed to PropagateInputTensorShapes:
+Validation error during type inference for ios18.reshape:
+cannot reshape tensor of size 48000 into shape [1, 8, 40, 15].
+```
+
+根因位于 `onnx2torch` 的 `OnnxShape` 与 `OnnxReshape`：二者使用 `torch.tensor(input.shape)` 与 `torch.Size(shape)` 构造目标形状。当以 `W = 320`（$T = 40$）执行 `torch.jit.trace` 时，动态长度 `40` 被固化为常量 `[1, 8, 40, 15]`。
+
+在 ONNX Runtime 中将尾部中间张量挂出为输出节点，分别运行 `W = 128`、`320`、`960` 抓取真实形状后，锁定 2 层 SVTR 注意力头中的全部 4 处动态 `Reshape`：
+
+| 节点名 | 输入形状 | 原动态目标形状 | 改写后的 `-1` 静态目标 |
+| :--- | :--- | :--- | :--- |
+| `Reshape.54` | `[1, 120, 1, T]` | `Shape -&gt; Slice -&gt; Concat` | `[0, 120, -1]` |
+| `Reshape.58` | `[1, 8, T, 15]` | `Shape(slice.1)` | `[0, 8, -1, 15]` |
+| `Reshape.66` | `[1, 8, T, 15]` | `Shape(slice.4)` | `[0, 8, -1, 15]` |
+| `Reshape.73` | `[1, T, 120]` | `Concat([0, 1, T, 120])` | `[0, 1, -1, 120]` |
+
+ONNX `Reshape` 中 `0` 表示沿用对应轴输入维度，`-1` 表示按元素总数自动推导动态时间步 $T$。改写后，`rec` 模型在 `[1, 3, 48, RangeDim(32, 3200)]` 范围内完整保留了动态宽度能力。
+
+### 2.4 `det` 中 `Resize` 追踪警告的核查
+
+追踪 `det_inference.onnx` 时，`onnx2torch/node_converters/resize.py` 会发出 `scales = scales.tolist()` 警告。如果原图依赖动态 `sizes`，固化后会在非方形截图上发生错位。逐一检查全部 6 个 `Resize` 节点后确认，它们均为 `mode = nearest`、`coordinate_transformation_mode = asymmetric`、`nearest_mode = floor`，且全部使用常量倍率（`2x`、`4x`、`8x`），在 MIL 中生成精确的 `upsample_nearest_neighbor`，可安全适配任意截图尺寸。
+
+### 核心转换脚本片段
+
+```python
+# convert_ppocr_to_coreml.py (精简核心逻辑)
+import numpy as np
+import onnx
+import torch
+import coremltools as ct
+from onnx2torch import convert as onnx_to_torch
+from onnx2torch.node_converters.pad import OnnxPadStatic
+
+
+def normalize_onnx(onnx_path: str, fix_rec_reshapes: bool) -&gt; onnx.ModelProto:
+    model = onnx.load(onnx_path)
+    for node in model.graph.node:
+        attrs = {a.name: a for a in node.attribute}
+        if &quot;auto_pad&quot; in attrs and attrs[&quot;auto_pad&quot;].s == b&quot;SAME_UPPER&quot;:
+            k = list(attrs[&quot;kernel_shape&quot;].ints)
+            s = list(attrs[&quot;strides&quot;].ints)
+            d = list(attrs[&quot;dilations&quot;].ints) if &quot;dilations&quot; in attrs else [1, 1]
+            assert k == [2, 2] and s == [1, 1] and d == [1, 1]
+            node.attribute.remove(attrs[&quot;auto_pad&quot;])
+            if &quot;pads&quot; in attrs:
+                node.attribute.remove(attrs[&quot;pads&quot;])
+            node.attribute.append(onnx.helper.make_attribute(&quot;auto_pad&quot;, &quot;NOTSET&quot;))
+            node.attribute.append(onnx.helper.make_attribute(&quot;pads&quot;, [0, 0, 1, 1]))
+
+    if fix_rec_reshapes:
+        static_shapes = {
+            &quot;Reshape.54&quot;: [0, 120, -1],
+            &quot;Reshape.58&quot;: [0, 8, -1, 15],
+            &quot;Reshape.66&quot;: [0, 8, -1, 15],
+            &quot;Reshape.73&quot;: [0, 1, -1, 120],
+        }
+        for node in model.graph.node:
+            if node.op_type == &quot;Reshape&quot; and node.name in static_shapes:
+                name = f&quot;__static_shape_{node.name}&quot;
+                arr = np.array(static_shapes[node.name], dtype=np.int64)
+                model.graph.initializer.append(onnx.numpy_helper.from_array(arr, name=name))
+                node.input[1] = name
+    return model
+
+
+def convert_fp16(onnx_path: str, trace_shape, ct_shape, fix_rec: bool):
+    proto = normalize_onnx(onnx_path, fix_rec_reshapes=fix_rec)
+    torch_model = onnx_to_torch(proto).eval()
+    # MaxPool.0 前驱均为 Relu (&gt;= 0)，0.0 填充与 -inf 数学等价且避免 FP16 常量溢出
+    for mod in torch_model.modules():
+        if isinstance(mod, OnnxPadStatic) and mod.constant_value == float(&quot;-inf&quot;):
+            mod.constant_value = 0.0
+    with torch.no_grad():
+        traced = torch.jit.trace(torch_model, torch.randn(*trace_shape))
+    return ct.convert(
+        traced,
+        inputs=[ct.TensorType(name=&quot;x&quot;, shape=ct_shape, dtype=np.float32)],
+        outputs=[ct.TensorType(name=&quot;fetch_name_0&quot;, dtype=np.float32)],
+        convert_to=&quot;mlprogram&quot;,
+        minimum_deployment_target=ct.target.macOS15,
+        compute_precision=ct.precision.FLOAT16,
+    )
+```
+
+---
+
+## 3. 数值对齐与多语言端到端审计
+
+所有精度评估均以原版 ONNX Runtime（`CPUExecutionProvider`）为基准，在相同输入张量与预处理管线下逐项校验。
+
+### 3.1 检测模型极端比例校验
+
+在 5 组非对称与极端分辨率下（随机均匀分布输入 `[-2.5, 2.5]`），Core ML FP32 与 ONNX Runtime 的输出误差全部落在单精度浮点噪声区间内，零 NaN：
+
+| 输入形状 `[1, 3, H, W]` | `max_abs` | `mean_abs` | NaN |
+| :--- | ---: | ---: | :--- |
+| `[1, 3, 32, 32]` | `1.25e-07` | `2.51e-08` | 无 |
+| `[1, 3, 32, 960]` | `1.38e-07` | `2.40e-08` | 无 |
+| `[1, 3, 960, 32]` | `1.29e-07` | `2.54e-08` | 无 |
+| `[1, 3, 480, 736]` | `2.19e-04` | `4.90e-06` | 无 |
+| `[1, 3, 960, 960]` | `5.16e-05` | `4.29e-06` | 无 |
+
+在 `960x640` 真实 4 行中英文文档渲染图上（概率阈值 `&gt; 0.3`，基准有效像素 `23,492`）：
+
+- **Core ML FP32**：`max_diff = 6.92e-05`，二值掩码 **IoU = 1.000000**；
+- **Core ML FP16**：`max_diff = 3.24e-02`，二值掩码 **IoU = 0.998511**，检测框与后处理结果稳定。
+
+### 3.2 识别模型全宽度扫描与多语言 CTC 解码
+
+覆盖 `W = 32, 64, 160, 320, 480, 960, 1600, 3200` 共 8 档宽度测试，输出时间步 $T = W / 8$（`4` 至 `400`）与 ONNX Runtime 全部一致，FP32 最大绝对误差处于 `1.97e-05` 至 `1.08e-04`，18,710 类 argmax Top-1 匹配率全部为 **100.00%**。
+
+![PP-OCRv6 识别模型全动态宽度数值误差与形状策略对比](/images/blog/ppocrv6_fig2_width_parity.png)
+
+使用与 Swift 端完全一致的预处理（BGR 通道顺序、`H = 48` 等比缩放、右侧黑边填充、`(x / 255 - 0.5) / 0.5` 归一化）与 CTC 贪婪解码，测试 5 组真实渲染文本样本：
+
+| 样本内容类型 | 宽度 `W` | FP32 vs ORT | FP16 vs ORT | 分桶填充 (FP16) vs ORT |
+| :--- | ---: | :--- | :--- | :--- |
+| 中文 + 数字 + 标点 | `608`（桶 `768`） | 100% 一致 (`3.46e-6`) | 100% 一致 (`2.25e-3`) | 100% 一致 |
+| 英文 + 版本号 | `672`（桶 `768`） | 100% 一致 (`4.77e-6`) | 100% 一致 (`3.30e-3`) | 100% 一致 |
+| 中英混排 + 百分比括号 | `736`（桶 `768`） | 100% 一致 (`3.04e-6`) | 100% 一致 (`4.49e-3`) | 100% 一致 |
+| 极短文本（`&quot;OK&quot;`） | `96`（桶 `128`） | 100% 一致 (`3.58e-7`) | 100% 一致 (`1.10e-6`) | 100% 一致 |
+| 超长混排长句（`W &gt; 1600`） | `1920`（桶 `2048`） | 100% 一致 (`1.86e-5`) | 100% 一致 (`2.65e-3`) | 100% 一致 |
+
+---
+
+## 4. 三个反直觉的性能实测结论
+
+首次接入 FP32 Core ML 模型后，单测在冷启动下跑完一张合成图耗时 `8.358 s`。随后我们在 Apple M1 Pro 上系统测量了精度（FP32 / FP16）、动态形状策略（`RangeDim` / `EnumeratedShapes`）与计算单元（`.all` / `.cpuAndGPU`），得到三组与常见经验相反的数据。
+
+### 4.1 FP16 体积减半且全面提速
+
+| 指标 | ONNX Runtime (CPU) | Core ML FP32 | Core ML FP16 |
+| :--- | ---: | ---: | ---: |
+| 模型总体积（det + rec） | `29.4 MB` | `29.5 MB` | **`14.8 MB`** |
+| DET `960x640` 热身耗时 | `95.0 ms` | `82.5 ms` | **`51.4 ms`** |
+| REC `W = 320` 热身耗时 | `12.9 ms` | `7.8 ms` | **`4.0 ms`** |
+| REC `W = 1600` 热身耗时 | `51.3 ms` | `20.4 ms` | **`15.1 ms`** |
+
+在保持多语言 CTC 逐字 100% 一致的前提下，FP16 把两个模型打包体积直接减半（`det 4.8 MB + rec 10.0 MB`），GPU 原生 FP16 吞吐也将推理延迟进一步压低。
+
+### 4.2 `EnumeratedShapes` 在 `PPOCRv6Rec` 上反而更慢
+
+Core ML 常规最佳实践建议用 `ct.EnumeratedShapes` 替代 `ct.RangeDim`，期望在加载时预编译离散形状以命中 Apple Neural Engine（ANE）。实际测试将 `rec` 转为 9 档 `EnumeratedShapes([128, 256, 384, 512, 768, 1024, 1536, 2048, 3200])` 后，出现了两项严重退化：
+
+1. 加载阶段依然触发 `MILCompilerForANE error: ANECCompile() FAILED`（受限因素包括 `18,710` 维分类头输出通道与 SVTR 注意力结构）。
+2. 模型加载时间暴涨至 **`3595.0 ms`**，热身推理退化到 **`62.7 ms` 至 `94.9 ms`**，远慢于 `RangeDim`。
+
+### 4.3 `.cpuAndGPU` 在加载与推理上全面优于 `.all`
+
+既然动态 PP-OCRv6 在当前 ANE 编译器上无法通过编译，保持默认 `computeUnits = .all` 会迫使运行时每次加载先走一遍失败的 ANE 编译、抛出内部异常，再把子图切分回落并引入额外的设备间同步开销。
+
+在 Apple M1 Pro 上对比清理后的 FP16 `RangeDim` 模型：
+
+| 模型与阶段 | `computeUnits = .all` | `computeUnits = .cpuAndGPU` | 变化 |
+| :--- | ---: | ---: | :--- |
+| DET 模型加载 | `999.0 ms` | **`251.8 ms`** | 快 4.0x |
+| DET 首次 `(480x640)` | `465.2 ms` | **`45.9 ms`** | 快 10.1x |
+| DET 热身 `(480x640)` | `30.9 ms` | **`29.2 ms`** | 略快 |
+| REC 模型加载 | `1570.8 ms` | **`239.5 ms`** | 快 6.6x |
+| REC 热身 `W = 320` | `55.3 ms` | **`10.1 ms`** | 快 5.5x |
+| REC 热身 `W = 1600` | `69.4 ms` | **`24.7 ms`** | 快 2.8x |
+
+### 4.4 最终折中：模型侧 `RangeDim` + Swift 侧宽度分桶
+
+为了兼顾 `RangeDim` 的 Metal 推理速度与 E5RT 缓存健康度，我们在 Swift 侧（`Cappuccino/OCR/PPOCRv6/PPOCRv6Engine.swift`）把原本按 32 像素步进的 100 种可能宽度向上对齐至 9 档离散桶：
+
+```swift
+// Cappuccino/OCR/PPOCRv6/PPOCRv6Engine.swift
+static let recWidthBuckets: [Int] = [128, 256, 384, 512, 768, 1024, 1536, 2048, 3200]
+
+static func recBucketWidth(for contentWidth: Int) -&gt; Int {
+    for bucket in recWidthBuckets where contentWidth &lt;= bucket {
+        return bucket
+    }
+    return recWidthBuckets.last ?? 3_200
+}
+```
+
+这套组合把 MPSGraph 与 `com.apple.e5rt.e5bundlecache` 中的 `rec` 形状基数封顶在 9 种，既避免长期使用导致缓存持续膨胀，又没有引入 `EnumeratedShapes` 的 3.6 秒加载惩罚。
+
+---
+
+## 5. macOS 工程集成与仓库治理细节
+
+### 5.1 `MLMultiArray` 步长安全读写与严格并发
+
+项目启用了 `SWIFT_STRICT_CONCURRENCY = complete`。接入 `CoreML` 时容易踩坑的一点是直接把 `MLMultiArray` 底层指针当成紧凑数组做 `memcpy`。Metal 路径下 Core ML 可能为行对齐填充额外步长（`strides`），我们按实际步长做了双路径封装：
+
+```swift
+// Cappuccino/OCR/PPOCRv6/PPOCRv6Engine.swift (核心读写逻辑)
+private func makeInputArray(from data: Data, shape: [Int]) throws -&gt; MLMultiArray {
+    let array = try MLMultiArray(shape: shape.map { NSNumber(value: $0) }, dataType: .float32)
+    let count = shape.reduce(1, *)
+    let strides = array.strides.map(\.intValue)
+    let compact = Self.compactStrides(for: shape)
+
+    try data.withUnsafeBytes { srcRaw in
+        let src = srcRaw.bindMemory(to: Float.self)
+        guard src.count &gt;= count else {
+            throw OCRServiceError.inferenceFailed(&quot;input tensor byte count mismatch&quot;)
+        }
+        array.withUnsafeMutableBytes { dstRaw, dstStrides in
+            let dst = dstRaw.bindMemory(to: Float.self)
+            if strides == compact, let srcBase = src.baseAddress, let dstBase = dst.baseAddress {
+                dstBase.update(from: srcBase, count: count)
+                return
+            }
+            for flatIndex in 0..&lt;count {
+                let offset = Self.stridedOffset(
+                    for: flatIndex,
+                    shape: shape,
+                    compactStrides: compact,
+                    actualStrides: dstStrides
+                )
+                dst[offset] = src[flatIndex]
+            }
+        }
+    }
+    return array
+}
+```
+
+模型调用由 `PPOCRv6Engine` 内部 `NSLock` 串行化保护，并在逐行识别循环内包裹 `autoreleasepool`，及时释放临时 `CGImage` 与 `MLMultiArray`。
+
+### 5.2 预编译 `.mlmodelc` 与通用架构分发
+
+Cappuccino 的 `project.yml` 将 `Resources/PPOCRv6` 声明为文件夹引用（`type: folder`），且单元测试与 SPM 环境需直接从该目录加载模型。使用 `xcrun coremlcompiler compile` 预编译为 `.mlmodelc` 放入目录后，App 首次启动无需再调用 `MLModel.compileModel(at:)`。
+
+核查 `det_inference.mlmodelc` 与 `rec_inference.mlmodelc` 的产物结构，目录内仅含 `model.mil`、`weights/weight.bin`、`coremldata.bin`、`metadata.json` 与 `analytics/coremldata.bin`，不含绑定特定 CPU 指令集或 ANE 固件的二进制，最终 Release 通用归档（`x86_64 arm64`）整包体积收敛至 `61 MB`，其中 `Resources/PPOCRv6` 占 `15 MB`。
+
+### 5.3 容易遗漏的 Git LFS 规则
+
+旧仓库的 `.gitattributes` 只跟踪了 `*.onnx`。删除 `.onnx` 换入 `.mlmodelc` 后，如果直接提交，两个 `weights/weight.bin`（合计 14.8 MB）会绕过 LFS 写入普通 Git 对象库。迁移时必须补齐规则并用 `git check-attr` 验证：
+
+```text
+# .gitattributes
+*.onnx filter=lfs diff=lfs merge=lfs -text
+Resources/PPOCRv6/**/*.bin filter=lfs diff=lfs merge=lfs -text
+```
+
+---
+
+## 6. 适用边界与权衡
+
+这次迁移解决了 Cappuccino 的依赖阻断与包体冗余，但方案本身有明确边界：
+
+- **硬件部署前提**：模型目标版本为 `macOS 15.0+`；若需兼容更早的 macOS 12/13，需重新验证 MIL opset 与 `MLMultiArray.withUnsafeMutableBytes` 行为。
+- **检测模型仍受动态形状缓存影响**：截图长宽比变化范围广，`det` 保留了 `RangeDim(32, 1920)`；首次遇到未缓存分辨率时仍会出现数十毫秒级的 MPSGraph 特化耗时。
+- **未启用 ANE**：针对带 18,710 类输出头的 SVTR 识别模型，在当前 macOS ANE 编译器下强行追求 ANE 反而得不偿失；后续若升级新版操作系统或更换更小词表模型，可重新基准测试 `.all`。
+
+---
+
+## FAQ
+
+### PP-OCRv6 识别模型转为 Core ML 后，如何保留 [1, 3, 48, W] 动态宽度？
+
+`onnx2torch` 在 `torch.jit.trace` 阶段会把 `Shape` 与 `Reshape` 推导出的序列长度固化为静态常量。定位 SVTR 注意力头中的 4 处动态 `Reshape` 节点（`Reshape.54`、`Reshape.58`、`Reshape.66`、`Reshape.73`），将其目标形状改写为含 `-1` 的静态张量（如 `[0, 8, -1, 15]` 与 `[0, 1, -1, 120]`）后，模型即可在 `W = 32` 至 `3200` 全范围内保持 `T = W / 8` 的动态输出。
+
+### PP-OCRv6 在 Core ML 上应该用 FP32 还是 FP16？精度会下降吗？
+
+在 Apple M1 Pro 实测中，FP16 将 `det` 与 `rec` 模型总体积从 `29.5 MB` 降至 `14.8 MB`，`960x640` 检测耗时从 `82.5 ms` 降至 `51.4 ms`，`W = 320` 识别耗时从 `7.8 ms` 降至 `4.0 ms`。数值对齐上，FP16 检测掩码与 ONNX Runtime 的 IoU 达到 `0.998511`，5 组中英文与超长文本样本的 CTC 解码逐字一致率保持 `100%`。
+
+### 为什么 PP-OCRv6 在 macOS 上选择 RangeDim + .cpuAndGPU，而非 EnumeratedShapes + .all？
+
+实测显示 PP-OCRv6 识别模型在 `EnumeratedShapes` 与 `.all` 下仍会触发 `ANECCompile()` 失败并回落，加载耗时飙升至 `3595 ms`，热身推理退化至 `62.7` 至 `94.9 ms`。改用 FP16 `RangeDim` 配合 `.cpuAndGPU` 后，加载降至 `239.5 ms`，热身推理降至 `10.1` 至 `24.7 ms`；再由 Swift 侧将输入宽度收敛至 9 档离散桶，兼顾高速推理与 E5RT 缓存边界。
+
+### 预编译的 .mlmodelc 目录可以直接随 macOS 通用架构（arm64 + x86_64）应用分发吗？
+
+可以。核查 `coremlcompiler` 输出的 `det_inference.mlmodelc` 与 `rec_inference.mlmodelc`，内部仅包含 `model.mil`、`weights/weight.bin`、`coremldata.bin` 与 `metadata.json`，不含架构绑定的 Mach-O 或硬件固件二进制；硬件内核由目标机运行期 E5RT 按当前芯片编译。</template><header class="screen-line-bottom px-4 sm:px-10 lg:px-12 py-9 sm:py-12 bg-dot-grid"><div class="flex flex-wrap items-center gap-2.5 font-mono text-xs text-zinc-500 dark:text-zinc-400 mb-3.5 tabular-nums"><time datetime="2026-11-27T00:00:00.000Z">发布于 2026.11.27</time><span>·</span><span>11 分钟阅读</span></div><h1 class="text-2xl sm:text-3xl lg:text-[2.15rem] font-bold tracking-tight text-zinc-950 dark:text-zinc-50 leading-[1.28] max-w-5xl text-balance">PP-OCRv6 迁移至 Apple Core ML 实战：图改写、数值审计与反直觉调优</h1><p class="mt-4 text-[15px] sm:text-base text-zinc-600 dark:text-zinc-400 max-w-4xl leading-[1.7] text-pretty">记录 macOS 截图工具 Cappuccino 将 PP-OCRv6 从 ONNX Runtime 迁移至 Core ML 的工程复盘：解决 SAME_UPPER 填充溢出与 SVTR 动态宽度固化，以 FP16 将模型体积减半至 14.8 MB，并通过实测推翻 EnumeratedShapes 与 .all 默认配置。</p><div class="mt-5 flex flex-wrap items-center gap-2"><span class="font-mono text-[11px] px-2.5 py-0.5 rounded-full border border-edge bg-white dark:bg-zinc-950 text-zinc-600 dark:text-zinc-300">#Core ML</span><span class="font-mono text-[11px] px-2.5 py-0.5 rounded-full border border-edge bg-white dark:bg-zinc-950 text-zinc-600 dark:text-zinc-300">#PP-OCRv6</span><span class="font-mono text-[11px] px-2.5 py-0.5 rounded-full border border-edge bg-white dark:bg-zinc-950 text-zinc-600 dark:text-zinc-300">#macOS</span><span class="font-mono text-[11px] px-2.5 py-0.5 rounded-full border border-edge bg-white dark:bg-zinc-950 text-zinc-600 dark:text-zinc-300">#ONNX</span><span class="font-mono text-[11px] px-2.5 py-0.5 rounded-full border border-edge bg-white dark:bg-zinc-950 text-zinc-600 dark:text-zinc-300">#Apple Silicon</span><span class="font-mono text-[11px] px-2.5 py-0.5 rounded-full border border-edge bg-white dark:bg-zinc-950 text-zinc-600 dark:text-zinc-300">#Swift</span></div></header><div class="screen-line-bottom grid grid-cols-1 lg:grid-cols-[minmax(0,1fr)_300px] xl:grid-cols-[minmax(0,1fr)_340px] divide-y lg:divide-y-0 lg:divide-x divide-edge"><!-- Left Column: Illustrated Essay Content --><div class="px-4 sm:px-10 lg:px-14 py-8 sm:py-10 min-w-0"><!-- Mobile Collapsible TOC --><details data-mobile-toc class="lg:hidden mb-6 rounded-lg border border-edge bg-zinc-50/70 dark:bg-zinc-900/40 overflow-hidden group"><summary class="px-4 py-2.5 cursor-pointer list-none flex items-center justify-between font-mono text-xs font-medium text-zinc-700 dark:text-zinc-200"><span class="flex items-center gap-2"><span class="w-1.5 h-1.5 rounded-full bg-espresso-500"></span>文章目录 (26)</span><span class="text-zinc-500 dark:text-zinc-400 transition-transform group-open:rotate-180">▾</span></summary><nav class="px-4 pb-3 pt-1.5 border-t border-edge space-y-1 text-xs max-h-[55vh] overflow-y-auto"><a href="#核心结论tldr" class="block py-1 text-zinc-600 dark:text-zinc-300 hover:text-espresso-500 font-medium">核心结论（TL;DR）</a><a href="#1-迁移起因与模型契约" class="block py-1 text-zinc-600 dark:text-zinc-300 hover:text-espresso-500 font-medium">1. 迁移起因与模型契约</a><a href="#2-转换链路中的四个核心坑与解法" class="block py-1 text-zinc-600 dark:text-zinc-300 hover:text-espresso-500 font-medium">2. 转换链路中的四个核心坑与解法</a><a href="#21-onnx2torch-拒绝-auto_padsame_upper" class="block py-1 text-zinc-600 dark:text-zinc-300 hover:text-espresso-500 pl-4 text-[11px] text-zinc-500 dark:text-zinc-400">2.1 onnx2torch 拒绝 auto_pad=&quot;SAME_UPPER&quot;</a><a href="#22-maxpool-边界填充值与-fp16-溢出陷阱" class="block py-1 text-zinc-600 dark:text-zinc-300 hover:text-espresso-500 pl-4 text-[11px] text-zinc-500 dark:text-zinc-400">2.2 MaxPool 边界填充值与 FP16 溢出陷阱</a><a href="#23-torchjittrace-固化-svtr-识别头动态宽度" class="block py-1 text-zinc-600 dark:text-zinc-300 hover:text-espresso-500 pl-4 text-[11px] text-zinc-500 dark:text-zinc-400">2.3 torch.jit.trace 固化 SVTR 识别头动态宽度</a><a href="#24-det-中-resize-追踪警告的核查" class="block py-1 text-zinc-600 dark:text-zinc-300 hover:text-espresso-500 pl-4 text-[11px] text-zinc-500 dark:text-zinc-400">2.4 det 中 Resize 追踪警告的核查</a><a href="#核心转换脚本片段" class="block py-1 text-zinc-600 dark:text-zinc-300 hover:text-espresso-500 pl-4 text-[11px] text-zinc-500 dark:text-zinc-400">核心转换脚本片段</a><a href="#3-数值对齐与多语言端到端审计" class="block py-1 text-zinc-600 dark:text-zinc-300 hover:text-espresso-500 font-medium">3. 数值对齐与多语言端到端审计</a><a href="#31-检测模型极端比例校验" class="block py-1 text-zinc-600 dark:text-zinc-300 hover:text-espresso-500 pl-4 text-[11px] text-zinc-500 dark:text-zinc-400">3.1 检测模型极端比例校验</a><a href="#32-识别模型全宽度扫描与多语言-ctc-解码" class="block py-1 text-zinc-600 dark:text-zinc-300 hover:text-espresso-500 pl-4 text-[11px] text-zinc-500 dark:text-zinc-400">3.2 识别模型全宽度扫描与多语言 CTC 解码</a><a href="#4-三个反直觉的性能实测结论" class="block py-1 text-zinc-600 dark:text-zinc-300 hover:text-espresso-500 font-medium">4. 三个反直觉的性能实测结论</a><a href="#41-fp16-体积减半且全面提速" class="block py-1 text-zinc-600 dark:text-zinc-300 hover:text-espresso-500 pl-4 text-[11px] text-zinc-500 dark:text-zinc-400">4.1 FP16 体积减半且全面提速</a><a href="#42-enumeratedshapes-在-ppocrv6rec-上反而更慢" class="block py-1 text-zinc-600 dark:text-zinc-300 hover:text-espresso-500 pl-4 text-[11px] text-zinc-500 dark:text-zinc-400">4.2 EnumeratedShapes 在 PPOCRv6Rec 上反而更慢</a><a href="#43-cpuandgpu-在加载与推理上全面优于-all" class="block py-1 text-zinc-600 dark:text-zinc-300 hover:text-espresso-500 pl-4 text-[11px] text-zinc-500 dark:text-zinc-400">4.3 .cpuAndGPU 在加载与推理上全面优于 .all</a><a href="#44-最终折中模型侧-rangedim--swift-侧宽度分桶" class="block py-1 text-zinc-600 dark:text-zinc-300 hover:text-espresso-500 pl-4 text-[11px] text-zinc-500 dark:text-zinc-400">4.4 最终折中：模型侧 RangeDim + Swift 侧宽度分桶</a><a href="#5-macos-工程集成与仓库治理细节" class="block py-1 text-zinc-600 dark:text-zinc-300 hover:text-espresso-500 font-medium">5. macOS 工程集成与仓库治理细节</a><a href="#51-mlmultiarray-步长安全读写与严格并发" class="block py-1 text-zinc-600 dark:text-zinc-300 hover:text-espresso-500 pl-4 text-[11px] text-zinc-500 dark:text-zinc-400">5.1 MLMultiArray 步长安全读写与严格并发</a><a href="#52-预编译-mlmodelc-与通用架构分发" class="block py-1 text-zinc-600 dark:text-zinc-300 hover:text-espresso-500 pl-4 text-[11px] text-zinc-500 dark:text-zinc-400">5.2 预编译 .mlmodelc 与通用架构分发</a><a href="#53-容易遗漏的-git-lfs-规则" class="block py-1 text-zinc-600 dark:text-zinc-300 hover:text-espresso-500 pl-4 text-[11px] text-zinc-500 dark:text-zinc-400">5.3 容易遗漏的 Git LFS 规则</a><a href="#6-适用边界与权衡" class="block py-1 text-zinc-600 dark:text-zinc-300 hover:text-espresso-500 font-medium">6. 适用边界与权衡</a><a href="#faq" class="block py-1 text-zinc-600 dark:text-zinc-300 hover:text-espresso-500 font-medium">FAQ</a><a href="#pp-ocrv6-识别模型转为-core-ml-后如何保留-1-3-48-w-动态宽度" class="block py-1 text-zinc-600 dark:text-zinc-300 hover:text-espresso-500 pl-4 text-[11px] text-zinc-500 dark:text-zinc-400">PP-OCRv6 识别模型转为 Core ML 后，如何保留 [1, 3, 48, W] 动态宽度？</a><a href="#pp-ocrv6-在-core-ml-上应该用-fp32-还是-fp16精度会下降吗" class="block py-1 text-zinc-600 dark:text-zinc-300 hover:text-espresso-500 pl-4 text-[11px] text-zinc-500 dark:text-zinc-400">PP-OCRv6 在 Core ML 上应该用 FP32 还是 FP16？精度会下降吗？</a><a href="#为什么-pp-ocrv6-在-macos-上选择-rangedim--cpuandgpu而非-enumeratedshapes--all" class="block py-1 text-zinc-600 dark:text-zinc-300 hover:text-espresso-500 pl-4 text-[11px] text-zinc-500 dark:text-zinc-400">为什么 PP-OCRv6 在 macOS 上选择 RangeDim + .cpuAndGPU，而非 EnumeratedShapes + .all？</a><a href="#预编译的-mlmodelc-目录可以直接随-macos-通用架构arm64--x86_64应用分发吗" class="block py-1 text-zinc-600 dark:text-zinc-300 hover:text-espresso-500 pl-4 text-[11px] text-zinc-500 dark:text-zinc-400">预编译的 .mlmodelc 目录可以直接随 macOS 通用架构（arm64 + x86_64）应用分发吗？</a></nav></details><script type="module">function e(){document.querySelectorAll(`[data-mobile-toc]`).forEach(e=>{e.dataset.bound!==`true`&&(e.dataset.bound=`true`,e.querySelectorAll(`a`).forEach(t=>{t.addEventListener(`click`,()=>{e.open=!1})}))});let e=document.querySelector(`[data-toc-minimap]`);if(!e||e.dataset.bound===`true`)return;e.dataset.bound=`true`;let t=e.querySelector(`[data-toc-nav]`),n=Array.from(e.querySelectorAll(`[data-toc-link]`)),r=Array.from(e.querySelectorAll(`[data-toc-bar]`)),i=e.querySelector(`[data-toc-progress]`),a=n.map(e=>e.dataset.tocLink||``).filter(Boolean),o=a.map(e=>document.getElementById(e)).filter(e=>!!e),s=``;function c(e){if(e===s)return;s=e;let i=null;if(n.forEach(t=>{let n=t.dataset.tocLink===e;n&&(i=t),t.classList.toggle(`border-espresso-500`,n),t.classList.toggle(`text-zinc-950`,n),t.classList.toggle(`dark:text-zinc-50`,n),t.classList.toggle(`border-transparent`,!n),t.classList.toggle(`text-zinc-500`,!n),t.classList.toggle(`dark:text-zinc-400`,!n)}),t&&i){let e=i,n=t.scrollTop,r=n+t.clientHeight,a=e.offsetTop-t.offsetTop,o=a+e.offsetHeight;(a<n+12||o>r-12)&&t.scrollTo({top:Math.max(0,a-t.clientHeight*.35),behavior:`smooth`})}r.forEach(t=>{let n=t.querySelector(`span`);if(!n)return;let r=t.dataset.tocBar===e;n.classList.toggle(`bg-espresso-500`,r),n.classList.toggle(`h-[3.5px]`,r),n.classList.toggle(`bg-zinc-300`,!r),n.classList.toggle(`dark:bg-zinc-700`,!r)})}function l(){let e=document.querySelector(`[data-article-body]`);if(e&&i){let t=e.getBoundingClientRect(),n=Math.max(1,e.offsetHeight-window.innerHeight*.55),r=Math.min(n,Math.max(0,-t.top+120)),a=Math.round(r/n*100);i.textContent=`${a}%`}let t=a[0]||``;for(let e of o)if(e.getBoundingClientRect().top<=130)t=e.id;else break;t&&c(t)}window.addEventListener(`scroll`,l,{passive:!0}),l()}e(),document.addEventListener(`astro:page-load`,e);</script><!-- Cover Architectural Figure with Lightbox (optional) --><div class="mb-7"><figure data-dai-lightbox class="group/fig rounded-xl border border-edge bg-zinc-50/80 dark:bg-zinc-950/90 p-2 sm:p-2.5 overflow-hidden transition-colors hover:border-espresso-500/45"><div class="relative overflow-hidden rounded-lg border border-edge bg-white dark:bg-zinc-900"><picture class="block"><source srcset="/images/blog/ppocrv6_fig1_runtime_benchmark.webp" type="image/webp"><img src="/images/blog/ppocrv6_fig1_runtime_benchmark.png" alt="Apple Silicon 上 PP-OCRv6 的 ONNX Runtime CPU、Core ML FP32 与 FP16 推理耗时及计算单元对比" width="2304" height="1216" decoding="async" data-lightbox-src="/images/blog/ppocrv6_fig1_runtime_benchmark.png" data-lightbox-spec="FIG 01 · PP-OCRV6 CORE ML BENCHMARK · APPLE M1 PRO · MACOS 15+" class="w-full h-auto block cursor-zoom-in transition-transform duration-300 ease-out group-hover/fig:scale-[1.008]" loading="eager"></picture><span aria-hidden="true" class="pointer-events-none absolute right-2.5 bottom-2.5 inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-zinc-950/75 text-zinc-100 backdrop-blur-md border border-white/15 font-mono text-[10px] opacity-0 translate-y-1 group-hover/fig:opacity-100 group-hover/fig:translate-y-0 transition-all duration-200 shadow-sm"><svg class="w-3 h-3" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="7"></circle><path d="m21 21-4.3-4.3"></path><path d="M11 8v6M8 11h6"></path></svg>Inspect</span></div><figcaption class="px-1.5 pt-2.5 pb-0.5 flex items-center justify-between gap-3 font-mono text-[10.5px] text-zinc-500 dark:text-zinc-400"><span class="truncate">Apple Silicon 上 PP-OCRv6 的 ONNX Runtime CPU、Core ML FP32 与 FP16 推理耗时及计算单元对比</span><span class="text-espresso-600 dark:text-espresso-400 shrink-0">FIG 01 · PP-OCRV6 CORE ML BENCHMARK · APPLE M1 PRO · MACOS 15+</span></figcaption></figure><p class="mt-1.5 font-mono text-[10px] text-zinc-500 dark:text-zinc-400 text-right">⌕ 点击图表打开蓝图灯箱查看高清细节</p></div><!-- Rendered Markdown Body --><article data-article-body class="espresso-prose max-w-none"><blockquote>
+<p><strong>适用环境</strong>：Cappuccino（macOS 15.0+ 通用架构）、Apple M1 Pro、macOS 26.6.2、Xcode 26.2<br>
+<strong>转换工具链</strong>：<code>coremltools 9.0</code>、<code>onnx 1.23.2</code>、<code>onnx2torch 1.5.15</code>、<code>onnxruntime 1.32.0</code>、<code>torch 2.15.0</code><br>
+<strong>核心问题</strong>：移除外部 ONNX Runtime 依赖、将 PP-OCRv6（small det + rec）完整迁移至系统原生 Core ML 时，如何解决动态图算子语义偏差并跑出优于 CPU 的推理延迟？</p>
+</blockquote>
+<h2 id="核心结论tldr">核心结论（TL;DR）</h2>
+<p>将 PP-OCRv6 的检测与识别模型从 ONNX Runtime 迁移至 Core ML（<code>MLProgram</code>）后，Cappuccino 彻底移除了第三方 C++ 运行时依赖。通过规范化 3 处 <code>SAME_UPPER</code> 填充、消除 FP16 下的 <code>MaxPool</code> 负无穷溢出、改写 4 处 SVTR 动态 <code>Reshape</code>，模型在 <code>W = 32</code> 至 <code>3200</code> 全宽度下与 ONNX Runtime 保持 100% Top-1 对齐。最终采用 <strong>FP16 + <code>RangeDim</code> + <code>.cpuAndGPU</code> + Swift 侧 9 档宽度分桶</strong>，模型总体积从 <strong>29.4 MB 降至 14.8 MB</strong>，热身推理较原版 CPU 快 <strong>1.8x 至 3.2x</strong>。</p>
+<hr>
+<h2 id="1-迁移起因与模型契约">1. 迁移起因与模型契约</h2>
+<p>Cappuccino 的截图取字、OCR 翻译面板与贴图划词功能均运行同一套本地 PP-OCRv6 管线。旧版本通过 <code>onnxruntime-swift-package-manager</code> 在 CPU 上执行推理，上游 SPM 仓库突发 404 且二进制分发域名出现 TLS 证书 SAN 不匹配后，全新环境直接无法拉取依赖构建。</p>
+<p>从 macOS 原生架构审视，系统已内置 <code>CoreML.framework</code> 与 Metal/MPSGraph 后端。把 29.4 MB 的 ONNX 模型转为 Core ML，既能消除外部 XCFramework 供应链风险，也能把原本吃 CPU 的卷积与注意力算子迁到 GPU 上执行。</p>
+<p>动手前，先提取两个原版 ONNX 模型的算子与输入输出契约：</p>
+<table>
+<thead>
+<tr>
+<th align="left">模型</th>
+<th align="right">Opset</th>
+<th align="left">输入 <code>x</code></th>
+<th align="left">输出 <code>fetch_name_0</code></th>
+<th align="right">算子数</th>
+<th align="left">结构特征</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td align="left"><code>det_inference.onnx</code></td>
+<td align="right">14</td>
+<td align="left"><code>[N, 3, H, W]</code></td>
+<td align="left"><code>[N, 1, H, W]</code></td>
+<td align="right">14</td>
+<td align="left">DBNet 检测头，含 6 个 <code>Resize</code> 与 3 个 <code>SAME_UPPER</code> 节点</td>
+</tr>
+<tr>
+<td align="left"><code>rec_inference.onnx</code></td>
+<td align="right">11</td>
+<td align="left"><code>[N, 3, 48, W]</code></td>
+<td align="left"><code>[N, T, 18710]</code></td>
+<td align="right">25</td>
+<td align="left">骨干网络 + 2 层 SVTR 注意力头 + 18,710 类 CTC 输出（<math xmlns="http://www.w3.org/1998/Math/MathML"><mrow><mi>T</mi><mo>=</mo><mi>W</mi><mo>/</mo><mn>8</mn></mrow></math>）</td>
+</tr>
+</tbody>
+</table>
+<p>新版 <code>coremltools</code> 已移除直接的 ONNX 前端，整体转换链路按以下 5 步展开：</p>
+<pre class="astro-code astro-code-themes github-light-default github-dark-default" style="background-color:#ffffff;--shiki-dark-bg:#0d1117;color:#1f2328;--shiki-dark:#e6edf3; overflow-x: auto;" tabindex="0" data-language="text"><code><span class="line"><span>ONNX 原模型 (.onnx)</span></span>
+<span class="line"><span>  --> 图规范化 (SAME_UPPER -> pads / SVTR Reshape -> -1)</span></span>
+<span class="line"><span>  --> onnx2torch (PyTorch FX)</span></span>
+<span class="line"><span>  --> torch.jit.trace + coremltools (FP16 MLProgram)</span></span>
+<span class="line"><span>  --> xcrun coremlcompiler compile (.mlmodelc)</span></span></code></pre>
+<hr>
+<h2 id="2-转换链路中的四个核心坑与解法">2. 转换链路中的四个核心坑与解法</h2>
+<p><code>det</code> 与 <code>rec</code> 的主干算子都很常规，真正卡住转换或静默引入 Bug 的点集中在图规范化、边界填充值与动态形状追踪。</p>
+<h3 id="21-onnx2torch-拒绝-auto_padsame_upper">2.1 <code>onnx2torch</code> 拒绝 <code>auto_pad="SAME_UPPER"</code></h3>
+<p>直接调用 <code>onnx2torch.convert</code> 会在第一个带自动填充的卷积节点中断：</p>
+<pre class="astro-code astro-code-themes github-light-default github-dark-default" style="background-color:#ffffff;--shiki-dark-bg:#0d1117;color:#1f2328;--shiki-dark:#e6edf3; overflow-x: auto;" tabindex="0" data-language="text"><code><span class="line"><span>NotImplementedError: "SAME_UPPER" auto_pad is not implemented</span></span></code></pre>
+<p>PaddlePaddle 导出 <code>padding="SAME"</code> 时会写入 <code>auto_pad="SAME_UPPER"</code>。遍历两个 ONNX 图确认，各自仅有 3 个节点触发该属性（<code>Conv.1</code>、<code>Conv.2</code>、<code>MaxPool.0</code>），且超参数完全一致：<code>kernel_shape = [2, 2]</code>、<code>strides = [1, 1]</code>、<code>dilations = [1, 1]</code>。</p>
+<p>代入 ONNX <code>SAME_UPPER</code> 定义计算任意空间维度 <math xmlns="http://www.w3.org/1998/Math/MathML"><mi>N</mi></math> 的总填充量：</p>
+<div class="math-display"><math xmlns="http://www.w3.org/1998/Math/MathML" display="block"><mrow><mtext>pad\_total</mtext><mo>=</mo><mrow><mo stretchy="true">(</mo><mrow><mrow><mo>⌈</mo><mi>N</mi><mo>/</mo><mn>1</mn><mo>⌉</mo><mo>-</mo><mn>1</mn></mrow></mrow><mo stretchy="true">)</mo></mrow><mo>⋅</mo><mn>1</mn><mo>+</mo><mrow><mo stretchy="true">(</mo><mrow><mrow><mo>(</mo><mn>2</mn><mo>-</mo><mn>1</mn><mo>)</mo><mo>⋅</mo><mn>1</mn><mo>+</mo><mn>1</mn></mrow></mrow><mo stretchy="true">)</mo></mrow><mo>-</mo><mi>N</mi><mo>=</mo><mn>1</mn></mrow></math></div>
+<p>步长为 1、核宽为 2 时，总填充量恒等于 1，与输入尺寸无关。按 <code>SAME_UPPER</code> 前少后多规则拆分，将 3 个节点的属性改写为 <code>auto_pad = "NOTSET"</code> 与固定非对称 <code>pads = [0, 0, 1, 1]</code>，数学上与原图严格等价。</p>
+<h3 id="22-maxpool-边界填充值与-fp16-溢出陷阱">2.2 <code>MaxPool</code> 边界填充值与 FP16 溢出陷阱</h3>
+<p>把 <code>MaxPool.0</code> 改成显式非对称 <code>pads = [0, 0, 1, 1]</code> 后，必须核查边界填充值。ONNX 规范要求 <code>MaxPool</code> 的越界填充视为 <math xmlns="http://www.w3.org/1998/Math/MathML"><mrow><mo>-</mo><mi>∞</mi></mrow></math>，否则特征图为负值时，零填充会被误选为局部最大值。</p>
+<p>查阅 <code>onnx2torch/node_converters/max_pool.py</code> 源码可知，它在遇到非对称填充时会自动在池化前插入 <code>OnnxPadStatic</code> 并设置 <code>constant_value = float("-inf")</code>。在 FP32 生成的 <code>model.mil</code> 中，<code>Conv</code> 使用 <code>0.0</code>，<code>MaxPool</code> 使用 <code>-3.40e38</code>（<code>-FLT_MAX</code>），语义准确。</p>
+<p>问题出现在切换至 FP16 时，<code>coremltools</code> 报出常量类型转换溢出警告：</p>
+<pre class="astro-code astro-code-themes github-light-default github-dark-default" style="background-color:#ffffff;--shiki-dark-bg:#0d1117;color:#1f2328;--shiki-dark:#e6edf3; overflow-x: auto;" tabindex="0" data-language="text"><code><span class="line"><span>coremltools/converters/mil/mil/ops/defs/iOS15/elementwise_unary.py:889:</span></span>
+<span class="line"><span>RuntimeWarning: overflow encountered in cast</span></span></code></pre>
+<p><code>-FLT_MAX</code> 远超 FP16 表示下限（<math xmlns="http://www.w3.org/1998/Math/MathML"><mrow><mo>-</mo><mn>65504</mn></mrow></math>）。回查两个模型的拓扑结构，发现 <code>MaxPool.0</code> 的直接前驱算子均是 <code>Relu</code>，其输出恒满足 <math xmlns="http://www.w3.org/1998/Math/MathML"><mrow><mi>x</mi><mo>≥</mo><mn>0</mn></mrow></math>。在非负输入前提下，<math xmlns="http://www.w3.org/1998/Math/MathML"><mrow><mi mathvariant="normal">max</mi><mo>(</mo><mi>x</mi><mo>,</mo><mo>-</mo><mi>∞</mi><mo>)</mo></mrow></math> 与 <math xmlns="http://www.w3.org/1998/Math/MathML"><mrow><mi mathvariant="normal">max</mi><mo>(</mo><mi>x</mi><mo>,</mo><mn>0.0</mn><mo>)</mo></mrow></math> 完全等价。我们在转换阶段将前驱为 <code>Relu</code> 的 <code>OnnxPadStatic(constant_value=-inf)</code> 显式改为 <code>0.0</code>，彻底消除溢出警告且零精度损失。</p>
+<h3 id="23-torchjittrace-固化-svtr-识别头动态宽度">2.3 <code>torch.jit.trace</code> 固化 SVTR 识别头动态宽度</h3>
+<p>解决填充问题后，<code>det</code> 模型一次通过多分辨率校验，但 <code>rec</code> 模型在推理非 trace 宽度时触发 E5RT 运行时崩溃：</p>
+<pre class="astro-code astro-code-themes github-light-default github-dark-default" style="background-color:#ffffff;--shiki-dark-bg:#0d1117;color:#1f2328;--shiki-dark:#e6edf3; overflow-x: auto;" tabindex="0" data-language="text"><code><span class="line"><span>E5RT encountered an STL exception. msg = Failed to PropagateInputTensorShapes:</span></span>
+<span class="line"><span>Validation error during type inference for ios18.reshape:</span></span>
+<span class="line"><span>cannot reshape tensor of size 48000 into shape [1, 8, 40, 15].</span></span></code></pre>
+<p>根因位于 <code>onnx2torch</code> 的 <code>OnnxShape</code> 与 <code>OnnxReshape</code>：二者使用 <code>torch.tensor(input.shape)</code> 与 <code>torch.Size(shape)</code> 构造目标形状。当以 <code>W = 320</code>（<math xmlns="http://www.w3.org/1998/Math/MathML"><mrow><mi>T</mi><mo>=</mo><mn>40</mn></mrow></math>）执行 <code>torch.jit.trace</code> 时，动态长度 <code>40</code> 被固化为常量 <code>[1, 8, 40, 15]</code>。</p>
+<p>在 ONNX Runtime 中将尾部中间张量挂出为输出节点，分别运行 <code>W = 128</code>、<code>320</code>、<code>960</code> 抓取真实形状后，锁定 2 层 SVTR 注意力头中的全部 4 处动态 <code>Reshape</code>：</p>
+<table>
+<thead>
+<tr>
+<th align="left">节点名</th>
+<th align="left">输入形状</th>
+<th align="left">原动态目标形状</th>
+<th align="left">改写后的 <code>-1</code> 静态目标</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td align="left"><code>Reshape.54</code></td>
+<td align="left"><code>[1, 120, 1, T]</code></td>
+<td align="left"><code>Shape -> Slice -> Concat</code></td>
+<td align="left"><code>[0, 120, -1]</code></td>
+</tr>
+<tr>
+<td align="left"><code>Reshape.58</code></td>
+<td align="left"><code>[1, 8, T, 15]</code></td>
+<td align="left"><code>Shape(slice.1)</code></td>
+<td align="left"><code>[0, 8, -1, 15]</code></td>
+</tr>
+<tr>
+<td align="left"><code>Reshape.66</code></td>
+<td align="left"><code>[1, 8, T, 15]</code></td>
+<td align="left"><code>Shape(slice.4)</code></td>
+<td align="left"><code>[0, 8, -1, 15]</code></td>
+</tr>
+<tr>
+<td align="left"><code>Reshape.73</code></td>
+<td align="left"><code>[1, T, 120]</code></td>
+<td align="left"><code>Concat([0, 1, T, 120])</code></td>
+<td align="left"><code>[0, 1, -1, 120]</code></td>
+</tr>
+</tbody>
+</table>
+<p>ONNX <code>Reshape</code> 中 <code>0</code> 表示沿用对应轴输入维度，<code>-1</code> 表示按元素总数自动推导动态时间步 <math xmlns="http://www.w3.org/1998/Math/MathML"><mi>T</mi></math>。改写后，<code>rec</code> 模型在 <code>[1, 3, 48, RangeDim(32, 3200)]</code> 范围内完整保留了动态宽度能力。</p>
+<h3 id="24-det-中-resize-追踪警告的核查">2.4 <code>det</code> 中 <code>Resize</code> 追踪警告的核查</h3>
+<p>追踪 <code>det_inference.onnx</code> 时，<code>onnx2torch/node_converters/resize.py</code> 会发出 <code>scales = scales.tolist()</code> 警告。如果原图依赖动态 <code>sizes</code>，固化后会在非方形截图上发生错位。逐一检查全部 6 个 <code>Resize</code> 节点后确认，它们均为 <code>mode = nearest</code>、<code>coordinate_transformation_mode = asymmetric</code>、<code>nearest_mode = floor</code>，且全部使用常量倍率（<code>2x</code>、<code>4x</code>、<code>8x</code>），在 MIL 中生成精确的 <code>upsample_nearest_neighbor</code>，可安全适配任意截图尺寸。</p>
+<h3 id="核心转换脚本片段">核心转换脚本片段</h3>
+<pre class="astro-code astro-code-themes github-light-default github-dark-default" style="background-color:#ffffff;--shiki-dark-bg:#0d1117;color:#1f2328;--shiki-dark:#e6edf3; overflow-x: auto;" tabindex="0" data-language="python"><code><span class="line"><span style="color:#6E7781;--shiki-dark:#8B949E"># convert_ppocr_to_coreml.py (精简核心逻辑)</span></span>
+<span class="line"><span style="color:#CF222E;--shiki-dark:#FF7B72">import</span><span style="color:#1F2328;--shiki-dark:#E6EDF3"> numpy </span><span style="color:#CF222E;--shiki-dark:#FF7B72">as</span><span style="color:#1F2328;--shiki-dark:#E6EDF3"> np</span></span>
+<span class="line"><span style="color:#CF222E;--shiki-dark:#FF7B72">import</span><span style="color:#1F2328;--shiki-dark:#E6EDF3"> onnx</span></span>
+<span class="line"><span style="color:#CF222E;--shiki-dark:#FF7B72">import</span><span style="color:#1F2328;--shiki-dark:#E6EDF3"> torch</span></span>
+<span class="line"><span style="color:#CF222E;--shiki-dark:#FF7B72">import</span><span style="color:#1F2328;--shiki-dark:#E6EDF3"> coremltools </span><span style="color:#CF222E;--shiki-dark:#FF7B72">as</span><span style="color:#1F2328;--shiki-dark:#E6EDF3"> ct</span></span>
+<span class="line"><span style="color:#CF222E;--shiki-dark:#FF7B72">from</span><span style="color:#1F2328;--shiki-dark:#E6EDF3"> onnx2torch </span><span style="color:#CF222E;--shiki-dark:#FF7B72">import</span><span style="color:#1F2328;--shiki-dark:#E6EDF3"> convert </span><span style="color:#CF222E;--shiki-dark:#FF7B72">as</span><span style="color:#1F2328;--shiki-dark:#E6EDF3"> onnx_to_torch</span></span>
+<span class="line"><span style="color:#CF222E;--shiki-dark:#FF7B72">from</span><span style="color:#1F2328;--shiki-dark:#E6EDF3"> onnx2torch.node_converters.pad </span><span style="color:#CF222E;--shiki-dark:#FF7B72">import</span><span style="color:#1F2328;--shiki-dark:#E6EDF3"> OnnxPadStatic</span></span>
+<span class="line"></span>
+<span class="line"></span>
+<span class="line"><span style="color:#CF222E;--shiki-dark:#FF7B72">def</span><span style="color:#8250DF;--shiki-dark:#D2A8FF"> normalize_onnx</span><span style="color:#1F2328;--shiki-dark:#E6EDF3">(onnx_path: </span><span style="color:#0550AE;--shiki-dark:#79C0FF">str</span><span style="color:#1F2328;--shiki-dark:#E6EDF3">, fix_rec_reshapes: </span><span style="color:#0550AE;--shiki-dark:#79C0FF">bool</span><span style="color:#1F2328;--shiki-dark:#E6EDF3">) -> onnx.ModelProto:</span></span>
+<span class="line"><span style="color:#1F2328;--shiki-dark:#E6EDF3">    model </span><span style="color:#CF222E;--shiki-dark:#FF7B72">=</span><span style="color:#1F2328;--shiki-dark:#E6EDF3"> onnx.load(onnx_path)</span></span>
+<span class="line"><span style="color:#CF222E;--shiki-dark:#FF7B72">    for</span><span style="color:#1F2328;--shiki-dark:#E6EDF3"> node </span><span style="color:#CF222E;--shiki-dark:#FF7B72">in</span><span style="color:#1F2328;--shiki-dark:#E6EDF3"> model.graph.node:</span></span>
+<span class="line"><span style="color:#1F2328;--shiki-dark:#E6EDF3">        attrs </span><span style="color:#CF222E;--shiki-dark:#FF7B72">=</span><span style="color:#1F2328;--shiki-dark:#E6EDF3"> {a.name: a </span><span style="color:#CF222E;--shiki-dark:#FF7B72">for</span><span style="color:#1F2328;--shiki-dark:#E6EDF3"> a </span><span style="color:#CF222E;--shiki-dark:#FF7B72">in</span><span style="color:#1F2328;--shiki-dark:#E6EDF3"> node.attribute}</span></span>
+<span class="line"><span style="color:#CF222E;--shiki-dark:#FF7B72">        if</span><span style="color:#0A3069;--shiki-dark:#A5D6FF"> "auto_pad"</span><span style="color:#CF222E;--shiki-dark:#FF7B72"> in</span><span style="color:#1F2328;--shiki-dark:#E6EDF3"> attrs </span><span style="color:#CF222E;--shiki-dark:#FF7B72">and</span><span style="color:#1F2328;--shiki-dark:#E6EDF3"> attrs[</span><span style="color:#0A3069;--shiki-dark:#A5D6FF">"auto_pad"</span><span style="color:#1F2328;--shiki-dark:#E6EDF3">].s </span><span style="color:#CF222E;--shiki-dark:#FF7B72">==</span><span style="color:#CF222E;--shiki-dark:#FF7B72"> b</span><span style="color:#0A3069;--shiki-dark:#A5D6FF">"SAME_UPPER"</span><span style="color:#1F2328;--shiki-dark:#E6EDF3">:</span></span>
+<span class="line"><span style="color:#1F2328;--shiki-dark:#E6EDF3">            k </span><span style="color:#CF222E;--shiki-dark:#FF7B72">=</span><span style="color:#0550AE;--shiki-dark:#79C0FF"> list</span><span style="color:#1F2328;--shiki-dark:#E6EDF3">(attrs[</span><span style="color:#0A3069;--shiki-dark:#A5D6FF">"kernel_shape"</span><span style="color:#1F2328;--shiki-dark:#E6EDF3">].ints)</span></span>
+<span class="line"><span style="color:#1F2328;--shiki-dark:#E6EDF3">            s </span><span style="color:#CF222E;--shiki-dark:#FF7B72">=</span><span style="color:#0550AE;--shiki-dark:#79C0FF"> list</span><span style="color:#1F2328;--shiki-dark:#E6EDF3">(attrs[</span><span style="color:#0A3069;--shiki-dark:#A5D6FF">"strides"</span><span style="color:#1F2328;--shiki-dark:#E6EDF3">].ints)</span></span>
+<span class="line"><span style="color:#1F2328;--shiki-dark:#E6EDF3">            d </span><span style="color:#CF222E;--shiki-dark:#FF7B72">=</span><span style="color:#0550AE;--shiki-dark:#79C0FF"> list</span><span style="color:#1F2328;--shiki-dark:#E6EDF3">(attrs[</span><span style="color:#0A3069;--shiki-dark:#A5D6FF">"dilations"</span><span style="color:#1F2328;--shiki-dark:#E6EDF3">].ints) </span><span style="color:#CF222E;--shiki-dark:#FF7B72">if</span><span style="color:#0A3069;--shiki-dark:#A5D6FF"> "dilations"</span><span style="color:#CF222E;--shiki-dark:#FF7B72"> in</span><span style="color:#1F2328;--shiki-dark:#E6EDF3"> attrs </span><span style="color:#CF222E;--shiki-dark:#FF7B72">else</span><span style="color:#1F2328;--shiki-dark:#E6EDF3"> [</span><span style="color:#0550AE;--shiki-dark:#79C0FF">1</span><span style="color:#1F2328;--shiki-dark:#E6EDF3">, </span><span style="color:#0550AE;--shiki-dark:#79C0FF">1</span><span style="color:#1F2328;--shiki-dark:#E6EDF3">]</span></span>
+<span class="line"><span style="color:#CF222E;--shiki-dark:#FF7B72">            assert</span><span style="color:#1F2328;--shiki-dark:#E6EDF3"> k </span><span style="color:#CF222E;--shiki-dark:#FF7B72">==</span><span style="color:#1F2328;--shiki-dark:#E6EDF3"> [</span><span style="color:#0550AE;--shiki-dark:#79C0FF">2</span><span style="color:#1F2328;--shiki-dark:#E6EDF3">, </span><span style="color:#0550AE;--shiki-dark:#79C0FF">2</span><span style="color:#1F2328;--shiki-dark:#E6EDF3">] </span><span style="color:#CF222E;--shiki-dark:#FF7B72">and</span><span style="color:#1F2328;--shiki-dark:#E6EDF3"> s </span><span style="color:#CF222E;--shiki-dark:#FF7B72">==</span><span style="color:#1F2328;--shiki-dark:#E6EDF3"> [</span><span style="color:#0550AE;--shiki-dark:#79C0FF">1</span><span style="color:#1F2328;--shiki-dark:#E6EDF3">, </span><span style="color:#0550AE;--shiki-dark:#79C0FF">1</span><span style="color:#1F2328;--shiki-dark:#E6EDF3">] </span><span style="color:#CF222E;--shiki-dark:#FF7B72">and</span><span style="color:#1F2328;--shiki-dark:#E6EDF3"> d </span><span style="color:#CF222E;--shiki-dark:#FF7B72">==</span><span style="color:#1F2328;--shiki-dark:#E6EDF3"> [</span><span style="color:#0550AE;--shiki-dark:#79C0FF">1</span><span style="color:#1F2328;--shiki-dark:#E6EDF3">, </span><span style="color:#0550AE;--shiki-dark:#79C0FF">1</span><span style="color:#1F2328;--shiki-dark:#E6EDF3">]</span></span>
+<span class="line"><span style="color:#1F2328;--shiki-dark:#E6EDF3">            node.attribute.remove(attrs[</span><span style="color:#0A3069;--shiki-dark:#A5D6FF">"auto_pad"</span><span style="color:#1F2328;--shiki-dark:#E6EDF3">])</span></span>
+<span class="line"><span style="color:#CF222E;--shiki-dark:#FF7B72">            if</span><span style="color:#0A3069;--shiki-dark:#A5D6FF"> "pads"</span><span style="color:#CF222E;--shiki-dark:#FF7B72"> in</span><span style="color:#1F2328;--shiki-dark:#E6EDF3"> attrs:</span></span>
+<span class="line"><span style="color:#1F2328;--shiki-dark:#E6EDF3">                node.attribute.remove(attrs[</span><span style="color:#0A3069;--shiki-dark:#A5D6FF">"pads"</span><span style="color:#1F2328;--shiki-dark:#E6EDF3">])</span></span>
+<span class="line"><span style="color:#1F2328;--shiki-dark:#E6EDF3">            node.attribute.append(onnx.helper.make_attribute(</span><span style="color:#0A3069;--shiki-dark:#A5D6FF">"auto_pad"</span><span style="color:#1F2328;--shiki-dark:#E6EDF3">, </span><span style="color:#0A3069;--shiki-dark:#A5D6FF">"NOTSET"</span><span style="color:#1F2328;--shiki-dark:#E6EDF3">))</span></span>
+<span class="line"><span style="color:#1F2328;--shiki-dark:#E6EDF3">            node.attribute.append(onnx.helper.make_attribute(</span><span style="color:#0A3069;--shiki-dark:#A5D6FF">"pads"</span><span style="color:#1F2328;--shiki-dark:#E6EDF3">, [</span><span style="color:#0550AE;--shiki-dark:#79C0FF">0</span><span style="color:#1F2328;--shiki-dark:#E6EDF3">, </span><span style="color:#0550AE;--shiki-dark:#79C0FF">0</span><span style="color:#1F2328;--shiki-dark:#E6EDF3">, </span><span style="color:#0550AE;--shiki-dark:#79C0FF">1</span><span style="color:#1F2328;--shiki-dark:#E6EDF3">, </span><span style="color:#0550AE;--shiki-dark:#79C0FF">1</span><span style="color:#1F2328;--shiki-dark:#E6EDF3">]))</span></span>
+<span class="line"></span>
+<span class="line"><span style="color:#CF222E;--shiki-dark:#FF7B72">    if</span><span style="color:#1F2328;--shiki-dark:#E6EDF3"> fix_rec_reshapes:</span></span>
+<span class="line"><span style="color:#1F2328;--shiki-dark:#E6EDF3">        static_shapes </span><span style="color:#CF222E;--shiki-dark:#FF7B72">=</span><span style="color:#1F2328;--shiki-dark:#E6EDF3"> {</span></span>
+<span class="line"><span style="color:#0A3069;--shiki-dark:#A5D6FF">            "Reshape.54"</span><span style="color:#1F2328;--shiki-dark:#E6EDF3">: [</span><span style="color:#0550AE;--shiki-dark:#79C0FF">0</span><span style="color:#1F2328;--shiki-dark:#E6EDF3">, </span><span style="color:#0550AE;--shiki-dark:#79C0FF">120</span><span style="color:#1F2328;--shiki-dark:#E6EDF3">, </span><span style="color:#CF222E;--shiki-dark:#FF7B72">-</span><span style="color:#0550AE;--shiki-dark:#79C0FF">1</span><span style="color:#1F2328;--shiki-dark:#E6EDF3">],</span></span>
+<span class="line"><span style="color:#0A3069;--shiki-dark:#A5D6FF">            "Reshape.58"</span><span style="color:#1F2328;--shiki-dark:#E6EDF3">: [</span><span style="color:#0550AE;--shiki-dark:#79C0FF">0</span><span style="color:#1F2328;--shiki-dark:#E6EDF3">, </span><span style="color:#0550AE;--shiki-dark:#79C0FF">8</span><span style="color:#1F2328;--shiki-dark:#E6EDF3">, </span><span style="color:#CF222E;--shiki-dark:#FF7B72">-</span><span style="color:#0550AE;--shiki-dark:#79C0FF">1</span><span style="color:#1F2328;--shiki-dark:#E6EDF3">, </span><span style="color:#0550AE;--shiki-dark:#79C0FF">15</span><span style="color:#1F2328;--shiki-dark:#E6EDF3">],</span></span>
+<span class="line"><span style="color:#0A3069;--shiki-dark:#A5D6FF">            "Reshape.66"</span><span style="color:#1F2328;--shiki-dark:#E6EDF3">: [</span><span style="color:#0550AE;--shiki-dark:#79C0FF">0</span><span style="color:#1F2328;--shiki-dark:#E6EDF3">, </span><span style="color:#0550AE;--shiki-dark:#79C0FF">8</span><span style="color:#1F2328;--shiki-dark:#E6EDF3">, </span><span style="color:#CF222E;--shiki-dark:#FF7B72">-</span><span style="color:#0550AE;--shiki-dark:#79C0FF">1</span><span style="color:#1F2328;--shiki-dark:#E6EDF3">, </span><span style="color:#0550AE;--shiki-dark:#79C0FF">15</span><span style="color:#1F2328;--shiki-dark:#E6EDF3">],</span></span>
+<span class="line"><span style="color:#0A3069;--shiki-dark:#A5D6FF">            "Reshape.73"</span><span style="color:#1F2328;--shiki-dark:#E6EDF3">: [</span><span style="color:#0550AE;--shiki-dark:#79C0FF">0</span><span style="color:#1F2328;--shiki-dark:#E6EDF3">, </span><span style="color:#0550AE;--shiki-dark:#79C0FF">1</span><span style="color:#1F2328;--shiki-dark:#E6EDF3">, </span><span style="color:#CF222E;--shiki-dark:#FF7B72">-</span><span style="color:#0550AE;--shiki-dark:#79C0FF">1</span><span style="color:#1F2328;--shiki-dark:#E6EDF3">, </span><span style="color:#0550AE;--shiki-dark:#79C0FF">120</span><span style="color:#1F2328;--shiki-dark:#E6EDF3">],</span></span>
+<span class="line"><span style="color:#1F2328;--shiki-dark:#E6EDF3">        }</span></span>
+<span class="line"><span style="color:#CF222E;--shiki-dark:#FF7B72">        for</span><span style="color:#1F2328;--shiki-dark:#E6EDF3"> node </span><span style="color:#CF222E;--shiki-dark:#FF7B72">in</span><span style="color:#1F2328;--shiki-dark:#E6EDF3"> model.graph.node:</span></span>
+<span class="line"><span style="color:#CF222E;--shiki-dark:#FF7B72">            if</span><span style="color:#1F2328;--shiki-dark:#E6EDF3"> node.op_type </span><span style="color:#CF222E;--shiki-dark:#FF7B72">==</span><span style="color:#0A3069;--shiki-dark:#A5D6FF"> "Reshape"</span><span style="color:#CF222E;--shiki-dark:#FF7B72"> and</span><span style="color:#1F2328;--shiki-dark:#E6EDF3"> node.name </span><span style="color:#CF222E;--shiki-dark:#FF7B72">in</span><span style="color:#1F2328;--shiki-dark:#E6EDF3"> static_shapes:</span></span>
+<span class="line"><span style="color:#1F2328;--shiki-dark:#E6EDF3">                name </span><span style="color:#CF222E;--shiki-dark:#FF7B72">=</span><span style="color:#CF222E;--shiki-dark:#FF7B72"> f</span><span style="color:#0A3069;--shiki-dark:#A5D6FF">"__static_shape_</span><span style="color:#CF222E;--shiki-dark:#FF7B72">{</span><span style="color:#1F2328;--shiki-dark:#E6EDF3">node.name</span><span style="color:#CF222E;--shiki-dark:#FF7B72">}</span><span style="color:#0A3069;--shiki-dark:#A5D6FF">"</span></span>
+<span class="line"><span style="color:#1F2328;--shiki-dark:#E6EDF3">                arr </span><span style="color:#CF222E;--shiki-dark:#FF7B72">=</span><span style="color:#1F2328;--shiki-dark:#E6EDF3"> np.array(static_shapes[node.name], </span><span style="color:#953800;--shiki-dark:#FFA657">dtype</span><span style="color:#CF222E;--shiki-dark:#FF7B72">=</span><span style="color:#1F2328;--shiki-dark:#E6EDF3">np.int64)</span></span>
+<span class="line"><span style="color:#1F2328;--shiki-dark:#E6EDF3">                model.graph.initializer.append(onnx.numpy_helper.from_array(arr, </span><span style="color:#953800;--shiki-dark:#FFA657">name</span><span style="color:#CF222E;--shiki-dark:#FF7B72">=</span><span style="color:#1F2328;--shiki-dark:#E6EDF3">name))</span></span>
+<span class="line"><span style="color:#1F2328;--shiki-dark:#E6EDF3">                node.input[</span><span style="color:#0550AE;--shiki-dark:#79C0FF">1</span><span style="color:#1F2328;--shiki-dark:#E6EDF3">] </span><span style="color:#CF222E;--shiki-dark:#FF7B72">=</span><span style="color:#1F2328;--shiki-dark:#E6EDF3"> name</span></span>
+<span class="line"><span style="color:#CF222E;--shiki-dark:#FF7B72">    return</span><span style="color:#1F2328;--shiki-dark:#E6EDF3"> model</span></span>
+<span class="line"></span>
+<span class="line"></span>
+<span class="line"><span style="color:#CF222E;--shiki-dark:#FF7B72">def</span><span style="color:#8250DF;--shiki-dark:#D2A8FF"> convert_fp16</span><span style="color:#1F2328;--shiki-dark:#E6EDF3">(onnx_path: </span><span style="color:#0550AE;--shiki-dark:#79C0FF">str</span><span style="color:#1F2328;--shiki-dark:#E6EDF3">, trace_shape, ct_shape, fix_rec: </span><span style="color:#0550AE;--shiki-dark:#79C0FF">bool</span><span style="color:#1F2328;--shiki-dark:#E6EDF3">):</span></span>
+<span class="line"><span style="color:#1F2328;--shiki-dark:#E6EDF3">    proto </span><span style="color:#CF222E;--shiki-dark:#FF7B72">=</span><span style="color:#1F2328;--shiki-dark:#E6EDF3"> normalize_onnx(onnx_path, </span><span style="color:#953800;--shiki-dark:#FFA657">fix_rec_reshapes</span><span style="color:#CF222E;--shiki-dark:#FF7B72">=</span><span style="color:#1F2328;--shiki-dark:#E6EDF3">fix_rec)</span></span>
+<span class="line"><span style="color:#1F2328;--shiki-dark:#E6EDF3">    torch_model </span><span style="color:#CF222E;--shiki-dark:#FF7B72">=</span><span style="color:#1F2328;--shiki-dark:#E6EDF3"> onnx_to_torch(proto).eval()</span></span>
+<span class="line"><span style="color:#6E7781;--shiki-dark:#8B949E">    # MaxPool.0 前驱均为 Relu (>= 0)，0.0 填充与 -inf 数学等价且避免 FP16 常量溢出</span></span>
+<span class="line"><span style="color:#CF222E;--shiki-dark:#FF7B72">    for</span><span style="color:#1F2328;--shiki-dark:#E6EDF3"> mod </span><span style="color:#CF222E;--shiki-dark:#FF7B72">in</span><span style="color:#1F2328;--shiki-dark:#E6EDF3"> torch_model.modules():</span></span>
+<span class="line"><span style="color:#CF222E;--shiki-dark:#FF7B72">        if</span><span style="color:#0550AE;--shiki-dark:#79C0FF"> isinstance</span><span style="color:#1F2328;--shiki-dark:#E6EDF3">(mod, OnnxPadStatic) </span><span style="color:#CF222E;--shiki-dark:#FF7B72">and</span><span style="color:#1F2328;--shiki-dark:#E6EDF3"> mod.constant_value </span><span style="color:#CF222E;--shiki-dark:#FF7B72">==</span><span style="color:#0550AE;--shiki-dark:#79C0FF"> float</span><span style="color:#1F2328;--shiki-dark:#E6EDF3">(</span><span style="color:#0A3069;--shiki-dark:#A5D6FF">"-inf"</span><span style="color:#1F2328;--shiki-dark:#E6EDF3">):</span></span>
+<span class="line"><span style="color:#1F2328;--shiki-dark:#E6EDF3">            mod.constant_value </span><span style="color:#CF222E;--shiki-dark:#FF7B72">=</span><span style="color:#0550AE;--shiki-dark:#79C0FF"> 0.0</span></span>
+<span class="line"><span style="color:#CF222E;--shiki-dark:#FF7B72">    with</span><span style="color:#1F2328;--shiki-dark:#E6EDF3"> torch.no_grad():</span></span>
+<span class="line"><span style="color:#1F2328;--shiki-dark:#E6EDF3">        traced </span><span style="color:#CF222E;--shiki-dark:#FF7B72">=</span><span style="color:#1F2328;--shiki-dark:#E6EDF3"> torch.jit.trace(torch_model, torch.randn(</span><span style="color:#CF222E;--shiki-dark:#FF7B72">*</span><span style="color:#1F2328;--shiki-dark:#E6EDF3">trace_shape))</span></span>
+<span class="line"><span style="color:#CF222E;--shiki-dark:#FF7B72">    return</span><span style="color:#1F2328;--shiki-dark:#E6EDF3"> ct.convert(</span></span>
+<span class="line"><span style="color:#1F2328;--shiki-dark:#E6EDF3">        traced,</span></span>
+<span class="line"><span style="color:#953800;--shiki-dark:#FFA657">        inputs</span><span style="color:#CF222E;--shiki-dark:#FF7B72">=</span><span style="color:#1F2328;--shiki-dark:#E6EDF3">[ct.TensorType(</span><span style="color:#953800;--shiki-dark:#FFA657">name</span><span style="color:#CF222E;--shiki-dark:#FF7B72">=</span><span style="color:#0A3069;--shiki-dark:#A5D6FF">"x"</span><span style="color:#1F2328;--shiki-dark:#E6EDF3">, </span><span style="color:#953800;--shiki-dark:#FFA657">shape</span><span style="color:#CF222E;--shiki-dark:#FF7B72">=</span><span style="color:#1F2328;--shiki-dark:#E6EDF3">ct_shape, </span><span style="color:#953800;--shiki-dark:#FFA657">dtype</span><span style="color:#CF222E;--shiki-dark:#FF7B72">=</span><span style="color:#1F2328;--shiki-dark:#E6EDF3">np.float32)],</span></span>
+<span class="line"><span style="color:#953800;--shiki-dark:#FFA657">        outputs</span><span style="color:#CF222E;--shiki-dark:#FF7B72">=</span><span style="color:#1F2328;--shiki-dark:#E6EDF3">[ct.TensorType(</span><span style="color:#953800;--shiki-dark:#FFA657">name</span><span style="color:#CF222E;--shiki-dark:#FF7B72">=</span><span style="color:#0A3069;--shiki-dark:#A5D6FF">"fetch_name_0"</span><span style="color:#1F2328;--shiki-dark:#E6EDF3">, </span><span style="color:#953800;--shiki-dark:#FFA657">dtype</span><span style="color:#CF222E;--shiki-dark:#FF7B72">=</span><span style="color:#1F2328;--shiki-dark:#E6EDF3">np.float32)],</span></span>
+<span class="line"><span style="color:#953800;--shiki-dark:#FFA657">        convert_to</span><span style="color:#CF222E;--shiki-dark:#FF7B72">=</span><span style="color:#0A3069;--shiki-dark:#A5D6FF">"mlprogram"</span><span style="color:#1F2328;--shiki-dark:#E6EDF3">,</span></span>
+<span class="line"><span style="color:#953800;--shiki-dark:#FFA657">        minimum_deployment_target</span><span style="color:#CF222E;--shiki-dark:#FF7B72">=</span><span style="color:#1F2328;--shiki-dark:#E6EDF3">ct.target.macOS15,</span></span>
+<span class="line"><span style="color:#953800;--shiki-dark:#FFA657">        compute_precision</span><span style="color:#CF222E;--shiki-dark:#FF7B72">=</span><span style="color:#1F2328;--shiki-dark:#E6EDF3">ct.precision.</span><span style="color:#0550AE;--shiki-dark:#79C0FF">FLOAT16</span><span style="color:#1F2328;--shiki-dark:#E6EDF3">,</span></span>
+<span class="line"><span style="color:#1F2328;--shiki-dark:#E6EDF3">    )</span></span></code></pre>
+<hr>
+<h2 id="3-数值对齐与多语言端到端审计">3. 数值对齐与多语言端到端审计</h2>
+<p>所有精度评估均以原版 ONNX Runtime（<code>CPUExecutionProvider</code>）为基准，在相同输入张量与预处理管线下逐项校验。</p>
+<h3 id="31-检测模型极端比例校验">3.1 检测模型极端比例校验</h3>
+<p>在 5 组非对称与极端分辨率下（随机均匀分布输入 <code>[-2.5, 2.5]</code>），Core ML FP32 与 ONNX Runtime 的输出误差全部落在单精度浮点噪声区间内，零 NaN：</p>
+<table>
+<thead>
+<tr>
+<th align="left">输入形状 <code>[1, 3, H, W]</code></th>
+<th align="right"><code>max_abs</code></th>
+<th align="right"><code>mean_abs</code></th>
+<th align="left">NaN</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td align="left"><code>[1, 3, 32, 32]</code></td>
+<td align="right"><code>1.25e-07</code></td>
+<td align="right"><code>2.51e-08</code></td>
+<td align="left">无</td>
+</tr>
+<tr>
+<td align="left"><code>[1, 3, 32, 960]</code></td>
+<td align="right"><code>1.38e-07</code></td>
+<td align="right"><code>2.40e-08</code></td>
+<td align="left">无</td>
+</tr>
+<tr>
+<td align="left"><code>[1, 3, 960, 32]</code></td>
+<td align="right"><code>1.29e-07</code></td>
+<td align="right"><code>2.54e-08</code></td>
+<td align="left">无</td>
+</tr>
+<tr>
+<td align="left"><code>[1, 3, 480, 736]</code></td>
+<td align="right"><code>2.19e-04</code></td>
+<td align="right"><code>4.90e-06</code></td>
+<td align="left">无</td>
+</tr>
+<tr>
+<td align="left"><code>[1, 3, 960, 960]</code></td>
+<td align="right"><code>5.16e-05</code></td>
+<td align="right"><code>4.29e-06</code></td>
+<td align="left">无</td>
+</tr>
+</tbody>
+</table>
+<p>在 <code>960x640</code> 真实 4 行中英文文档渲染图上（概率阈值 <code>> 0.3</code>，基准有效像素 <code>23,492</code>）：</p>
+<ul>
+<li><strong>Core ML FP32</strong>：<code>max_diff = 6.92e-05</code>，二值掩码 <strong>IoU = 1.000000</strong>；</li>
+<li><strong>Core ML FP16</strong>：<code>max_diff = 3.24e-02</code>，二值掩码 <strong>IoU = 0.998511</strong>，检测框与后处理结果稳定。</li>
+</ul>
+<h3 id="32-识别模型全宽度扫描与多语言-ctc-解码">3.2 识别模型全宽度扫描与多语言 CTC 解码</h3>
+<p>覆盖 <code>W = 32, 64, 160, 320, 480, 960, 1600, 3200</code> 共 8 档宽度测试，输出时间步 <math xmlns="http://www.w3.org/1998/Math/MathML"><mrow><mi>T</mi><mo>=</mo><mi>W</mi><mo>/</mo><mn>8</mn></mrow></math>（<code>4</code> 至 <code>400</code>）与 ONNX Runtime 全部一致，FP32 最大绝对误差处于 <code>1.97e-05</code> 至 <code>1.08e-04</code>，18,710 类 argmax Top-1 匹配率全部为 <strong>100.00%</strong>。</p>
+<figure class="prose-figure"><picture><source srcset="/images/blog/ppocrv6_fig2_width_parity.webp" type="image/webp"><img src="/images/blog/ppocrv6_fig2_width_parity.png" alt="PP-OCRv6 识别模型全动态宽度数值误差与形状策略对比" loading="lazy" decoding="async" width="2304" height="1024"></picture><figcaption>PP-OCRv6 识别模型全动态宽度数值误差与形状策略对比</figcaption></figure>
+<p>使用与 Swift 端完全一致的预处理（BGR 通道顺序、<code>H = 48</code> 等比缩放、右侧黑边填充、<code>(x / 255 - 0.5) / 0.5</code> 归一化）与 CTC 贪婪解码，测试 5 组真实渲染文本样本：</p>
+<table>
+<thead>
+<tr>
+<th align="left">样本内容类型</th>
+<th align="right">宽度 <code>W</code></th>
+<th align="left">FP32 vs ORT</th>
+<th align="left">FP16 vs ORT</th>
+<th align="left">分桶填充 (FP16) vs ORT</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td align="left">中文 + 数字 + 标点</td>
+<td align="right"><code>608</code>（桶 <code>768</code>）</td>
+<td align="left">100% 一致 (<code>3.46e-6</code>)</td>
+<td align="left">100% 一致 (<code>2.25e-3</code>)</td>
+<td align="left">100% 一致</td>
+</tr>
+<tr>
+<td align="left">英文 + 版本号</td>
+<td align="right"><code>672</code>（桶 <code>768</code>）</td>
+<td align="left">100% 一致 (<code>4.77e-6</code>)</td>
+<td align="left">100% 一致 (<code>3.30e-3</code>)</td>
+<td align="left">100% 一致</td>
+</tr>
+<tr>
+<td align="left">中英混排 + 百分比括号</td>
+<td align="right"><code>736</code>（桶 <code>768</code>）</td>
+<td align="left">100% 一致 (<code>3.04e-6</code>)</td>
+<td align="left">100% 一致 (<code>4.49e-3</code>)</td>
+<td align="left">100% 一致</td>
+</tr>
+<tr>
+<td align="left">极短文本（<code>"OK"</code>）</td>
+<td align="right"><code>96</code>（桶 <code>128</code>）</td>
+<td align="left">100% 一致 (<code>3.58e-7</code>)</td>
+<td align="left">100% 一致 (<code>1.10e-6</code>)</td>
+<td align="left">100% 一致</td>
+</tr>
+<tr>
+<td align="left">超长混排长句（<code>W > 1600</code>）</td>
+<td align="right"><code>1920</code>（桶 <code>2048</code>）</td>
+<td align="left">100% 一致 (<code>1.86e-5</code>)</td>
+<td align="left">100% 一致 (<code>2.65e-3</code>)</td>
+<td align="left">100% 一致</td>
+</tr>
+</tbody>
+</table>
+<hr>
+<h2 id="4-三个反直觉的性能实测结论">4. 三个反直觉的性能实测结论</h2>
+<p>首次接入 FP32 Core ML 模型后，单测在冷启动下跑完一张合成图耗时 <code>8.358 s</code>。随后我们在 Apple M1 Pro 上系统测量了精度（FP32 / FP16）、动态形状策略（<code>RangeDim</code> / <code>EnumeratedShapes</code>）与计算单元（<code>.all</code> / <code>.cpuAndGPU</code>），得到三组与常见经验相反的数据。</p>
+<h3 id="41-fp16-体积减半且全面提速">4.1 FP16 体积减半且全面提速</h3>
+<table>
+<thead>
+<tr>
+<th align="left">指标</th>
+<th align="right">ONNX Runtime (CPU)</th>
+<th align="right">Core ML FP32</th>
+<th align="right">Core ML FP16</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td align="left">模型总体积（det + rec）</td>
+<td align="right"><code>29.4 MB</code></td>
+<td align="right"><code>29.5 MB</code></td>
+<td align="right"><strong><code>14.8 MB</code></strong></td>
+</tr>
+<tr>
+<td align="left">DET <code>960x640</code> 热身耗时</td>
+<td align="right"><code>95.0 ms</code></td>
+<td align="right"><code>82.5 ms</code></td>
+<td align="right"><strong><code>51.4 ms</code></strong></td>
+</tr>
+<tr>
+<td align="left">REC <code>W = 320</code> 热身耗时</td>
+<td align="right"><code>12.9 ms</code></td>
+<td align="right"><code>7.8 ms</code></td>
+<td align="right"><strong><code>4.0 ms</code></strong></td>
+</tr>
+<tr>
+<td align="left">REC <code>W = 1600</code> 热身耗时</td>
+<td align="right"><code>51.3 ms</code></td>
+<td align="right"><code>20.4 ms</code></td>
+<td align="right"><strong><code>15.1 ms</code></strong></td>
+</tr>
+</tbody>
+</table>
+<p>在保持多语言 CTC 逐字 100% 一致的前提下，FP16 把两个模型打包体积直接减半（<code>det 4.8 MB + rec 10.0 MB</code>），GPU 原生 FP16 吞吐也将推理延迟进一步压低。</p>
+<h3 id="42-enumeratedshapes-在-ppocrv6rec-上反而更慢">4.2 <code>EnumeratedShapes</code> 在 <code>PPOCRv6Rec</code> 上反而更慢</h3>
+<p>Core ML 常规最佳实践建议用 <code>ct.EnumeratedShapes</code> 替代 <code>ct.RangeDim</code>，期望在加载时预编译离散形状以命中 Apple Neural Engine（ANE）。实际测试将 <code>rec</code> 转为 9 档 <code>EnumeratedShapes([128, 256, 384, 512, 768, 1024, 1536, 2048, 3200])</code> 后，出现了两项严重退化：</p>
+<ol>
+<li>加载阶段依然触发 <code>MILCompilerForANE error: ANECCompile() FAILED</code>（受限因素包括 <code>18,710</code> 维分类头输出通道与 SVTR 注意力结构）。</li>
+<li>模型加载时间暴涨至 <strong><code>3595.0 ms</code></strong>，热身推理退化到 <strong><code>62.7 ms</code> 至 <code>94.9 ms</code></strong>，远慢于 <code>RangeDim</code>。</li>
+</ol>
+<h3 id="43-cpuandgpu-在加载与推理上全面优于-all">4.3 <code>.cpuAndGPU</code> 在加载与推理上全面优于 <code>.all</code></h3>
+<p>既然动态 PP-OCRv6 在当前 ANE 编译器上无法通过编译，保持默认 <code>computeUnits = .all</code> 会迫使运行时每次加载先走一遍失败的 ANE 编译、抛出内部异常，再把子图切分回落并引入额外的设备间同步开销。</p>
+<p>在 Apple M1 Pro 上对比清理后的 FP16 <code>RangeDim</code> 模型：</p>
+<table>
+<thead>
+<tr>
+<th align="left">模型与阶段</th>
+<th align="right"><code>computeUnits = .all</code></th>
+<th align="right"><code>computeUnits = .cpuAndGPU</code></th>
+<th align="left">变化</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td align="left">DET 模型加载</td>
+<td align="right"><code>999.0 ms</code></td>
+<td align="right"><strong><code>251.8 ms</code></strong></td>
+<td align="left">快 4.0x</td>
+</tr>
+<tr>
+<td align="left">DET 首次 <code>(480x640)</code></td>
+<td align="right"><code>465.2 ms</code></td>
+<td align="right"><strong><code>45.9 ms</code></strong></td>
+<td align="left">快 10.1x</td>
+</tr>
+<tr>
+<td align="left">DET 热身 <code>(480x640)</code></td>
+<td align="right"><code>30.9 ms</code></td>
+<td align="right"><strong><code>29.2 ms</code></strong></td>
+<td align="left">略快</td>
+</tr>
+<tr>
+<td align="left">REC 模型加载</td>
+<td align="right"><code>1570.8 ms</code></td>
+<td align="right"><strong><code>239.5 ms</code></strong></td>
+<td align="left">快 6.6x</td>
+</tr>
+<tr>
+<td align="left">REC 热身 <code>W = 320</code></td>
+<td align="right"><code>55.3 ms</code></td>
+<td align="right"><strong><code>10.1 ms</code></strong></td>
+<td align="left">快 5.5x</td>
+</tr>
+<tr>
+<td align="left">REC 热身 <code>W = 1600</code></td>
+<td align="right"><code>69.4 ms</code></td>
+<td align="right"><strong><code>24.7 ms</code></strong></td>
+<td align="left">快 2.8x</td>
+</tr>
+</tbody>
+</table>
+<h3 id="44-最终折中模型侧-rangedim--swift-侧宽度分桶">4.4 最终折中：模型侧 <code>RangeDim</code> + Swift 侧宽度分桶</h3>
+<p>为了兼顾 <code>RangeDim</code> 的 Metal 推理速度与 E5RT 缓存健康度，我们在 Swift 侧（<code>Cappuccino/OCR/PPOCRv6/PPOCRv6Engine.swift</code>）把原本按 32 像素步进的 100 种可能宽度向上对齐至 9 档离散桶：</p>
+<pre class="astro-code astro-code-themes github-light-default github-dark-default" style="background-color:#ffffff;--shiki-dark-bg:#0d1117;color:#1f2328;--shiki-dark:#e6edf3; overflow-x: auto;" tabindex="0" data-language="swift"><code><span class="line"><span style="color:#6E7781;--shiki-dark:#8B949E">// Cappuccino/OCR/PPOCRv6/PPOCRv6Engine.swift</span></span>
+<span class="line"><span style="color:#CF222E;--shiki-dark:#FF7B72">static</span><span style="color:#CF222E;--shiki-dark:#FF7B72"> let</span><span style="color:#1F2328;--shiki-dark:#E6EDF3"> recWidthBuckets: [</span><span style="color:#0550AE;--shiki-dark:#79C0FF">Int</span><span style="color:#1F2328;--shiki-dark:#E6EDF3">] </span><span style="color:#CF222E;--shiki-dark:#FF7B72">=</span><span style="color:#1F2328;--shiki-dark:#E6EDF3"> [</span><span style="color:#0550AE;--shiki-dark:#79C0FF">128</span><span style="color:#1F2328;--shiki-dark:#E6EDF3">, </span><span style="color:#0550AE;--shiki-dark:#79C0FF">256</span><span style="color:#1F2328;--shiki-dark:#E6EDF3">, </span><span style="color:#0550AE;--shiki-dark:#79C0FF">384</span><span style="color:#1F2328;--shiki-dark:#E6EDF3">, </span><span style="color:#0550AE;--shiki-dark:#79C0FF">512</span><span style="color:#1F2328;--shiki-dark:#E6EDF3">, </span><span style="color:#0550AE;--shiki-dark:#79C0FF">768</span><span style="color:#1F2328;--shiki-dark:#E6EDF3">, </span><span style="color:#0550AE;--shiki-dark:#79C0FF">1024</span><span style="color:#1F2328;--shiki-dark:#E6EDF3">, </span><span style="color:#0550AE;--shiki-dark:#79C0FF">1536</span><span style="color:#1F2328;--shiki-dark:#E6EDF3">, </span><span style="color:#0550AE;--shiki-dark:#79C0FF">2048</span><span style="color:#1F2328;--shiki-dark:#E6EDF3">, </span><span style="color:#0550AE;--shiki-dark:#79C0FF">3200</span><span style="color:#1F2328;--shiki-dark:#E6EDF3">]</span></span>
+<span class="line"></span>
+<span class="line"><span style="color:#CF222E;--shiki-dark:#FF7B72">static</span><span style="color:#CF222E;--shiki-dark:#FF7B72"> func</span><span style="color:#8250DF;--shiki-dark:#D2A8FF"> recBucketWidth</span><span style="color:#1F2328;--shiki-dark:#E6EDF3">(</span><span style="color:#8250DF;--shiki-dark:#D2A8FF">for</span><span style="color:#1F2328;--shiki-dark:#E6EDF3"> contentWidth: </span><span style="color:#0550AE;--shiki-dark:#79C0FF">Int</span><span style="color:#1F2328;--shiki-dark:#E6EDF3">) </span><span style="color:#CF222E;--shiki-dark:#FF7B72">-></span><span style="color:#0550AE;--shiki-dark:#79C0FF"> Int</span><span style="color:#1F2328;--shiki-dark:#E6EDF3"> {</span></span>
+<span class="line"><span style="color:#CF222E;--shiki-dark:#FF7B72">    for</span><span style="color:#1F2328;--shiki-dark:#E6EDF3"> bucket </span><span style="color:#CF222E;--shiki-dark:#FF7B72">in</span><span style="color:#1F2328;--shiki-dark:#E6EDF3"> recWidthBuckets </span><span style="color:#CF222E;--shiki-dark:#FF7B72">where</span><span style="color:#1F2328;--shiki-dark:#E6EDF3"> contentWidth </span><span style="color:#CF222E;--shiki-dark:#FF7B72">&#x3C;=</span><span style="color:#1F2328;--shiki-dark:#E6EDF3"> bucket {</span></span>
+<span class="line"><span style="color:#CF222E;--shiki-dark:#FF7B72">        return</span><span style="color:#1F2328;--shiki-dark:#E6EDF3"> bucket</span></span>
+<span class="line"><span style="color:#1F2328;--shiki-dark:#E6EDF3">    }</span></span>
+<span class="line"><span style="color:#CF222E;--shiki-dark:#FF7B72">    return</span><span style="color:#1F2328;--shiki-dark:#E6EDF3"> recWidthBuckets.</span><span style="color:#0550AE;--shiki-dark:#79C0FF">last</span><span style="color:#CF222E;--shiki-dark:#FF7B72"> ??</span><span style="color:#0550AE;--shiki-dark:#79C0FF"> 3_200</span></span>
+<span class="line"><span style="color:#1F2328;--shiki-dark:#E6EDF3">}</span></span></code></pre>
+<p>这套组合把 MPSGraph 与 <code>com.apple.e5rt.e5bundlecache</code> 中的 <code>rec</code> 形状基数封顶在 9 种，既避免长期使用导致缓存持续膨胀，又没有引入 <code>EnumeratedShapes</code> 的 3.6 秒加载惩罚。</p>
+<hr>
+<h2 id="5-macos-工程集成与仓库治理细节">5. macOS 工程集成与仓库治理细节</h2>
+<h3 id="51-mlmultiarray-步长安全读写与严格并发">5.1 <code>MLMultiArray</code> 步长安全读写与严格并发</h3>
+<p>项目启用了 <code>SWIFT_STRICT_CONCURRENCY = complete</code>。接入 <code>CoreML</code> 时容易踩坑的一点是直接把 <code>MLMultiArray</code> 底层指针当成紧凑数组做 <code>memcpy</code>。Metal 路径下 Core ML 可能为行对齐填充额外步长（<code>strides</code>），我们按实际步长做了双路径封装：</p>
+<pre class="astro-code astro-code-themes github-light-default github-dark-default" style="background-color:#ffffff;--shiki-dark-bg:#0d1117;color:#1f2328;--shiki-dark:#e6edf3; overflow-x: auto;" tabindex="0" data-language="swift"><code><span class="line"><span style="color:#6E7781;--shiki-dark:#8B949E">// Cappuccino/OCR/PPOCRv6/PPOCRv6Engine.swift (核心读写逻辑)</span></span>
+<span class="line"><span style="color:#CF222E;--shiki-dark:#FF7B72">private</span><span style="color:#CF222E;--shiki-dark:#FF7B72"> func</span><span style="color:#8250DF;--shiki-dark:#D2A8FF"> makeInputArray</span><span style="color:#1F2328;--shiki-dark:#E6EDF3">(</span><span style="color:#8250DF;--shiki-dark:#D2A8FF">from</span><span style="color:#1F2328;--shiki-dark:#E6EDF3"> data: Data, </span><span style="color:#8250DF;--shiki-dark:#D2A8FF">shape</span><span style="color:#1F2328;--shiki-dark:#E6EDF3">: [</span><span style="color:#0550AE;--shiki-dark:#79C0FF">Int</span><span style="color:#1F2328;--shiki-dark:#E6EDF3">]) </span><span style="color:#CF222E;--shiki-dark:#FF7B72">throws</span><span style="color:#CF222E;--shiki-dark:#FF7B72"> -></span><span style="color:#1F2328;--shiki-dark:#E6EDF3"> MLMultiArray {</span></span>
+<span class="line"><span style="color:#CF222E;--shiki-dark:#FF7B72">    let</span><span style="color:#1F2328;--shiki-dark:#E6EDF3"> array </span><span style="color:#CF222E;--shiki-dark:#FF7B72">=</span><span style="color:#CF222E;--shiki-dark:#FF7B72"> try</span><span style="color:#0550AE;--shiki-dark:#79C0FF"> MLMultiArray</span><span style="color:#1F2328;--shiki-dark:#E6EDF3">(</span><span style="color:#0550AE;--shiki-dark:#79C0FF">shape</span><span style="color:#1F2328;--shiki-dark:#E6EDF3">: shape.</span><span style="color:#0550AE;--shiki-dark:#79C0FF">map</span><span style="color:#1F2328;--shiki-dark:#E6EDF3"> { </span><span style="color:#0550AE;--shiki-dark:#79C0FF">NSNumber</span><span style="color:#1F2328;--shiki-dark:#E6EDF3">(</span><span style="color:#0550AE;--shiki-dark:#79C0FF">value</span><span style="color:#1F2328;--shiki-dark:#E6EDF3">: </span><span style="color:#0550AE;--shiki-dark:#79C0FF">$0</span><span style="color:#1F2328;--shiki-dark:#E6EDF3">) }, </span><span style="color:#0550AE;--shiki-dark:#79C0FF">dataType</span><span style="color:#1F2328;--shiki-dark:#E6EDF3">: .float32)</span></span>
+<span class="line"><span style="color:#CF222E;--shiki-dark:#FF7B72">    let</span><span style="color:#1F2328;--shiki-dark:#E6EDF3"> count </span><span style="color:#CF222E;--shiki-dark:#FF7B72">=</span><span style="color:#1F2328;--shiki-dark:#E6EDF3"> shape.</span><span style="color:#0550AE;--shiki-dark:#79C0FF">reduce</span><span style="color:#1F2328;--shiki-dark:#E6EDF3">(</span><span style="color:#0550AE;--shiki-dark:#79C0FF">1</span><span style="color:#1F2328;--shiki-dark:#E6EDF3">, </span><span style="color:#CF222E;--shiki-dark:#FF7B72">*</span><span style="color:#1F2328;--shiki-dark:#E6EDF3">)</span></span>
+<span class="line"><span style="color:#CF222E;--shiki-dark:#FF7B72">    let</span><span style="color:#1F2328;--shiki-dark:#E6EDF3"> strides </span><span style="color:#CF222E;--shiki-dark:#FF7B72">=</span><span style="color:#1F2328;--shiki-dark:#E6EDF3"> array.strides.</span><span style="color:#0550AE;--shiki-dark:#79C0FF">map</span><span style="color:#1F2328;--shiki-dark:#E6EDF3">(\.intValue)</span></span>
+<span class="line"><span style="color:#CF222E;--shiki-dark:#FF7B72">    let</span><span style="color:#1F2328;--shiki-dark:#E6EDF3"> compact </span><span style="color:#CF222E;--shiki-dark:#FF7B72">=</span><span style="color:#0550AE;--shiki-dark:#79C0FF"> Self</span><span style="color:#1F2328;--shiki-dark:#E6EDF3">.</span><span style="color:#0550AE;--shiki-dark:#79C0FF">compactStrides</span><span style="color:#1F2328;--shiki-dark:#E6EDF3">(</span><span style="color:#0550AE;--shiki-dark:#79C0FF">for</span><span style="color:#1F2328;--shiki-dark:#E6EDF3">: shape)</span></span>
+<span class="line"></span>
+<span class="line"><span style="color:#CF222E;--shiki-dark:#FF7B72">    try</span><span style="color:#1F2328;--shiki-dark:#E6EDF3"> data.</span><span style="color:#0550AE;--shiki-dark:#79C0FF">withUnsafeBytes</span><span style="color:#1F2328;--shiki-dark:#E6EDF3"> { srcRaw </span><span style="color:#CF222E;--shiki-dark:#FF7B72">in</span></span>
+<span class="line"><span style="color:#CF222E;--shiki-dark:#FF7B72">        let</span><span style="color:#1F2328;--shiki-dark:#E6EDF3"> src </span><span style="color:#CF222E;--shiki-dark:#FF7B72">=</span><span style="color:#1F2328;--shiki-dark:#E6EDF3"> srcRaw.</span><span style="color:#0550AE;--shiki-dark:#79C0FF">bindMemory</span><span style="color:#1F2328;--shiki-dark:#E6EDF3">(</span><span style="color:#0550AE;--shiki-dark:#79C0FF">to</span><span style="color:#1F2328;--shiki-dark:#E6EDF3">: </span><span style="color:#0550AE;--shiki-dark:#79C0FF">Float</span><span style="color:#1F2328;--shiki-dark:#E6EDF3">.</span><span style="color:#CF222E;--shiki-dark:#FF7B72">self</span><span style="color:#1F2328;--shiki-dark:#E6EDF3">)</span></span>
+<span class="line"><span style="color:#CF222E;--shiki-dark:#FF7B72">        guard</span><span style="color:#1F2328;--shiki-dark:#E6EDF3"> src.</span><span style="color:#0550AE;--shiki-dark:#79C0FF">count</span><span style="color:#CF222E;--shiki-dark:#FF7B72"> >=</span><span style="color:#1F2328;--shiki-dark:#E6EDF3"> count </span><span style="color:#CF222E;--shiki-dark:#FF7B72">else</span><span style="color:#1F2328;--shiki-dark:#E6EDF3"> {</span></span>
+<span class="line"><span style="color:#CF222E;--shiki-dark:#FF7B72">            throw</span><span style="color:#1F2328;--shiki-dark:#E6EDF3"> OCRServiceError.</span><span style="color:#0550AE;--shiki-dark:#79C0FF">inferenceFailed</span><span style="color:#1F2328;--shiki-dark:#E6EDF3">(</span><span style="color:#0A3069;--shiki-dark:#A5D6FF">"input tensor byte count mismatch"</span><span style="color:#1F2328;--shiki-dark:#E6EDF3">)</span></span>
+<span class="line"><span style="color:#1F2328;--shiki-dark:#E6EDF3">        }</span></span>
+<span class="line"><span style="color:#1F2328;--shiki-dark:#E6EDF3">        array.</span><span style="color:#0550AE;--shiki-dark:#79C0FF">withUnsafeMutableBytes</span><span style="color:#1F2328;--shiki-dark:#E6EDF3"> { dstRaw, dstStrides </span><span style="color:#CF222E;--shiki-dark:#FF7B72">in</span></span>
+<span class="line"><span style="color:#CF222E;--shiki-dark:#FF7B72">            let</span><span style="color:#1F2328;--shiki-dark:#E6EDF3"> dst </span><span style="color:#CF222E;--shiki-dark:#FF7B72">=</span><span style="color:#1F2328;--shiki-dark:#E6EDF3"> dstRaw.</span><span style="color:#0550AE;--shiki-dark:#79C0FF">bindMemory</span><span style="color:#1F2328;--shiki-dark:#E6EDF3">(</span><span style="color:#0550AE;--shiki-dark:#79C0FF">to</span><span style="color:#1F2328;--shiki-dark:#E6EDF3">: </span><span style="color:#0550AE;--shiki-dark:#79C0FF">Float</span><span style="color:#1F2328;--shiki-dark:#E6EDF3">.</span><span style="color:#CF222E;--shiki-dark:#FF7B72">self</span><span style="color:#1F2328;--shiki-dark:#E6EDF3">)</span></span>
+<span class="line"><span style="color:#CF222E;--shiki-dark:#FF7B72">            if</span><span style="color:#1F2328;--shiki-dark:#E6EDF3"> strides </span><span style="color:#CF222E;--shiki-dark:#FF7B72">==</span><span style="color:#1F2328;--shiki-dark:#E6EDF3"> compact, </span><span style="color:#CF222E;--shiki-dark:#FF7B72">let</span><span style="color:#1F2328;--shiki-dark:#E6EDF3"> srcBase </span><span style="color:#CF222E;--shiki-dark:#FF7B72">=</span><span style="color:#1F2328;--shiki-dark:#E6EDF3"> src.</span><span style="color:#0550AE;--shiki-dark:#79C0FF">baseAddress</span><span style="color:#1F2328;--shiki-dark:#E6EDF3">, </span><span style="color:#CF222E;--shiki-dark:#FF7B72">let</span><span style="color:#1F2328;--shiki-dark:#E6EDF3"> dstBase </span><span style="color:#CF222E;--shiki-dark:#FF7B72">=</span><span style="color:#1F2328;--shiki-dark:#E6EDF3"> dst.</span><span style="color:#0550AE;--shiki-dark:#79C0FF">baseAddress</span><span style="color:#1F2328;--shiki-dark:#E6EDF3"> {</span></span>
+<span class="line"><span style="color:#1F2328;--shiki-dark:#E6EDF3">                dstBase.</span><span style="color:#0550AE;--shiki-dark:#79C0FF">update</span><span style="color:#1F2328;--shiki-dark:#E6EDF3">(</span><span style="color:#0550AE;--shiki-dark:#79C0FF">from</span><span style="color:#1F2328;--shiki-dark:#E6EDF3">: srcBase, </span><span style="color:#0550AE;--shiki-dark:#79C0FF">count</span><span style="color:#1F2328;--shiki-dark:#E6EDF3">: count)</span></span>
+<span class="line"><span style="color:#CF222E;--shiki-dark:#FF7B72">                return</span></span>
+<span class="line"><span style="color:#1F2328;--shiki-dark:#E6EDF3">            }</span></span>
+<span class="line"><span style="color:#CF222E;--shiki-dark:#FF7B72">            for</span><span style="color:#1F2328;--shiki-dark:#E6EDF3"> flatIndex </span><span style="color:#CF222E;--shiki-dark:#FF7B72">in</span><span style="color:#0550AE;--shiki-dark:#79C0FF"> 0</span><span style="color:#CF222E;--shiki-dark:#FF7B72">..&#x3C;</span><span style="color:#1F2328;--shiki-dark:#E6EDF3">count {</span></span>
+<span class="line"><span style="color:#CF222E;--shiki-dark:#FF7B72">                let</span><span style="color:#1F2328;--shiki-dark:#E6EDF3"> offset </span><span style="color:#CF222E;--shiki-dark:#FF7B72">=</span><span style="color:#0550AE;--shiki-dark:#79C0FF"> Self</span><span style="color:#1F2328;--shiki-dark:#E6EDF3">.</span><span style="color:#0550AE;--shiki-dark:#79C0FF">stridedOffset</span><span style="color:#1F2328;--shiki-dark:#E6EDF3">(</span></span>
+<span class="line"><span style="color:#0550AE;--shiki-dark:#79C0FF">                    for</span><span style="color:#1F2328;--shiki-dark:#E6EDF3">: flatIndex,</span></span>
+<span class="line"><span style="color:#0550AE;--shiki-dark:#79C0FF">                    shape</span><span style="color:#1F2328;--shiki-dark:#E6EDF3">: shape,</span></span>
+<span class="line"><span style="color:#0550AE;--shiki-dark:#79C0FF">                    compactStrides</span><span style="color:#1F2328;--shiki-dark:#E6EDF3">: compact,</span></span>
+<span class="line"><span style="color:#0550AE;--shiki-dark:#79C0FF">                    actualStrides</span><span style="color:#1F2328;--shiki-dark:#E6EDF3">: dstStrides</span></span>
+<span class="line"><span style="color:#1F2328;--shiki-dark:#E6EDF3">                )</span></span>
+<span class="line"><span style="color:#1F2328;--shiki-dark:#E6EDF3">                dst[offset] </span><span style="color:#CF222E;--shiki-dark:#FF7B72">=</span><span style="color:#1F2328;--shiki-dark:#E6EDF3"> src[flatIndex]</span></span>
+<span class="line"><span style="color:#1F2328;--shiki-dark:#E6EDF3">            }</span></span>
+<span class="line"><span style="color:#1F2328;--shiki-dark:#E6EDF3">        }</span></span>
+<span class="line"><span style="color:#1F2328;--shiki-dark:#E6EDF3">    }</span></span>
+<span class="line"><span style="color:#CF222E;--shiki-dark:#FF7B72">    return</span><span style="color:#1F2328;--shiki-dark:#E6EDF3"> array</span></span>
+<span class="line"><span style="color:#1F2328;--shiki-dark:#E6EDF3">}</span></span></code></pre>
+<p>模型调用由 <code>PPOCRv6Engine</code> 内部 <code>NSLock</code> 串行化保护，并在逐行识别循环内包裹 <code>autoreleasepool</code>，及时释放临时 <code>CGImage</code> 与 <code>MLMultiArray</code>。</p>
+<h3 id="52-预编译-mlmodelc-与通用架构分发">5.2 预编译 <code>.mlmodelc</code> 与通用架构分发</h3>
+<p>Cappuccino 的 <code>project.yml</code> 将 <code>Resources/PPOCRv6</code> 声明为文件夹引用（<code>type: folder</code>），且单元测试与 SPM 环境需直接从该目录加载模型。使用 <code>xcrun coremlcompiler compile</code> 预编译为 <code>.mlmodelc</code> 放入目录后，App 首次启动无需再调用 <code>MLModel.compileModel(at:)</code>。</p>
+<p>核查 <code>det_inference.mlmodelc</code> 与 <code>rec_inference.mlmodelc</code> 的产物结构，目录内仅含 <code>model.mil</code>、<code>weights/weight.bin</code>、<code>coremldata.bin</code>、<code>metadata.json</code> 与 <code>analytics/coremldata.bin</code>，不含绑定特定 CPU 指令集或 ANE 固件的二进制，最终 Release 通用归档（<code>x86_64 arm64</code>）整包体积收敛至 <code>61 MB</code>，其中 <code>Resources/PPOCRv6</code> 占 <code>15 MB</code>。</p>
+<h3 id="53-容易遗漏的-git-lfs-规则">5.3 容易遗漏的 Git LFS 规则</h3>
+<p>旧仓库的 <code>.gitattributes</code> 只跟踪了 <code>*.onnx</code>。删除 <code>.onnx</code> 换入 <code>.mlmodelc</code> 后，如果直接提交，两个 <code>weights/weight.bin</code>（合计 14.8 MB）会绕过 LFS 写入普通 Git 对象库。迁移时必须补齐规则并用 <code>git check-attr</code> 验证：</p>
+<pre class="astro-code astro-code-themes github-light-default github-dark-default" style="background-color:#ffffff;--shiki-dark-bg:#0d1117;color:#1f2328;--shiki-dark:#e6edf3; overflow-x: auto;" tabindex="0" data-language="text"><code><span class="line"><span># .gitattributes</span></span>
+<span class="line"><span>*.onnx filter=lfs diff=lfs merge=lfs -text</span></span>
+<span class="line"><span>Resources/PPOCRv6/**/*.bin filter=lfs diff=lfs merge=lfs -text</span></span></code></pre>
+<hr>
+<h2 id="6-适用边界与权衡">6. 适用边界与权衡</h2>
+<p>这次迁移解决了 Cappuccino 的依赖阻断与包体冗余，但方案本身有明确边界：</p>
+<ul>
+<li><strong>硬件部署前提</strong>：模型目标版本为 <code>macOS 15.0+</code>；若需兼容更早的 macOS 12/13，需重新验证 MIL opset 与 <code>MLMultiArray.withUnsafeMutableBytes</code> 行为。</li>
+<li><strong>检测模型仍受动态形状缓存影响</strong>：截图长宽比变化范围广，<code>det</code> 保留了 <code>RangeDim(32, 1920)</code>；首次遇到未缓存分辨率时仍会出现数十毫秒级的 MPSGraph 特化耗时。</li>
+<li><strong>未启用 ANE</strong>：针对带 18,710 类输出头的 SVTR 识别模型，在当前 macOS ANE 编译器下强行追求 ANE 反而得不偿失；后续若升级新版操作系统或更换更小词表模型，可重新基准测试 <code>.all</code>。</li>
+</ul>
+<hr>
+<h2 id="faq">FAQ</h2>
+<h3 id="pp-ocrv6-识别模型转为-core-ml-后如何保留-1-3-48-w-动态宽度">PP-OCRv6 识别模型转为 Core ML 后，如何保留 [1, 3, 48, W] 动态宽度？</h3>
+<p><code>onnx2torch</code> 在 <code>torch.jit.trace</code> 阶段会把 <code>Shape</code> 与 <code>Reshape</code> 推导出的序列长度固化为静态常量。定位 SVTR 注意力头中的 4 处动态 <code>Reshape</code> 节点（<code>Reshape.54</code>、<code>Reshape.58</code>、<code>Reshape.66</code>、<code>Reshape.73</code>），将其目标形状改写为含 <code>-1</code> 的静态张量（如 <code>[0, 8, -1, 15]</code> 与 <code>[0, 1, -1, 120]</code>）后，模型即可在 <code>W = 32</code> 至 <code>3200</code> 全范围内保持 <code>T = W / 8</code> 的动态输出。</p>
+<h3 id="pp-ocrv6-在-core-ml-上应该用-fp32-还是-fp16精度会下降吗">PP-OCRv6 在 Core ML 上应该用 FP32 还是 FP16？精度会下降吗？</h3>
+<p>在 Apple M1 Pro 实测中，FP16 将 <code>det</code> 与 <code>rec</code> 模型总体积从 <code>29.5 MB</code> 降至 <code>14.8 MB</code>，<code>960x640</code> 检测耗时从 <code>82.5 ms</code> 降至 <code>51.4 ms</code>，<code>W = 320</code> 识别耗时从 <code>7.8 ms</code> 降至 <code>4.0 ms</code>。数值对齐上，FP16 检测掩码与 ONNX Runtime 的 IoU 达到 <code>0.998511</code>，5 组中英文与超长文本样本的 CTC 解码逐字一致率保持 <code>100%</code>。</p>
+<h3 id="为什么-pp-ocrv6-在-macos-上选择-rangedim--cpuandgpu而非-enumeratedshapes--all">为什么 PP-OCRv6 在 macOS 上选择 RangeDim + .cpuAndGPU，而非 EnumeratedShapes + .all？</h3>
+<p>实测显示 PP-OCRv6 识别模型在 <code>EnumeratedShapes</code> 与 <code>.all</code> 下仍会触发 <code>ANECCompile()</code> 失败并回落，加载耗时飙升至 <code>3595 ms</code>，热身推理退化至 <code>62.7</code> 至 <code>94.9 ms</code>。改用 FP16 <code>RangeDim</code> 配合 <code>.cpuAndGPU</code> 后，加载降至 <code>239.5 ms</code>，热身推理降至 <code>10.1</code> 至 <code>24.7 ms</code>；再由 Swift 侧将输入宽度收敛至 9 档离散桶，兼顾高速推理与 E5RT 缓存边界。</p>
+<h3 id="预编译的-mlmodelc-目录可以直接随-macos-通用架构arm64--x86_64应用分发吗">预编译的 .mlmodelc 目录可以直接随 macOS 通用架构（arm64 + x86_64）应用分发吗？</h3>
+<p>可以。核查 <code>coremlcompiler</code> 输出的 <code>det_inference.mlmodelc</code> 与 <code>rec_inference.mlmodelc</code>，内部仅包含 <code>model.mil</code>、<code>weights/weight.bin</code>、<code>coremldata.bin</code> 与 <code>metadata.json</code>，不含架构绑定的 Mach-O 或硬件固件二进制；硬件内核由目标机运行期 E5RT 按当前芯片编译。</p></article><!-- Prev / Next Navigation --><nav class="mt-12 pt-6 border-t border-edge grid grid-cols-1 sm:grid-cols-2 gap-4"><a href="/blog/proraw-film-tone-calibration/" class="p-4 rounded-lg border border-edge bg-white dark:bg-zinc-950 hover:bg-zinc-50/70 dark:hover:bg-zinc-900/40 hover:border-espresso-500 transition-colors"><span class="font-mono text-[10px] uppercase tracking-wider text-zinc-500 dark:text-zinc-400">← 上一篇</span><div class="mt-1 text-xs sm:text-sm font-semibold text-zinc-900 dark:text-zinc-100 line-clamp-2">Apple ProRAW 胶片显影参数标定：破除 Smart HDR 双重压缩与 EV100 三级分级策略</div></a><a href="/blog/film-bloom-optical-diffusion-architecture/" class="p-4 rounded-lg border border-edge bg-white dark:bg-zinc-950 hover:bg-zinc-50/70 dark:hover:bg-zinc-900/40 hover:border-espresso-500 transition-colors sm:text-right"><span class="font-mono text-[10px] uppercase tracking-wider text-zinc-500 dark:text-zinc-400">下一篇 →</span><div class="mt-1 text-xs sm:text-sm font-semibold text-zinc-900 dark:text-zinc-100 line-clamp-2">胶片光学泛光（Bloom）架构解析：米氏散射建模、Metal 金字塔与 EDR 线性管线</div></a></nav></div><!-- Right Rail: Sticky TOC Minimap (desktop) + Linked Project Card --><div class="p-4 sm:p-6 lg:p-7 bg-zinc-50/35 dark:bg-zinc-950"><div class="lg:sticky lg:top-20 flex flex-col gap-5 lg:max-h-[calc(100vh-6rem)]"><aside data-toc-minimap aria-label="文章目录" class="hidden lg:flex flex-col gap-3.5 min-h-0 flex-1 font-sans"><!-- Header & Live Scroll Progress --><div class="shrink-0 flex items-center justify-between border-b border-edge pb-2.5"><span class="font-mono text-[11px] font-semibold uppercase tracking-widest text-zinc-500 dark:text-zinc-400">文章目录</span><span data-toc-progress class="font-mono text-[10px] px-1.5 py-0.5 rounded border border-edge text-espresso-600 dark:text-espresso-400 tabular-nums">0%</span></div><!-- ChanhDai Signature Proportional Minimap Scale Bars --><div class="shrink-0 p-2.5 rounded-lg border border-edge bg-zinc-50/70 dark:bg-zinc-900/40" aria-hidden="true"><div class="flex items-center justify-between font-mono text-[9px] uppercase tracking-wider text-zinc-500 dark:text-zinc-400 mb-1.5"><span>章节缩略图</span><span>26 SEC</span></div><div class="flex flex-col gap-1"><a href="#核心结论tldr" data-toc-bar="核心结论tldr" title="核心结论（TL;DR）" class="group/bar flex items-center py-[1px]"><span style="width: 58%" class="block h-[2.5px] rounded-full transition-all duration-200 bg-espresso-500"></span></a><a href="#1-迁移起因与模型契约" data-toc-bar="1-迁移起因与模型契约" title="1. 迁移起因与模型契约" class="group/bar flex items-center py-[1px]"><span style="width: 58%" class="block h-[2.5px] rounded-full transition-all duration-200 bg-zinc-300 dark:bg-zinc-700 group-hover/bar:bg-zinc-500"></span></a><a href="#2-转换链路中的四个核心坑与解法" data-toc-bar="2-转换链路中的四个核心坑与解法" title="2. 转换链路中的四个核心坑与解法" class="group/bar flex items-center py-[1px]"><span style="width: 58%" class="block h-[2.5px] rounded-full transition-all duration-200 bg-zinc-300 dark:bg-zinc-700 group-hover/bar:bg-zinc-500"></span></a><a href="#21-onnx2torch-拒绝-auto_padsame_upper" data-toc-bar="21-onnx2torch-拒绝-auto_padsame_upper" title="2.1 onnx2torch 拒绝 auto_pad=&quot;SAME_UPPER&quot;" class="group/bar flex items-center py-[1px]"><span style="width: 68%" class="block h-[2.5px] rounded-full transition-all duration-200 ml-3 bg-zinc-300 dark:bg-zinc-700 group-hover/bar:bg-zinc-500"></span></a><a href="#22-maxpool-边界填充值与-fp16-溢出陷阱" data-toc-bar="22-maxpool-边界填充值与-fp16-溢出陷阱" title="2.2 MaxPool 边界填充值与 FP16 溢出陷阱" class="group/bar flex items-center py-[1px]"><span style="width: 67.2%" class="block h-[2.5px] rounded-full transition-all duration-200 ml-3 bg-zinc-300 dark:bg-zinc-700 group-hover/bar:bg-zinc-500"></span></a><a href="#23-torchjittrace-固化-svtr-识别头动态宽度" data-toc-bar="23-torchjittrace-固化-svtr-识别头动态宽度" title="2.3 torch.jit.trace 固化 SVTR 识别头动态宽度" class="group/bar flex items-center py-[1px]"><span style="width: 68%" class="block h-[2.5px] rounded-full transition-all duration-200 ml-3 bg-zinc-300 dark:bg-zinc-700 group-hover/bar:bg-zinc-500"></span></a><a href="#24-det-中-resize-追踪警告的核查" data-toc-bar="24-det-中-resize-追踪警告的核查" title="2.4 det 中 Resize 追踪警告的核查" class="group/bar flex items-center py-[1px]"><span style="width: 57.599999999999994%" class="block h-[2.5px] rounded-full transition-all duration-200 ml-3 bg-zinc-300 dark:bg-zinc-700 group-hover/bar:bg-zinc-500"></span></a><a href="#核心转换脚本片段" data-toc-bar="核心转换脚本片段" title="核心转换脚本片段" class="group/bar flex items-center py-[1px]"><span style="width: 36%" class="block h-[2.5px] rounded-full transition-all duration-200 ml-3 bg-zinc-300 dark:bg-zinc-700 group-hover/bar:bg-zinc-500"></span></a><a href="#3-数值对齐与多语言端到端审计" data-toc-bar="3-数值对齐与多语言端到端审计" title="3. 数值对齐与多语言端到端审计" class="group/bar flex items-center py-[1px]"><span style="width: 58%" class="block h-[2.5px] rounded-full transition-all duration-200 bg-zinc-300 dark:bg-zinc-700 group-hover/bar:bg-zinc-500"></span></a><a href="#31-检测模型极端比例校验" data-toc-bar="31-检测模型极端比例校验" title="3.1 检测模型极端比例校验" class="group/bar flex items-center py-[1px]"><span style="width: 36%" class="block h-[2.5px] rounded-full transition-all duration-200 ml-3 bg-zinc-300 dark:bg-zinc-700 group-hover/bar:bg-zinc-500"></span></a><a href="#32-识别模型全宽度扫描与多语言-ctc-解码" data-toc-bar="32-识别模型全宽度扫描与多语言-ctc-解码" title="3.2 识别模型全宽度扫描与多语言 CTC 解码" class="group/bar flex items-center py-[1px]"><span style="width: 57.599999999999994%" class="block h-[2.5px] rounded-full transition-all duration-200 ml-3 bg-zinc-300 dark:bg-zinc-700 group-hover/bar:bg-zinc-500"></span></a><a href="#4-三个反直觉的性能实测结论" data-toc-bar="4-三个反直觉的性能实测结论" title="4. 三个反直觉的性能实测结论" class="group/bar flex items-center py-[1px]"><span style="width: 58%" class="block h-[2.5px] rounded-full transition-all duration-200 bg-zinc-300 dark:bg-zinc-700 group-hover/bar:bg-zinc-500"></span></a><a href="#41-fp16-体积减半且全面提速" data-toc-bar="41-fp16-体积减半且全面提速" title="4.1 FP16 体积减半且全面提速" class="group/bar flex items-center py-[1px]"><span style="width: 43.199999999999996%" class="block h-[2.5px] rounded-full transition-all duration-200 ml-3 bg-zinc-300 dark:bg-zinc-700 group-hover/bar:bg-zinc-500"></span></a><a href="#42-enumeratedshapes-在-ppocrv6rec-上反而更慢" data-toc-bar="42-enumeratedshapes-在-ppocrv6rec-上反而更慢" title="4.2 EnumeratedShapes 在 PPOCRv6Rec 上反而更慢" class="group/bar flex items-center py-[1px]"><span style="width: 68%" class="block h-[2.5px] rounded-full transition-all duration-200 ml-3 bg-zinc-300 dark:bg-zinc-700 group-hover/bar:bg-zinc-500"></span></a><a href="#43-cpuandgpu-在加载与推理上全面优于-all" data-toc-bar="43-cpuandgpu-在加载与推理上全面优于-all" title="4.3 .cpuAndGPU 在加载与推理上全面优于 .all" class="group/bar flex items-center py-[1px]"><span style="width: 68%" class="block h-[2.5px] rounded-full transition-all duration-200 ml-3 bg-zinc-300 dark:bg-zinc-700 group-hover/bar:bg-zinc-500"></span></a><a href="#44-最终折中模型侧-rangedim--swift-侧宽度分桶" data-toc-bar="44-最终折中模型侧-rangedim--swift-侧宽度分桶" title="4.4 最终折中：模型侧 RangeDim + Swift 侧宽度分桶" class="group/bar flex items-center py-[1px]"><span style="width: 68%" class="block h-[2.5px] rounded-full transition-all duration-200 ml-3 bg-zinc-300 dark:bg-zinc-700 group-hover/bar:bg-zinc-500"></span></a><a href="#5-macos-工程集成与仓库治理细节" data-toc-bar="5-macos-工程集成与仓库治理细节" title="5. macOS 工程集成与仓库治理细节" class="group/bar flex items-center py-[1px]"><span style="width: 64%" class="block h-[2.5px] rounded-full transition-all duration-200 bg-zinc-300 dark:bg-zinc-700 group-hover/bar:bg-zinc-500"></span></a><a href="#51-mlmultiarray-步长安全读写与严格并发" data-toc-bar="51-mlmultiarray-步长安全读写与严格并发" title="5.1 MLMultiArray 步长安全读写与严格并发" class="group/bar flex items-center py-[1px]"><span style="width: 67.2%" class="block h-[2.5px] rounded-full transition-all duration-200 ml-3 bg-zinc-300 dark:bg-zinc-700 group-hover/bar:bg-zinc-500"></span></a><a href="#52-预编译-mlmodelc-与通用架构分发" data-toc-bar="52-预编译-mlmodelc-与通用架构分发" title="5.2 预编译 .mlmodelc 与通用架构分发" class="group/bar flex items-center py-[1px]"><span style="width: 60%" class="block h-[2.5px] rounded-full transition-all duration-200 ml-3 bg-zinc-300 dark:bg-zinc-700 group-hover/bar:bg-zinc-500"></span></a><a href="#53-容易遗漏的-git-lfs-规则" data-toc-bar="53-容易遗漏的-git-lfs-规则" title="5.3 容易遗漏的 Git LFS 规则" class="group/bar flex items-center py-[1px]"><span style="width: 48%" class="block h-[2.5px] rounded-full transition-all duration-200 ml-3 bg-zinc-300 dark:bg-zinc-700 group-hover/bar:bg-zinc-500"></span></a><a href="#6-适用边界与权衡" data-toc-bar="6-适用边界与权衡" title="6. 适用边界与权衡" class="group/bar flex items-center py-[1px]"><span style="width: 58%" class="block h-[2.5px] rounded-full transition-all duration-200 bg-zinc-300 dark:bg-zinc-700 group-hover/bar:bg-zinc-500"></span></a><a href="#faq" data-toc-bar="faq" title="FAQ" class="group/bar flex items-center py-[1px]"><span style="width: 58%" class="block h-[2.5px] rounded-full transition-all duration-200 bg-zinc-300 dark:bg-zinc-700 group-hover/bar:bg-zinc-500"></span></a><a href="#pp-ocrv6-识别模型转为-core-ml-后如何保留-1-3-48-w-动态宽度" data-toc-bar="pp-ocrv6-识别模型转为-core-ml-后如何保留-1-3-48-w-动态宽度" title="PP-OCRv6 识别模型转为 Core ML 后，如何保留 [1, 3, 48, W] 动态宽度？" class="group/bar flex items-center py-[1px]"><span style="width: 68%" class="block h-[2.5px] rounded-full transition-all duration-200 ml-3 bg-zinc-300 dark:bg-zinc-700 group-hover/bar:bg-zinc-500"></span></a><a href="#pp-ocrv6-在-core-ml-上应该用-fp32-还是-fp16精度会下降吗" data-toc-bar="pp-ocrv6-在-core-ml-上应该用-fp32-还是-fp16精度会下降吗" title="PP-OCRv6 在 Core ML 上应该用 FP32 还是 FP16？精度会下降吗？" class="group/bar flex items-center py-[1px]"><span style="width: 68%" class="block h-[2.5px] rounded-full transition-all duration-200 ml-3 bg-zinc-300 dark:bg-zinc-700 group-hover/bar:bg-zinc-500"></span></a><a href="#为什么-pp-ocrv6-在-macos-上选择-rangedim--cpuandgpu而非-enumeratedshapes--all" data-toc-bar="为什么-pp-ocrv6-在-macos-上选择-rangedim--cpuandgpu而非-enumeratedshapes--all" title="为什么 PP-OCRv6 在 macOS 上选择 RangeDim + .cpuAndGPU，而非 EnumeratedShapes + .all？" class="group/bar flex items-center py-[1px]"><span style="width: 68%" class="block h-[2.5px] rounded-full transition-all duration-200 ml-3 bg-zinc-300 dark:bg-zinc-700 group-hover/bar:bg-zinc-500"></span></a><a href="#预编译的-mlmodelc-目录可以直接随-macos-通用架构arm64--x86_64应用分发吗" data-toc-bar="预编译的-mlmodelc-目录可以直接随-macos-通用架构arm64--x86_64应用分发吗" title="预编译的 .mlmodelc 目录可以直接随 macOS 通用架构（arm64 + x86_64）应用分发吗？" class="group/bar flex items-center py-[1px]"><span style="width: 68%" class="block h-[2.5px] rounded-full transition-all duration-200 ml-3 bg-zinc-300 dark:bg-zinc-700 group-hover/bar:bg-zinc-500"></span></a></div></div><!-- Full Textual Section Links --><nav data-toc-nav class="space-y-0.5 text-[12.5px] min-h-24 flex-1 overflow-y-auto pr-1"><a href="#核心结论tldr" data-toc-link="核心结论tldr" class="block py-1.5 border-l-2 transition-colors leading-[1.45] text-pretty pl-3 font-medium border-espresso-500 text-zinc-950 dark:text-zinc-50">核心结论（TL;DR）</a><a href="#1-迁移起因与模型契约" data-toc-link="1-迁移起因与模型契约" class="block py-1.5 border-l-2 transition-colors leading-[1.45] text-pretty pl-3 font-medium border-transparent text-zinc-500 dark:text-zinc-400 hover:text-zinc-900 dark:hover:text-zinc-200 hover:border-zinc-300 dark:hover:border-zinc-700">1. 迁移起因与模型契约</a><a href="#2-转换链路中的四个核心坑与解法" data-toc-link="2-转换链路中的四个核心坑与解法" class="block py-1.5 border-l-2 transition-colors leading-[1.45] text-pretty pl-3 font-medium border-transparent text-zinc-500 dark:text-zinc-400 hover:text-zinc-900 dark:hover:text-zinc-200 hover:border-zinc-300 dark:hover:border-zinc-700">2. 转换链路中的四个核心坑与解法</a><a href="#21-onnx2torch-拒绝-auto_padsame_upper" data-toc-link="21-onnx2torch-拒绝-auto_padsame_upper" class="block py-1.5 border-l-2 transition-colors leading-[1.45] text-pretty pl-5 text-[12px] border-transparent text-zinc-500 dark:text-zinc-400 hover:text-zinc-900 dark:hover:text-zinc-200 hover:border-zinc-300 dark:hover:border-zinc-700">2.1 onnx2torch 拒绝 auto_pad=&quot;SAME_UPPER&quot;</a><a href="#22-maxpool-边界填充值与-fp16-溢出陷阱" data-toc-link="22-maxpool-边界填充值与-fp16-溢出陷阱" class="block py-1.5 border-l-2 transition-colors leading-[1.45] text-pretty pl-5 text-[12px] border-transparent text-zinc-500 dark:text-zinc-400 hover:text-zinc-900 dark:hover:text-zinc-200 hover:border-zinc-300 dark:hover:border-zinc-700">2.2 MaxPool 边界填充值与 FP16 溢出陷阱</a><a href="#23-torchjittrace-固化-svtr-识别头动态宽度" data-toc-link="23-torchjittrace-固化-svtr-识别头动态宽度" class="block py-1.5 border-l-2 transition-colors leading-[1.45] text-pretty pl-5 text-[12px] border-transparent text-zinc-500 dark:text-zinc-400 hover:text-zinc-900 dark:hover:text-zinc-200 hover:border-zinc-300 dark:hover:border-zinc-700">2.3 torch.jit.trace 固化 SVTR 识别头动态宽度</a><a href="#24-det-中-resize-追踪警告的核查" data-toc-link="24-det-中-resize-追踪警告的核查" class="block py-1.5 border-l-2 transition-colors leading-[1.45] text-pretty pl-5 text-[12px] border-transparent text-zinc-500 dark:text-zinc-400 hover:text-zinc-900 dark:hover:text-zinc-200 hover:border-zinc-300 dark:hover:border-zinc-700">2.4 det 中 Resize 追踪警告的核查</a><a href="#核心转换脚本片段" data-toc-link="核心转换脚本片段" class="block py-1.5 border-l-2 transition-colors leading-[1.45] text-pretty pl-5 text-[12px] border-transparent text-zinc-500 dark:text-zinc-400 hover:text-zinc-900 dark:hover:text-zinc-200 hover:border-zinc-300 dark:hover:border-zinc-700">核心转换脚本片段</a><a href="#3-数值对齐与多语言端到端审计" data-toc-link="3-数值对齐与多语言端到端审计" class="block py-1.5 border-l-2 transition-colors leading-[1.45] text-pretty pl-3 font-medium border-transparent text-zinc-500 dark:text-zinc-400 hover:text-zinc-900 dark:hover:text-zinc-200 hover:border-zinc-300 dark:hover:border-zinc-700">3. 数值对齐与多语言端到端审计</a><a href="#31-检测模型极端比例校验" data-toc-link="31-检测模型极端比例校验" class="block py-1.5 border-l-2 transition-colors leading-[1.45] text-pretty pl-5 text-[12px] border-transparent text-zinc-500 dark:text-zinc-400 hover:text-zinc-900 dark:hover:text-zinc-200 hover:border-zinc-300 dark:hover:border-zinc-700">3.1 检测模型极端比例校验</a><a href="#32-识别模型全宽度扫描与多语言-ctc-解码" data-toc-link="32-识别模型全宽度扫描与多语言-ctc-解码" class="block py-1.5 border-l-2 transition-colors leading-[1.45] text-pretty pl-5 text-[12px] border-transparent text-zinc-500 dark:text-zinc-400 hover:text-zinc-900 dark:hover:text-zinc-200 hover:border-zinc-300 dark:hover:border-zinc-700">3.2 识别模型全宽度扫描与多语言 CTC 解码</a><a href="#4-三个反直觉的性能实测结论" data-toc-link="4-三个反直觉的性能实测结论" class="block py-1.5 border-l-2 transition-colors leading-[1.45] text-pretty pl-3 font-medium border-transparent text-zinc-500 dark:text-zinc-400 hover:text-zinc-900 dark:hover:text-zinc-200 hover:border-zinc-300 dark:hover:border-zinc-700">4. 三个反直觉的性能实测结论</a><a href="#41-fp16-体积减半且全面提速" data-toc-link="41-fp16-体积减半且全面提速" class="block py-1.5 border-l-2 transition-colors leading-[1.45] text-pretty pl-5 text-[12px] border-transparent text-zinc-500 dark:text-zinc-400 hover:text-zinc-900 dark:hover:text-zinc-200 hover:border-zinc-300 dark:hover:border-zinc-700">4.1 FP16 体积减半且全面提速</a><a href="#42-enumeratedshapes-在-ppocrv6rec-上反而更慢" data-toc-link="42-enumeratedshapes-在-ppocrv6rec-上反而更慢" class="block py-1.5 border-l-2 transition-colors leading-[1.45] text-pretty pl-5 text-[12px] border-transparent text-zinc-500 dark:text-zinc-400 hover:text-zinc-900 dark:hover:text-zinc-200 hover:border-zinc-300 dark:hover:border-zinc-700">4.2 EnumeratedShapes 在 PPOCRv6Rec 上反而更慢</a><a href="#43-cpuandgpu-在加载与推理上全面优于-all" data-toc-link="43-cpuandgpu-在加载与推理上全面优于-all" class="block py-1.5 border-l-2 transition-colors leading-[1.45] text-pretty pl-5 text-[12px] border-transparent text-zinc-500 dark:text-zinc-400 hover:text-zinc-900 dark:hover:text-zinc-200 hover:border-zinc-300 dark:hover:border-zinc-700">4.3 .cpuAndGPU 在加载与推理上全面优于 .all</a><a href="#44-最终折中模型侧-rangedim--swift-侧宽度分桶" data-toc-link="44-最终折中模型侧-rangedim--swift-侧宽度分桶" class="block py-1.5 border-l-2 transition-colors leading-[1.45] text-pretty pl-5 text-[12px] border-transparent text-zinc-500 dark:text-zinc-400 hover:text-zinc-900 dark:hover:text-zinc-200 hover:border-zinc-300 dark:hover:border-zinc-700">4.4 最终折中：模型侧 RangeDim + Swift 侧宽度分桶</a><a href="#5-macos-工程集成与仓库治理细节" data-toc-link="5-macos-工程集成与仓库治理细节" class="block py-1.5 border-l-2 transition-colors leading-[1.45] text-pretty pl-3 font-medium border-transparent text-zinc-500 dark:text-zinc-400 hover:text-zinc-900 dark:hover:text-zinc-200 hover:border-zinc-300 dark:hover:border-zinc-700">5. macOS 工程集成与仓库治理细节</a><a href="#51-mlmultiarray-步长安全读写与严格并发" data-toc-link="51-mlmultiarray-步长安全读写与严格并发" class="block py-1.5 border-l-2 transition-colors leading-[1.45] text-pretty pl-5 text-[12px] border-transparent text-zinc-500 dark:text-zinc-400 hover:text-zinc-900 dark:hover:text-zinc-200 hover:border-zinc-300 dark:hover:border-zinc-700">5.1 MLMultiArray 步长安全读写与严格并发</a><a href="#52-预编译-mlmodelc-与通用架构分发" data-toc-link="52-预编译-mlmodelc-与通用架构分发" class="block py-1.5 border-l-2 transition-colors leading-[1.45] text-pretty pl-5 text-[12px] border-transparent text-zinc-500 dark:text-zinc-400 hover:text-zinc-900 dark:hover:text-zinc-200 hover:border-zinc-300 dark:hover:border-zinc-700">5.2 预编译 .mlmodelc 与通用架构分发</a><a href="#53-容易遗漏的-git-lfs-规则" data-toc-link="53-容易遗漏的-git-lfs-规则" class="block py-1.5 border-l-2 transition-colors leading-[1.45] text-pretty pl-5 text-[12px] border-transparent text-zinc-500 dark:text-zinc-400 hover:text-zinc-900 dark:hover:text-zinc-200 hover:border-zinc-300 dark:hover:border-zinc-700">5.3 容易遗漏的 Git LFS 规则</a><a href="#6-适用边界与权衡" data-toc-link="6-适用边界与权衡" class="block py-1.5 border-l-2 transition-colors leading-[1.45] text-pretty pl-3 font-medium border-transparent text-zinc-500 dark:text-zinc-400 hover:text-zinc-900 dark:hover:text-zinc-200 hover:border-zinc-300 dark:hover:border-zinc-700">6. 适用边界与权衡</a><a href="#faq" data-toc-link="faq" class="block py-1.5 border-l-2 transition-colors leading-[1.45] text-pretty pl-3 font-medium border-transparent text-zinc-500 dark:text-zinc-400 hover:text-zinc-900 dark:hover:text-zinc-200 hover:border-zinc-300 dark:hover:border-zinc-700">FAQ</a><a href="#pp-ocrv6-识别模型转为-core-ml-后如何保留-1-3-48-w-动态宽度" data-toc-link="pp-ocrv6-识别模型转为-core-ml-后如何保留-1-3-48-w-动态宽度" class="block py-1.5 border-l-2 transition-colors leading-[1.45] text-pretty pl-5 text-[12px] border-transparent text-zinc-500 dark:text-zinc-400 hover:text-zinc-900 dark:hover:text-zinc-200 hover:border-zinc-300 dark:hover:border-zinc-700">PP-OCRv6 识别模型转为 Core ML 后，如何保留 [1, 3, 48, W] 动态宽度？</a><a href="#pp-ocrv6-在-core-ml-上应该用-fp32-还是-fp16精度会下降吗" data-toc-link="pp-ocrv6-在-core-ml-上应该用-fp32-还是-fp16精度会下降吗" class="block py-1.5 border-l-2 transition-colors leading-[1.45] text-pretty pl-5 text-[12px] border-transparent text-zinc-500 dark:text-zinc-400 hover:text-zinc-900 dark:hover:text-zinc-200 hover:border-zinc-300 dark:hover:border-zinc-700">PP-OCRv6 在 Core ML 上应该用 FP32 还是 FP16？精度会下降吗？</a><a href="#为什么-pp-ocrv6-在-macos-上选择-rangedim--cpuandgpu而非-enumeratedshapes--all" data-toc-link="为什么-pp-ocrv6-在-macos-上选择-rangedim--cpuandgpu而非-enumeratedshapes--all" class="block py-1.5 border-l-2 transition-colors leading-[1.45] text-pretty pl-5 text-[12px] border-transparent text-zinc-500 dark:text-zinc-400 hover:text-zinc-900 dark:hover:text-zinc-200 hover:border-zinc-300 dark:hover:border-zinc-700">为什么 PP-OCRv6 在 macOS 上选择 RangeDim + .cpuAndGPU，而非 EnumeratedShapes + .all？</a><a href="#预编译的-mlmodelc-目录可以直接随-macos-通用架构arm64--x86_64应用分发吗" data-toc-link="预编译的-mlmodelc-目录可以直接随-macos-通用架构arm64--x86_64应用分发吗" class="block py-1.5 border-l-2 transition-colors leading-[1.45] text-pretty pl-5 text-[12px] border-transparent text-zinc-500 dark:text-zinc-400 hover:text-zinc-900 dark:hover:text-zinc-200 hover:border-zinc-300 dark:hover:border-zinc-700">预编译的 .mlmodelc 目录可以直接随 macOS 通用架构（arm64 + x86_64）应用分发吗？</a></nav></aside><div class="shrink-0 p-4 rounded-lg border border-edge bg-white dark:bg-zinc-900/40 space-y-2.5"><div class="flex items-center justify-between font-mono text-[10px] uppercase tracking-wider text-zinc-500 dark:text-zinc-400"><span>关联项目</span><span>macOS 15+ · Mac App Store</span></div><div class="flex items-center gap-2.5"><img src="/images/apps/cappuccino.png" alt="Cappuccino — 截屏神器 &amp; AI" width="32" height="32" loading="lazy" class="w-8 h-8 rounded-lg border border-edge shrink-0 object-cover"><a href="/apps/cappuccino/" class="block text-sm font-bold text-zinc-900 dark:text-zinc-100 hover:text-espresso-500 transition-colors truncate">Cappuccino — 截屏神器 &amp; AI</a></div><p class="text-xs text-zinc-500 dark:text-zinc-400 leading-relaxed">基于纯代码 AppKit、ScreenCaptureKit 与端侧视觉 AI 构建的 macOS 菜单栏截屏利器</p><div class="pt-1 flex items-center justify-between font-mono text-[11px]"><span class="inline-flex items-center gap-1.5 text-zinc-500"><span class="w-2 h-2 rounded-full" style="background-color: #F05138;"></span>Swift · v1.3.0</span><a href="https://apps.apple.com/cn/app/cappuccino-%E6%88%AA%E5%B1%8F%E7%A5%9E%E5%A5%87-ai/id6792465311?mt=12" target="_blank" rel="noopener noreferrer" class="text-espresso-600 dark:text-espresso-400 hover:underline">App Store ↗</a></div></div></div></div></div><div id="espresso-lightbox-modal" role="dialog" aria-modal="true" aria-hidden="true" class="fixed inset-0 z-50 hidden flex-col justify-between bg-[#070a12]/92 backdrop-blur-2xl select-none opacity-0 transition-opacity duration-200 ease-out"><!-- Top Floating Glass HUD --><header class="relative z-20 flex items-center justify-between gap-3 px-4 sm:px-6 py-3.5 border-b border-white/[0.08] bg-zinc-950/55 backdrop-blur-md"><div class="flex items-center gap-3 min-w-0"><span id="espresso-lightbox-counter" class="hidden sm:inline-flex items-center px-2 py-0.5 rounded-md bg-white/[0.07] border border-white/10 font-mono text-[11px] text-zinc-200 tabular-nums shrink-0">01 / 01</span><span id="espresso-lightbox-spec" class="font-mono text-[11px] text-espresso-400 truncate">FIG · BLUEPRINT INSPECTOR</span><span id="espresso-lightbox-dims" class="hidden md:inline-flex font-mono text-[10.5px] text-zinc-400 shrink-0 tabular-nums"></span></div><!-- Zoom & Action Toolbar --><div class="flex items-center gap-1.5 shrink-0"><div class="hidden sm:inline-flex items-center p-0.5 rounded-lg border border-white/10 bg-white/[0.05] font-mono text-[11px] text-zinc-300"><button type="button" id="espresso-lightbox-zoom-out" title="Zoom out (-)" aria-label="Zoom out" class="w-7 h-7 inline-flex items-center justify-center rounded-md hover:bg-white/10 hover:text-white transition-colors cursor-pointer">−</button><button type="button" id="espresso-lightbox-zoom-reset" title="Reset zoom (0)" class="min-w-[46px] h-7 px-2 inline-flex items-center justify-center rounded-md hover:bg-white/10 hover:text-white transition-colors cursor-pointer tabular-nums">Fit</button><button type="button" id="espresso-lightbox-zoom-in" title="Zoom in (+)" aria-label="Zoom in" class="w-7 h-7 inline-flex items-center justify-center rounded-md hover:bg-white/10 hover:text-white transition-colors cursor-pointer">+</button></div><a id="espresso-lightbox-raw" href="#" target="_blank" rel="noopener noreferrer" title="Open original image" aria-label="Open original image" class="w-8 h-8 inline-flex items-center justify-center rounded-lg border border-white/10 bg-white/[0.05] text-zinc-300 hover:bg-white/12 hover:text-white transition-colors"><svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 3h6v6"></path><path d="M10 14 21 3"></path><path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"></path></svg></a><button type="button" id="espresso-lightbox-close" title="Close (ESC)" aria-label="Close lightbox" class="inline-flex items-center gap-1.5 h-8 px-3 rounded-lg border border-white/12 bg-white/[0.07] text-zinc-100 hover:bg-white/15 font-mono text-[11px] transition-colors cursor-pointer"><svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 6 6 18"></path><path d="m6 6 12 12"></path></svg><span class="hidden sm:inline">ESC</span></button></div></header><!-- Center Stage --><div id="espresso-lightbox-stage" class="relative flex-1 min-h-0 flex items-center justify-center overflow-hidden px-4 sm:px-16 py-4"><!-- Prev Button --><button type="button" id="espresso-lightbox-prev" aria-label="Previous image" class="hidden absolute left-3 sm:left-5 z-20 w-10 h-10 rounded-full border border-white/12 bg-zinc-950/70 backdrop-blur-md text-zinc-200 hover:text-white hover:bg-zinc-900 hover:border-white/25 items-center justify-center transition-all cursor-pointer shadow-lg"><svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m15 18-6-6 6-6"></path></svg></button><!-- Image Frame --><div id="espresso-lightbox-viewport" class="relative max-w-full max-h-full flex items-center justify-center transition-transform duration-200 ease-out origin-center"><img id="espresso-lightbox-img" alt="" draggable="false" class="max-w-[92vw] sm:max-w-[84vw] max-h-[68vh] sm:max-h-[72vh] w-auto h-auto object-contain rounded-xl ring-1 ring-white/15 shadow-[0_28px_90px_-18px_rgba(0,0,0,0.85)] bg-white cursor-zoom-in transition-[opacity,transform] duration-200 ease-out"></div><!-- Next Button --><button type="button" id="espresso-lightbox-next" aria-label="Next image" class="hidden absolute right-3 sm:right-5 z-20 w-10 h-10 rounded-full border border-white/12 bg-zinc-950/70 backdrop-blur-md text-zinc-200 hover:text-white hover:bg-zinc-900 hover:border-white/25 items-center justify-center transition-all cursor-pointer shadow-lg"><svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9 18 6-6-6-6"></path></svg></button></div><!-- Bottom Caption & Filmstrip Dock --><footer class="relative z-20 px-4 sm:px-6 pb-4 pt-2.5 border-t border-white/[0.08] bg-zinc-950/60 backdrop-blur-md flex flex-col items-center gap-2.5"><p id="espresso-lightbox-caption" class="text-xs sm:text-[13px] text-zinc-200 text-center max-w-3xl leading-relaxed line-clamp-2"></p><div id="espresso-lightbox-thumbs" class="hidden items-center gap-2 overflow-x-auto max-w-full py-0.5 px-1"></div></footer></div><script type="module" src="/_astro/DaiLightbox.astro_astro_type_script_index_0_lang.B9mndA7q.js"></script></div><div class="flex-1"></div><!-- Minimalist Site Footer --><footer class="mt-[-1px] screen-line-top bg-slate-50/50 dark:bg-[#090d16] px-6 py-6"><div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4 text-xs text-zinc-500 dark:text-zinc-400"><!-- Brand & Copyright --><div class="flex flex-wrap items-center gap-2"><a href="/" class="group inline-flex items-center"><span class="inline-flex items-center gap-1.5"><svg viewBox="11.6 8.6 42 46" fill="none" aria-hidden="true" class="shrink-0 text-slate-900 dark:text-slate-100 w-3.5 h-4"><path d="M 15.4 9.6 H 21.6 A 1.4 1.4 0 0 1 23 11 V 31.2 A 2 2 0 0 0 25 33.2 H 42.4 A 10.2 10.2 0 0 1 42.4 53.6 H 15.4 A 2.8 2.8 0 0 1 12.6 50.8 V 12.4 A 2.8 2.8 0 0 1 15.4 9.6 Z" fill="currentColor"></path><path d="M 29 9.6 H 40 A 9.8 9.8 0 0 1 40 29.2 H 29 A 1.6 1.6 0 0 1 27.4 27.6 V 11.2 A 1.6 1.6 0 0 1 29 9.6 Z" class="fill-espresso-600 dark:fill-espresso-500 transition-transform duration-200 ease-out group-hover:translate-x-[1.2px] group-hover:-translate-y-[0.8px]"></path></svg><span class="inline-flex items-baseline leading-none select-none font-sans text-[13.5px] tracking-[-0.03em]"><span class="font-bold text-zinc-950 dark:text-zinc-50">bitsbytes</span><span class="font-medium text-zinc-500 dark:text-zinc-400 group-hover:text-zinc-800 dark:group-hover:text-zinc-200 transition-colors">lab</span></span></span></a><span class="text-zinc-300 dark:text-zinc-700">·</span><span>独立开发 · 技术分享</span><span class="text-zinc-300 dark:text-zinc-700">·</span><span>© 2026 MIT &amp; CC BY 4.0</span></div><!-- Related Links (GitHub, Navigation, llms.txt, RSS) --><nav aria-label="Footer" class="flex flex-wrap items-center gap-x-5 gap-y-2 font-mono text-[11.5px]"><a href="https://github.com/twn39" target="_blank" rel="noopener noreferrer" class="text-zinc-600 dark:text-zinc-400 hover:text-zinc-950 dark:hover:text-white transition-colors">github.com/twn39</a><a href="/projects/" class="text-zinc-600 dark:text-zinc-400 hover:text-zinc-950 dark:hover:text-white transition-colors font-sans text-xs">开源项目</a><a href="/closed-source/" class="text-zinc-600 dark:text-zinc-400 hover:text-zinc-950 dark:hover:text-white transition-colors font-sans text-xs">闭源项目</a><a href="/blog/" class="text-zinc-600 dark:text-zinc-400 hover:text-zinc-950 dark:hover:text-white transition-colors font-sans text-xs">技术博客</a><a href="/llms.txt" class="text-zinc-600 dark:text-zinc-400 hover:text-espresso-600 dark:hover:text-espresso-400 transition-colors">llms.txt</a><a href="/llms-full.txt" class="text-zinc-600 dark:text-zinc-400 hover:text-espresso-600 dark:hover:text-espresso-400 transition-colors">llms-full.txt</a><a href="/rss.xml" class="text-zinc-600 dark:text-zinc-400 hover:text-zinc-950 dark:hover:text-white transition-colors">RSS</a></nav></div></footer></main><!-- Global Search Command Palette --><div id="espresso-search-modal" role="dialog" aria-modal="true" aria-hidden="true" class="fixed inset-0 z-50 hidden items-start justify-center pt-[12vh] px-4 bg-zinc-950/75 backdrop-blur-xs"><div class="w-full max-w-xl rounded-xl border border-edge bg-white dark:bg-zinc-950 shadow-2xl overflow-hidden"><div class="px-4 py-3 border-b border-edge flex items-center gap-3"><span class="font-mono text-xs text-espresso-500">⌘K</span><input id="espresso-search-input" type="search" autocomplete="off" placeholder="搜索项目名称、技术文章标题或标签..." class="w-full bg-transparent text-sm text-zinc-900 dark:text-zinc-100 placeholder:text-zinc-400 focus:outline-none"><button type="button" id="espresso-search-close" class="font-mono text-[10px] px-2 py-1 rounded border border-edge text-zinc-400 hover:text-zinc-700 dark:hover:text-zinc-200 cursor-pointer shrink-0">ESC 关闭</button></div><div id="espresso-search-results" class="max-h-80 overflow-y-auto divide-y divide-edge"><a href="/projects/#pylibheif" data-search-item data-search-haystack="pylibheif 基于 nanobind 构建的高性能 libheif (heic / avif / jpeg2000) python 零拷贝绑定 python twn39/pylibheif" class="block px-4 py-3 hover:bg-zinc-50 dark:hover:bg-zinc-900/70 transition-colors"><div class="flex items-center justify-between gap-2"><span class="text-xs sm:text-sm font-medium text-zinc-900 dark:text-zinc-100 truncate">pylibheif</span><span class="font-mono text-[10px] px-1.5 py-0.5 rounded border border-zinc-200 dark:border-zinc-800 text-zinc-400 shrink-0">开源仓库</span></div><p class="mt-0.5 text-xs text-zinc-500 dark:text-zinc-400 truncate">基于 nanobind 构建的高性能 libheif (HEIC / AVIF / JPEG2000) Python 零拷贝绑定</p></a><a href="/projects/#pyopenxlsx" data-search-item data-search-haystack="pyopenxlsx 基于 openxlsx-nx c++ 内核的高吞吐 python excel (.xlsx) 读写引擎 python twn39/pyopenxlsx" class="block px-4 py-3 hover:bg-zinc-50 dark:hover:bg-zinc-900/70 transition-colors"><div class="flex items-center justify-between gap-2"><span class="text-xs sm:text-sm font-medium text-zinc-900 dark:text-zinc-100 truncate">pyopenxlsx</span><span class="font-mono text-[10px] px-1.5 py-0.5 rounded border border-zinc-200 dark:border-zinc-800 text-zinc-400 shrink-0">开源仓库</span></div><p class="mt-0.5 text-xs text-zinc-500 dark:text-zinc-400 truncate">基于 OpenXLSX-NX C++ 内核的高吞吐 Python Excel (.xlsx) 读写引擎</p></a><a href="/projects/#codegraph-gen" data-search-item data-search-haystack="codegraph-gen 面向 claude code / codex 等编码 agent 的多语言静态代码知识图谱编译器 python twn39/codegraph-gen" class="block px-4 py-3 hover:bg-zinc-50 dark:hover:bg-zinc-900/70 transition-colors"><div class="flex items-center justify-between gap-2"><span class="text-xs sm:text-sm font-medium text-zinc-900 dark:text-zinc-100 truncate">codegraph-gen</span><span class="font-mono text-[10px] px-1.5 py-0.5 rounded border border-zinc-200 dark:border-zinc-800 text-zinc-400 shrink-0">开源仓库</span></div><p class="mt-0.5 text-xs text-zinc-500 dark:text-zinc-400 truncate">面向 Claude Code / Codex 等编码 Agent 的多语言静态代码知识图谱编译器</p></a><a href="/projects/#yt-dlp-qt-gui" data-search-item data-search-haystack="yt-dlp-qt-gui 基于 pyside6 与 yt-dlp 内核构建的轻量级现代化跨平台流媒体下载工具 python twn39/yt-dlp-qt-gui" class="block px-4 py-3 hover:bg-zinc-50 dark:hover:bg-zinc-900/70 transition-colors"><div class="flex items-center justify-between gap-2"><span class="text-xs sm:text-sm font-medium text-zinc-900 dark:text-zinc-100 truncate">yt-dlp-qt-gui</span><span class="font-mono text-[10px] px-1.5 py-0.5 rounded border border-zinc-200 dark:border-zinc-800 text-zinc-400 shrink-0">开源仓库</span></div><p class="mt-0.5 text-xs text-zinc-500 dark:text-zinc-400 truncate">基于 PySide6 与 yt-dlp 内核构建的轻量级现代化跨平台流媒体下载工具</p></a><a href="/projects/#openxlsx-nx" data-search-item data-search-haystack="openxlsx-nx 面向现代 c++17 安全加固与流式性能优化的下一代 .xlsx 文档引擎 c++ twn39/openxlsx-nx" class="block px-4 py-3 hover:bg-zinc-50 dark:hover:bg-zinc-900/70 transition-colors"><div class="flex items-center justify-between gap-2"><span class="text-xs sm:text-sm font-medium text-zinc-900 dark:text-zinc-100 truncate">OpenXLSX-NX</span><span class="font-mono text-[10px] px-1.5 py-0.5 rounded border border-zinc-200 dark:border-zinc-800 text-zinc-400 shrink-0">开源仓库</span></div><p class="mt-0.5 text-xs text-zinc-500 dark:text-zinc-400 truncate">面向现代 C++17 安全加固与流式性能优化的下一代 .xlsx 文档引擎</p></a><a href="/projects/#tex2math" data-search-item data-search-haystack="tex2math 极速、零拷贝、高容错的 rust latex 数学公式转原生 mathml 编译器与 cli rust twn39/tex2math" class="block px-4 py-3 hover:bg-zinc-50 dark:hover:bg-zinc-900/70 transition-colors"><div class="flex items-center justify-between gap-2"><span class="text-xs sm:text-sm font-medium text-zinc-900 dark:text-zinc-100 truncate">tex2math</span><span class="font-mono text-[10px] px-1.5 py-0.5 rounded border border-zinc-200 dark:border-zinc-800 text-zinc-400 shrink-0">开源仓库</span></div><p class="mt-0.5 text-xs text-zinc-500 dark:text-zinc-400 truncate">极速、零拷贝、高容错的 Rust LaTeX 数学公式转原生 MathML 编译器与 CLI</p></a><a href="/apps/photocleaner/" data-search-item data-search-haystack="photocleaner 100% 纯离线原生 ios 相册整理与瘦身工具：按月轻划清理、4k 视频与实况照片瘦身、本机相似与模糊废片筛查，无账号零上传 swift ios app store · id 6849510458" class="block px-4 py-3 hover:bg-zinc-50 dark:hover:bg-zinc-900/70 transition-colors"><div class="flex items-center justify-between gap-2"><span class="text-xs sm:text-sm font-medium text-zinc-900 dark:text-zinc-100 truncate">PhotoCleaner</span><span class="font-mono text-[10px] px-1.5 py-0.5 rounded border border-zinc-200 dark:border-zinc-800 text-zinc-400 shrink-0">闭源系统</span></div><p class="mt-0.5 text-xs text-zinc-500 dark:text-zinc-400 truncate">100% 纯离线原生 iOS 相册整理与瘦身工具：按月轻划清理、4K 视频与实况照片瘦身、本机相似与模糊废片筛查，无账号零上传</p></a><a href="/apps/docscanner/" data-search-item data-search-haystack="docscanner 100% 纯离线端侧 ai 文档扫描仪：集成 10 款本地 coreml 模型，集曲面展平、去影去手写、50 语种 ocr 与多格式导出于一体 swift ios app store · id 6846714280" class="block px-4 py-3 hover:bg-zinc-50 dark:hover:bg-zinc-900/70 transition-colors"><div class="flex items-center justify-between gap-2"><span class="text-xs sm:text-sm font-medium text-zinc-900 dark:text-zinc-100 truncate">DocScanner</span><span class="font-mono text-[10px] px-1.5 py-0.5 rounded border border-zinc-200 dark:border-zinc-800 text-zinc-400 shrink-0">闭源系统</span></div><p class="mt-0.5 text-xs text-zinc-500 dark:text-zinc-400 truncate">100% 纯离线端侧 AI 文档扫描仪：集成 10 款本地 CoreML 模型，集曲面展平、去影去手写、50 语种 OCR 与多格式导出于一体</p></a><a href="/apps/corehud/" data-search-item data-search-haystack="corehud 基于 swift 6 与零分配 rust 遥测内核打造的轻量级 macos 桌面悬浮与菜单栏硬件监控工具 swift macos app store · id 6842302319" class="block px-4 py-3 hover:bg-zinc-50 dark:hover:bg-zinc-900/70 transition-colors"><div class="flex items-center justify-between gap-2"><span class="text-xs sm:text-sm font-medium text-zinc-900 dark:text-zinc-100 truncate">CoreHUD</span><span class="font-mono text-[10px] px-1.5 py-0.5 rounded border border-zinc-200 dark:border-zinc-800 text-zinc-400 shrink-0">闭源系统</span></div><p class="mt-0.5 text-xs text-zinc-500 dark:text-zinc-400 truncate">基于 Swift 6 与零分配 Rust 遥测内核打造的轻量级 macOS 桌面悬浮与菜单栏硬件监控工具</p></a><a href="/apps/espresso/" data-search-item data-search-haystack="espresso 基于 metal 3d lut 实时渲染与场景线性 bayer raw 显影的专业胶片模拟相机 swift ios app store · id 6802915035" class="block px-4 py-3 hover:bg-zinc-50 dark:hover:bg-zinc-900/70 transition-colors"><div class="flex items-center justify-between gap-2"><span class="text-xs sm:text-sm font-medium text-zinc-900 dark:text-zinc-100 truncate">Espresso</span><span class="font-mono text-[10px] px-1.5 py-0.5 rounded border border-zinc-200 dark:border-zinc-800 text-zinc-400 shrink-0">闭源系统</span></div><p class="mt-0.5 text-xs text-zinc-500 dark:text-zinc-400 truncate">基于 Metal 3D LUT 实时渲染与场景线性 Bayer RAW 显影的专业胶片模拟相机</p></a><a href="/apps/fangcun/" data-search-item data-search-haystack="fangcun 拍摄即创作：融合程序化齿孔几何、本地优先 grdb 存储与 icloud 同步的复古邮票相机 swift ios app store · id 6795181081" class="block px-4 py-3 hover:bg-zinc-50 dark:hover:bg-zinc-900/70 transition-colors"><div class="flex items-center justify-between gap-2"><span class="text-xs sm:text-sm font-medium text-zinc-900 dark:text-zinc-100 truncate">Fangcun</span><span class="font-mono text-[10px] px-1.5 py-0.5 rounded border border-zinc-200 dark:border-zinc-800 text-zinc-400 shrink-0">闭源系统</span></div><p class="mt-0.5 text-xs text-zinc-500 dark:text-zinc-400 truncate">拍摄即创作：融合程序化齿孔几何、本地优先 GRDB 存储与 iCloud 同步的复古邮票相机</p></a><a href="/apps/cappuccino/" data-search-item data-search-haystack="cappuccino 基于纯代码 appkit、screencapturekit 与端侧视觉 ai 构建的 macos 菜单栏截屏利器 swift macos mac app store · id 6792465311" class="block px-4 py-3 hover:bg-zinc-50 dark:hover:bg-zinc-900/70 transition-colors"><div class="flex items-center justify-between gap-2"><span class="text-xs sm:text-sm font-medium text-zinc-900 dark:text-zinc-100 truncate">Cappuccino</span><span class="font-mono text-[10px] px-1.5 py-0.5 rounded border border-zinc-200 dark:border-zinc-800 text-zinc-400 shrink-0">闭源系统</span></div><p class="mt-0.5 text-xs text-zinc-500 dark:text-zinc-400 truncate">基于纯代码 AppKit、ScreenCaptureKit 与端侧视觉 AI 构建的 macOS 菜单栏截屏利器</p></a><a href="/apps/symmath/" data-search-item data-search-haystack="symmath 通过 swift 原生 c++ 互操作驱动 symengine 的 apple 跨平台符号代数计算器与函数绘图仪 swift ios &amp; macos app store · id 6765642699" class="block px-4 py-3 hover:bg-zinc-50 dark:hover:bg-zinc-900/70 transition-colors"><div class="flex items-center justify-between gap-2"><span class="text-xs sm:text-sm font-medium text-zinc-900 dark:text-zinc-100 truncate">SymMath</span><span class="font-mono text-[10px] px-1.5 py-0.5 rounded border border-zinc-200 dark:border-zinc-800 text-zinc-400 shrink-0">闭源系统</span></div><p class="mt-0.5 text-xs text-zinc-500 dark:text-zinc-400 truncate">通过 Swift 原生 C++ 互操作驱动 SymEngine 的 Apple 跨平台符号代数计算器与函数绘图仪</p></a><a href="/blog/on-device-meeting-asr-diarization-coreml/" data-search-item data-search-haystack="端侧会议转写管线演进：apple silicon 上 moss-transcribe 与 nemotron-3 的选型、调优与说话人漂移根治 在 apple m1 pro 上基于 18 分钟真实双轨会议录音，对比 pyannotecommunity1 与 nemotron-3-diarization、fun-asr-nano 与 moss-transcribe-diarize-coreml 的实测表现，复盘 core ml 异构调度、qwen3 尾段 prefill 优化及 aosc 说话人漂移的根因与修复。 core ml asr speaker diarization swift apple silicon audio" class="block px-4 py-3 hover:bg-zinc-50 dark:hover:bg-zinc-900/70 transition-colors"><div class="flex items-center justify-between gap-2"><span class="text-xs sm:text-sm font-medium text-zinc-900 dark:text-zinc-100 truncate">端侧会议转写管线演进：Apple Silicon 上 MOSS-Transcribe 与 Nemotron-3 的选型、调优与说话人漂移根治</span><span class="font-mono text-[10px] px-1.5 py-0.5 rounded border border-zinc-200 dark:border-zinc-800 text-zinc-400 shrink-0">技术长文</span></div><p class="mt-0.5 text-xs text-zinc-500 dark:text-zinc-400 truncate">在 Apple M1 Pro 上基于 18 分钟真实双轨会议录音，对比 PyannoteCommunity1 与 Nemotron-3-Diarization、Fun-ASR-Nano 与 MOSS-Transcribe-Diarize-CoreML 的实测表现，复盘 Core ML 异构调度、Qwen3 尾段 prefill 优化及 AOSC 说话人漂移的根因与修复。</p></a><a href="/blog/nanobind-3-pytafast-architecture/" data-search-item data-search-haystack="nanobind 3.x 高性能数值扩展实战：从 pytafast 封装 150+ ta-lib 指标看零拷贝、free-threading 与架构取舍 结合 pytafast v0.6.2 在 nanobind 3.2.0 上封装 150+ ta-lib 指标的工程实践，剖析 split mode 与 linked mode 选型、nb::ndarray 零拷贝与 nb::capsule 交接、free-threaded 并发边界，以及反过度抽象的 python 适配层设计。 pytafast nanobind c++17 python ta-lib free-threading zero-copy" class="block px-4 py-3 hover:bg-zinc-50 dark:hover:bg-zinc-900/70 transition-colors"><div class="flex items-center justify-between gap-2"><span class="text-xs sm:text-sm font-medium text-zinc-900 dark:text-zinc-100 truncate">nanobind 3.x 高性能数值扩展实战：从 pytafast 封装 150+ TA-Lib 指标看零拷贝、Free-Threading 与架构取舍</span><span class="font-mono text-[10px] px-1.5 py-0.5 rounded border border-zinc-200 dark:border-zinc-800 text-zinc-400 shrink-0">技术长文</span></div><p class="mt-0.5 text-xs text-zinc-500 dark:text-zinc-400 truncate">结合 pytafast v0.6.2 在 nanobind 3.2.0 上封装 150+ TA-Lib 指标的工程实践，剖析 Split Mode 与 Linked Mode 选型、nb::ndarray 零拷贝与 nb::capsule 交接、Free-Threaded 并发边界，以及反过度抽象的 Python 适配层设计。</p></a><a href="/blog/film-bloom-optical-diffusion-architecture/" data-search-item data-search-haystack="胶片光学泛光（bloom）架构解析：米氏散射建模、metal 金字塔与 edr 线性管线 解析 ios 胶片相机 espresso 的光学泛光（bloom）架构：以 cauchy-lorentzian 幂律重尾复刻黑柔滤镜，在 apple silicon metal 上构建 11 级 fp16 原地金字塔与 bridge-fine 混合，并论证 pre-lut edr 场景线性管线的物理必要性。 espresso color science metal bloom aces edr apple silicon" class="block px-4 py-3 hover:bg-zinc-50 dark:hover:bg-zinc-900/70 transition-colors"><div class="flex items-center justify-between gap-2"><span class="text-xs sm:text-sm font-medium text-zinc-900 dark:text-zinc-100 truncate">胶片光学泛光（Bloom）架构解析：米氏散射建模、Metal 金字塔与 EDR 线性管线</span><span class="font-mono text-[10px] px-1.5 py-0.5 rounded border border-zinc-200 dark:border-zinc-800 text-zinc-400 shrink-0">技术长文</span></div><p class="mt-0.5 text-xs text-zinc-500 dark:text-zinc-400 truncate">解析 iOS 胶片相机 Espresso 的光学泛光（Bloom）架构：以 Cauchy-Lorentzian 幂律重尾复刻黑柔滤镜，在 Apple Silicon Metal 上构建 11 级 FP16 原地金字塔与 Bridge-Fine 混合，并论证 Pre-LUT EDR 场景线性管线的物理必要性。</p></a><a href="/blog/ppocrv6-coreml-migration/" data-search-item data-search-haystack="pp-ocrv6 迁移至 apple core ml 实战：图改写、数值审计与反直觉调优 记录 macos 截图工具 cappuccino 将 pp-ocrv6 从 onnx runtime 迁移至 core ml 的工程复盘：解决 same_upper 填充溢出与 svtr 动态宽度固化，以 fp16 将模型体积减半至 14.8 mb，并通过实测推翻 enumeratedshapes 与 .all 默认配置。 cappuccino core ml pp-ocrv6 macos onnx apple silicon swift" class="block px-4 py-3 hover:bg-zinc-50 dark:hover:bg-zinc-900/70 transition-colors"><div class="flex items-center justify-between gap-2"><span class="text-xs sm:text-sm font-medium text-zinc-900 dark:text-zinc-100 truncate">PP-OCRv6 迁移至 Apple Core ML 实战：图改写、数值审计与反直觉调优</span><span class="font-mono text-[10px] px-1.5 py-0.5 rounded border border-zinc-200 dark:border-zinc-800 text-zinc-400 shrink-0">技术长文</span></div><p class="mt-0.5 text-xs text-zinc-500 dark:text-zinc-400 truncate">记录 macOS 截图工具 Cappuccino 将 PP-OCRv6 从 ONNX Runtime 迁移至 Core ML 的工程复盘：解决 SAME_UPPER 填充溢出与 SVTR 动态宽度固化，以 FP16 将模型体积减半至 14.8 MB，并通过实测推翻 EnumeratedShapes 与 .all 默认配置。</p></a><a href="/blog/proraw-film-tone-calibration/" data-search-item data-search-haystack="apple proraw 胶片显影参数标定：破除 smart hdr 双重压缩与 ev100 三级分级策略 基于 13 组 48 mp proraw 实拍样本与 5 类胶片 lut 端到端评测，量化剖析 cirawfilter 默认 boost=1.0 / ltm=1.0 引发的双重压缩与空间 hdr 扭曲，并给出 b3-nightadapt 自适应曲线与三级意图分级落地实现。 espresso color science proraw cirawfilter aces lut ios" class="block px-4 py-3 hover:bg-zinc-50 dark:hover:bg-zinc-900/70 transition-colors"><div class="flex items-center justify-between gap-2"><span class="text-xs sm:text-sm font-medium text-zinc-900 dark:text-zinc-100 truncate">Apple ProRAW 胶片显影参数标定：破除 Smart HDR 双重压缩与 EV100 三级分级策略</span><span class="font-mono text-[10px] px-1.5 py-0.5 rounded border border-zinc-200 dark:border-zinc-800 text-zinc-400 shrink-0">技术长文</span></div><p class="mt-0.5 text-xs text-zinc-500 dark:text-zinc-400 truncate">基于 13 组 48 MP ProRAW 实拍样本与 5 类胶片 LUT 端到端评测，量化剖析 CIRAWFilter 默认 boost=1.0 / ltm=1.0 引发的双重压缩与空间 HDR 扭曲，并给出 B3-NightAdapt 自适应曲线与三级意图分级落地实现。</p></a><a href="/blog/cross-camera-metamerism-analysis/" data-search-item data-search-haystack="跨相机同色异谱（cross-camera metamerism）科学量化与可视化分析 基于 cie 1931 2° 标准观察者、ciede2000、iso 17321 smi 与 vora–trussell 子空间测度，系统量化 iphone pro 传感器与 fujifilm、sony、arri 专业相机之间的同色异谱残差与窄带 led 色相边界。 espresso color science metamerism ciede2000 aces proraw lut" class="block px-4 py-3 hover:bg-zinc-50 dark:hover:bg-zinc-900/70 transition-colors"><div class="flex items-center justify-between gap-2"><span class="text-xs sm:text-sm font-medium text-zinc-900 dark:text-zinc-100 truncate">跨相机同色异谱（Cross-Camera Metamerism）科学量化与可视化分析</span><span class="font-mono text-[10px] px-1.5 py-0.5 rounded border border-zinc-200 dark:border-zinc-800 text-zinc-400 shrink-0">技术长文</span></div><p class="mt-0.5 text-xs text-zinc-500 dark:text-zinc-400 truncate">基于 CIE 1931 2° 标准观察者、CIEDE2000、ISO 17321 SMI 与 Vora–Trussell 子空间测度，系统量化 iPhone Pro 传感器与 Fujifilm、Sony、ARRI 专业相机之间的同色异谱残差与窄带 LED 色相边界。</p></a><a href="/llms.txt" data-search-item data-search-haystack="/llms.txt 结构化 ai 搜索索引目录清单 llm ai index markdown geo" class="block px-4 py-3 hover:bg-zinc-50 dark:hover:bg-zinc-900/70 transition-colors"><div class="flex items-center justify-between gap-2"><span class="text-xs sm:text-sm font-medium text-zinc-900 dark:text-zinc-100 truncate">/llms.txt</span><span class="font-mono text-[10px] px-1.5 py-0.5 rounded border border-zinc-200 dark:border-zinc-800 text-zinc-400 shrink-0">AI / GEO</span></div><p class="mt-0.5 text-xs text-zinc-500 dark:text-zinc-400 truncate">结构化 AI 搜索索引目录清单</p></a><a href="/llms-full.txt" data-search-item data-search-haystack="/llms-full.txt 全站开源项目与双语技术博客全量语料库 llm full corpus rag context" class="block px-4 py-3 hover:bg-zinc-50 dark:hover:bg-zinc-900/70 transition-colors"><div class="flex items-center justify-between gap-2"><span class="text-xs sm:text-sm font-medium text-zinc-900 dark:text-zinc-100 truncate">/llms-full.txt</span><span class="font-mono text-[10px] px-1.5 py-0.5 rounded border border-zinc-200 dark:border-zinc-800 text-zinc-400 shrink-0">AI / GEO</span></div><p class="mt-0.5 text-xs text-zinc-500 dark:text-zinc-400 truncate">全站开源项目与双语技术博客全量语料库</p></a><p id="espresso-search-empty" class="hidden px-4 py-8 text-center font-mono text-xs text-zinc-400">未找到匹配的项目或技术文章</p></div></div></div><script type="module">function e(){let e=document.getElementById(`espresso-search-modal`),t=document.getElementById(`espresso-search-input`),n=document.getElementById(`espresso-search-close`),r=document.getElementById(`espresso-search-empty`);if(!e||!t||e.dataset.bound===`true`)return;e.dataset.bound=`true`;let i=Array.from(e.querySelectorAll(`[data-search-item]`));function a(){e&&t&&(e.classList.remove(`hidden`),e.classList.add(`flex`),e.setAttribute(`aria-hidden`,`false`),t.value=``,s(``),setTimeout(()=>t.focus(),20))}function o(){e&&(e.classList.add(`hidden`),e.classList.remove(`flex`),e.setAttribute(`aria-hidden`,`true`))}function s(e){let t=e.trim().toLowerCase(),n=0;i.forEach(e=>{let r=e.dataset.searchHaystack||``,i=!t||r.includes(t);e.classList.toggle(`hidden`,!i),i&&n++}),r?.classList.toggle(`hidden`,n>0)}document.querySelectorAll(`[data-open-search]`).forEach(e=>{e.addEventListener(`click`,a)}),t.addEventListener(`input`,()=>s(t.value)),n?.addEventListener(`click`,o),e.addEventListener(`click`,t=>{t.target===e&&o()}),document.addEventListener(`keydown`,t=>{(t.metaKey||t.ctrlKey)&&t.key.toLowerCase()===`k`?(t.preventDefault(),e.classList.contains(`hidden`)?a():o()):t.key===`Escape`&&!e.classList.contains(`hidden`)&&o()})}e(),document.addEventListener(`astro:page-load`,e);</script><script type="module">function e(){let e=document.getElementById(`theme-toggle`);e&&e.dataset.bound!==`true`&&(e.dataset.bound=`true`,e.addEventListener(`click`,()=>{let e=document.documentElement.classList.toggle(`dark`);localStorage.setItem(`espresso-theme`,e?`dark`:`light`)}))}e(),document.addEventListener(`astro:page-load`,e);</script></body></html><script type="module">function e(){let e=document.getElementById(`copy-llm-md-btn`),t=document.getElementById(`llm-markdown-template`);e&&t&&e.dataset.bound!==`true`&&(e.dataset.bound=`true`,e.addEventListener(`click`,async()=>{let n=t.innerHTML.replace(/&lt;/g,`<`).replace(/&gt;/g,`>`).replace(/&amp;/g,`&`);try{await navigator.clipboard.writeText(n);let t=e.dataset.copiedLabel||`Copied!`,r=e.dataset.defaultLabel||`Copy Markdown`;e.textContent=`✓ ${t}`,setTimeout(()=>{e.textContent=`✦ ${r}`},1800)}catch{}})),document.querySelectorAll(`.espresso-prose pre`).forEach(e=>{if(e.dataset.copyBound===`true`)return;e.dataset.copyBound=`true`;let t=(e.dataset.language||`code`).toUpperCase(),n=document.createElement(`div`);n.className=`espresso-code-frame`;let r=document.createElement(`div`);r.className=`flex items-center justify-between px-3.5 py-1.5 border-b border-edge bg-zinc-100/75 dark:bg-zinc-900/80 font-mono text-[10px]`;let i=document.createElement(`span`);i.textContent=t,i.className=`uppercase tracking-wider text-zinc-500 dark:text-zinc-400 select-none`;let a=document.createElement(`button`);a.type=`button`,a.textContent=`Copy`,a.className=`px-2 py-0.5 rounded border border-edge bg-white dark:bg-zinc-950 font-mono text-[10px] text-zinc-600 dark:text-zinc-300 hover:text-espresso-600 dark:hover:text-espresso-400 hover:border-espresso-500/60 cursor-pointer transition-colors`,a.addEventListener(`click`,async()=>{let t=e.querySelector(`code`)?.textContent||``;try{await navigator.clipboard.writeText(t),a.textContent=`Copied ✓`,setTimeout(()=>{a.textContent=`Copy`},1500)}catch{}}),r.appendChild(i),r.appendChild(a),e.parentNode?.insertBefore(n,e),n.appendChild(r),n.appendChild(e)})}e(),document.addEventListener(`astro:page-load`,e);</script>

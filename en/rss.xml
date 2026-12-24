@@ -1,0 +1,63 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<rss version="2.0" xmlns:atom="http://www.w3.org/2005/Atom">
+  <channel>
+    <title>bitsbyteslab · Indie Dev &amp; Technical Essays</title>
+    <link>https://bitsbyteslab.com/en/</link>
+    <description>Focused on indie development, open-source libraries, native apps, and hands-on engineering essays.</description>
+    <language>en</language>
+    <atom:link href="https://bitsbyteslab.com/en/rss.xml" rel="self" type="application/rss+xml" />
+    <item>
+      <title>On-Device Meeting Transcription on Apple Silicon: Evaluating and Tuning MOSS-Transcribe, Nemotron-3, and AOSC Speaker Drift</title>
+      <link>https://bitsbyteslab.com/en/blog/on-device-meeting-asr-diarization-coreml/</link>
+      <guid isPermaLink="true">https://bitsbyteslab.com/en/blog/on-device-meeting-asr-diarization-coreml/</guid>
+      <description>An empirical engineering breakdown on Apple M1 Pro using an 18-minute real dual-track meeting recording: comparing PyannoteCommunity1 vs. Nemotron-3-Diarization and Fun-ASR-Nano vs. MOSS-Transcribe-Diarize-CoreML, tuning heterogeneous Core ML execution and Qwen3 tail prefill, and fixing Streaming Sortformer speaker drift.</description>
+      <pubDate>Thu, 24 Dec 2026 00:00:00 GMT</pubDate>
+      <category>Core ML</category>
+    </item>
+    <item>
+      <title>Building High-Performance Numerical Extensions with nanobind 3.x: Zero-Copy ndarray, Free-Threading, and Pragmatic Architecture in pytafast</title>
+      <link>https://bitsbyteslab.com/en/blog/nanobind-3-pytafast-architecture/</link>
+      <guid isPermaLink="true">https://bitsbyteslab.com/en/blog/nanobind-3-pytafast-architecture/</guid>
+      <description>Lessons from wrapping 150+ TA-Lib indicators in pytafast v0.6.2 with nanobind 3.2.0: evaluating Split Mode vs. Linked Mode, zero-copy nb::ndarray and nb::capsule ownership, free-threaded GIL boundaries, and restrained Python layering.</description>
+      <pubDate>Wed, 23 Dec 2026 00:00:00 GMT</pubDate>
+      <category>pytafast</category>
+      <enclosure url="https://bitsbyteslab.com/images/blog/nanobind3_fig1_pytafast_benchmark.png" length="224296" type="image/png" />
+    </item>
+    <item>
+      <title>Film Bloom Optical Diffusion Architecture: Mie Scattering, Metal Pyramids &amp; Pre-LUT EDR Pipelines</title>
+      <link>https://bitsbyteslab.com/en/blog/film-bloom-optical-diffusion-architecture/</link>
+      <guid isPermaLink="true">https://bitsbyteslab.com/en/blog/film-bloom-optical-diffusion-architecture/</guid>
+      <description>Inside Espresso&apos;s optical bloom architecture on Apple Silicon Metal: modeling Cauchy-Lorentzian heavy-tail PSF from forward Mie scattering, an adaptive 11-level FP16 in-place pyramid with Bridge-Fine scale invariance, and why bloom belongs in the Pre-LUT scene-referred EDR domain.</description>
+      <pubDate>Fri, 27 Nov 2026 00:00:00 GMT</pubDate>
+      <category>espresso</category>
+      <enclosure url="https://bitsbyteslab.com/images/blog/bloom_fig1_psf_radial_decay.png" length="265087" type="image/png" />
+    </item>
+    <item>
+      <title>Migrating PP-OCRv6 from ONNX Runtime to Apple Core ML: Graph Rewrites, Parity Audit, and Counterintuitive Tuning</title>
+      <link>https://bitsbyteslab.com/en/blog/ppocrv6-coreml-migration/</link>
+      <guid isPermaLink="true">https://bitsbyteslab.com/en/blog/ppocrv6-coreml-migration/</guid>
+      <description>Engineering postmortem on migrating Cappuccino&apos;s local PP-OCRv6 OCR pipeline from ONNX Runtime to native Core ML on macOS: fixing SAME_UPPER padding overflow and frozen SVTR widths, halving footprint to 14.8 MB with FP16, and benchmarking RangeDim + .cpuAndGPU against EnumeratedShapes + .all.</description>
+      <pubDate>Fri, 27 Nov 2026 00:00:00 GMT</pubDate>
+      <category>cappuccino</category>
+      <enclosure url="https://bitsbyteslab.com/images/blog/ppocrv6_fig1_runtime_benchmark.png" length="191293" type="image/png" />
+    </item>
+    <item>
+      <title>Calibrating Apple ProRAW for Film Simulation: Breaking Smart HDR Double Compression &amp; EV100 Three-Tier Scheduling</title>
+      <link>https://bitsbyteslab.com/en/blog/proraw-film-tone-calibration/</link>
+      <guid isPermaLink="true">https://bitsbyteslab.com/en/blog/proraw-film-tone-calibration/</guid>
+      <description>Quantifying why CIRAWFilter&apos;s default boost=1.0 / ltm=1.0 triggers double compression and spatial HDR warping under 3D film LUTs across 13 real 48 MP ProRAW scenes, and detailing Espresso&apos;s B3-NightAdapt C1 taper and three-tier tone intent architecture.</description>
+      <pubDate>Fri, 27 Nov 2026 00:00:00 GMT</pubDate>
+      <category>espresso</category>
+      <enclosure url="https://bitsbyteslab.com/images/blog/proraw_fig1_pareto_and_shadow_crush.png" length="342697" type="image/png" />
+    </item>
+    <item>
+      <title>Cross-Camera Metamerism: Quantitative Colorimetric &amp; Visual Analysis</title>
+      <link>https://bitsbyteslab.com/en/blog/cross-camera-metamerism-analysis/</link>
+      <guid isPermaLink="true">https://bitsbyteslab.com/en/blog/cross-camera-metamerism-analysis/</guid>
+      <description>Quantifying hardware CFA metamerism between iPhone Pro sensors and Fujifilm, Sony, and ARRI cameras using CIE 1931 2°, CIEDE2000, ISO 17321 SMI, Vora–Trussell subspace measures, and narrowband LED stress tests.</description>
+      <pubDate>Mon, 23 Nov 2026 00:00:00 GMT</pubDate>
+      <category>espresso</category>
+      <enclosure url="https://bitsbyteslab.com/images/blog/metamerism_fig1_ssf_vora.png" length="447178" type="image/png" />
+    </item>
+  </channel>
+</rss>
