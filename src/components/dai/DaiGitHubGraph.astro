@@ -30,11 +30,17 @@ weeks.forEach((week, wIdx) => {
   if (!firstDay) return;
   const monthIdx = Number(firstDay.date.slice(5, 7)) - 1;
   if (monthIdx !== lastMonth) {
-    if (monthLabels.length === 0 || wIdx - monthLabels[monthLabels.length - 1].weekIndex >= 3) {
-      monthLabels.push({
-        weekIndex: wIdx,
-        label: lang === 'zh' ? zhMonths[monthIdx] : enMonths[monthIdx],
-      });
+    const label = lang === 'zh' ? zhMonths[monthIdx] : enMonths[monthIdx];
+    const prev = monthLabels[monthLabels.length - 1];
+    if (!prev) {
+      monthLabels.push({ weekIndex: wIdx, label });
+    } else if (wIdx - prev.weekIndex < 3) {
+      // Replace partial leading month so the first full month (e.g. Jan) is never skipped
+      if (monthLabels.length === 1 && prev.weekIndex === 0) {
+        monthLabels[0] = { weekIndex: wIdx, label };
+      }
+    } else if (totalWeeks - wIdx >= 2) {
+      monthLabels.push({ weekIndex: wIdx, label });
     }
     lastMonth = monthIdx;
   }
@@ -71,8 +77,8 @@ const summaryText =
 
 const defaultReadout =
   lang === 'zh'
-    ? '将鼠标悬停在任意日期方格查看当日真实提交数'
-    : 'Hover over any square to inspect daily contribution count';
+    ? '悬停或点击任意日期方格查看当日真实提交数'
+    : 'Hover or tap any square to inspect daily contribution count';
 ---
 
 <div
@@ -127,11 +133,11 @@ const defaultReadout =
   </div>
 
   <!-- Responsive Full-Width Real Contribution Calendar Matrix -->
-  <div class="overflow-x-auto pb-1">
+  <div data-gh-scroll class="overflow-x-auto pb-1">
     <div class="min-w-[680px]">
       <!-- Month Headers Row -->
       <div class="flex items-center mb-1.5 pl-8">
-        <div class="relative w-full h-4 font-mono text-[10px] text-zinc-400">
+        <div class="relative w-full h-4 font-mono text-[10px] text-zinc-500 dark:text-zinc-400">
           {monthLabels.map((m) => (
             <span
               style={`left: ${(m.weekIndex / totalWeeks) * 100}%`}
@@ -145,7 +151,7 @@ const defaultReadout =
 
       <!-- Weekday Labels + Week Columns -->
       <div class="flex items-stretch gap-2">
-        <div class="w-6 shrink-0 grid grid-rows-7 gap-[3px] font-mono text-[9.5px] text-zinc-400 select-none">
+        <div class="w-6 shrink-0 grid grid-rows-7 gap-[3px] font-mono text-[9.5px] text-zinc-500 dark:text-zinc-400 select-none">
           <span />
           <span class="flex items-center leading-none">Mon</span>
           <span />
@@ -215,15 +221,22 @@ const defaultReadout =
 
       const readout = root.querySelector<HTMLElement>('[data-gh-readout]');
       const totalEl = root.querySelector<HTMLElement>('[data-gh-total]');
+      const scrollEl = root.querySelector<HTMLElement>('[data-gh-scroll]');
       const defaultText = readout?.textContent || '';
       const username = root.dataset.ghUsername || 'twn39';
       const lang = root.dataset.ghLang || 'zh';
       const palettes: string[] = JSON.parse(root.dataset.ghPalettes || '[]');
 
+      if (scrollEl && scrollEl.scrollWidth > scrollEl.clientWidth) {
+        scrollEl.scrollLeft = scrollEl.scrollWidth;
+      }
+
       root.querySelectorAll<HTMLElement>('[data-gh-cell]').forEach((cell) => {
-        cell.addEventListener('pointerenter', () => {
+        const showCell = () => {
           if (readout) readout.textContent = cell.dataset.ghCell || defaultText;
-        });
+        };
+        cell.addEventListener('pointerenter', showCell);
+        cell.addEventListener('click', showCell);
       });
       root.addEventListener('pointerleave', () => {
         if (readout) readout.textContent = defaultText;

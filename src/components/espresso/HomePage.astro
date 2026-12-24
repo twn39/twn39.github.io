@@ -8,7 +8,7 @@ import ProjectCard from './ProjectCard.astro';
 import ClosedProjectCard from './ClosedProjectCard.astro';
 import BlogCard from './BlogCard.astro';
 import { CLOSED_SOURCE_PROJECTS, ESPRESSO_PROJECTS } from '../../data/projects';
-import { localizePath, useTranslations, type Lang } from '../../i18n/ui';
+import { formatDate, localizePath, useTranslations, type Lang } from '../../i18n/ui';
 import { buildHomeJsonLd } from '../../lib/seo';
 
 interface Props {
@@ -25,6 +25,7 @@ const jsonLd = buildHomeJsonLd(siteOrigin, lang, homeTitle, t('site.description'
 const posts = (await getCollection('blog', (entry) => entry.data.lang === lang)).sort(
   (a, b) => b.data.pubDate.valueOf() - a.data.pubDate.valueOf()
 );
+const latestPost = posts[0];
 
 function getPostsForProject(projectSlug: string) {
   return posts
@@ -38,18 +39,26 @@ function getPostsForProject(projectSlug: string) {
 ---
 
 <BlueprintLayout lang={lang} jsonLd={jsonLd} maxWidth="7xl">
-  <!-- 1. Top Subtitle Bar -->
-  <div class="screen-line-bottom px-5 sm:px-6 py-2.5 bg-zinc-50/65 dark:bg-zinc-900/35 flex items-center justify-between gap-3 text-xs text-zinc-500 dark:text-zinc-400">
-    <span class="truncate">{t('site.tagline')}</span>
+  <!-- 1. Latest Essay Quick Bar -->
+  {latestPost && (
     <a
-      href="https://github.com/twn39"
-      target="_blank"
-      rel="noopener noreferrer"
-      class="hidden sm:inline font-mono text-[11px] text-zinc-400 hover:text-zinc-800 dark:hover:text-zinc-200 transition-colors shrink-0"
+      href={localizePath(`/blog/${latestPost.data.translationSlug}/`, lang)}
+      class="group screen-line-bottom px-4 sm:px-6 py-2.5 bg-zinc-50/75 dark:bg-zinc-900/40 hover:bg-zinc-100/75 dark:hover:bg-zinc-900/70 transition-colors flex items-center justify-between gap-3 text-xs"
     >
-      github.com/twn39 ↗
+      <div class="flex items-center gap-2 min-w-0">
+        <span class="inline-flex items-center gap-1.5 font-mono text-[10px] font-semibold uppercase tracking-wider px-1.5 py-0.5 rounded border border-espresso-500/30 bg-espresso-50 dark:bg-espresso-900/25 text-espresso-700 dark:text-espresso-300 shrink-0">
+          <span class="w-1.5 h-1.5 rounded-full bg-espresso-500" />
+          {lang === 'zh' ? '最新' : 'NEW'}
+        </span>
+        <span class="truncate text-zinc-700 dark:text-zinc-300 group-hover:text-espresso-600 dark:group-hover:text-espresso-400 transition-colors font-medium">
+          {latestPost.data.title}
+        </span>
+      </div>
+      <span class="hidden sm:inline font-mono text-[11px] text-zinc-500 dark:text-zinc-400 group-hover:text-espresso-600 dark:group-hover:text-espresso-400 transition-colors shrink-0">
+        {formatDate(latestPost.data.pubDate, lang)} →
+      </span>
     </a>
-  </div>
+  )}
 
   <!-- 2. Minimalist Blueprint Hero -->
   <DaiBlockHero01
@@ -59,9 +68,9 @@ function getPostsForProject(projectSlug: string) {
   >
     <a
       href={localizePath('/projects/', lang)}
-      class="inline-flex items-center gap-2 h-9 px-4 rounded-md bg-espresso-600 hover:bg-espresso-700 text-white dark:bg-espresso-500 dark:hover:bg-espresso-400 dark:text-slate-950 font-mono text-xs font-medium shadow-xs shadow-espresso-600/20 transition-colors"
+      class="inline-flex items-center gap-2 h-9 px-4 rounded-md bg-espresso-600 hover:bg-espresso-700 text-white dark:bg-espresso-600 dark:hover:bg-espresso-500 dark:text-white font-mono text-xs font-medium shadow-xs shadow-espresso-600/25 transition-colors"
     >
-      <span class="w-1.5 h-1.5 rounded-full bg-white/85 dark:bg-slate-950/75" />
+      <span class="w-1.5 h-1.5 rounded-full bg-white/90" />
       {t('hero.cta.projects')} →
     </a>
     <a
@@ -69,14 +78,6 @@ function getPostsForProject(projectSlug: string) {
       class="inline-flex items-center gap-2 h-9 px-4 rounded-md border border-edge bg-white dark:bg-zinc-950 text-zinc-900 dark:text-zinc-100 font-mono text-xs font-medium hover:bg-zinc-50 dark:hover:bg-zinc-900 transition-colors"
     >
       {t('hero.cta.blog')}
-    </a>
-    <a
-      href="https://github.com/twn39"
-      target="_blank"
-      rel="noopener noreferrer"
-      class="inline-flex items-center gap-1.5 h-9 px-3.5 rounded-md border border-transparent text-zinc-500 dark:text-zinc-400 hover:text-zinc-900 dark:hover:text-white font-mono text-xs transition-colors"
-    >
-      github.com/twn39 ↗
     </a>
   </DaiBlockHero01>
 
@@ -137,6 +138,37 @@ function getPostsForProject(projectSlug: string) {
         compact={true}
       />
     ))}
+
+    {CLOSED_SOURCE_PROJECTS.length % 2 === 1 && (
+      <a
+        href={localizePath('/closed-source/', lang)}
+        class="group relative p-6 flex flex-col justify-between h-full bg-zinc-50/50 dark:bg-zinc-900/20 hover:bg-zinc-50 dark:hover:bg-zinc-900/45 transition-colors overflow-hidden"
+      >
+        <div class="absolute inset-0 bg-dot-grid opacity-45 pointer-events-none" aria-hidden="true" />
+        <div class="relative z-10">
+          <div class="inline-flex items-center gap-2 font-mono text-[10.5px] uppercase tracking-wider text-espresso-600 dark:text-espresso-400">
+            <span class="w-1.5 h-1.5 rounded-full bg-espresso-500" />
+            <span>{lang === 'zh' ? 'APP STORE 产品矩阵' : 'APP STORE CATALOG'}</span>
+          </div>
+          <h3 class="mt-3 text-lg font-bold tracking-tight text-zinc-950 dark:text-zinc-50 group-hover:text-espresso-600 dark:group-hover:text-espresso-400 transition-colors">
+            {lang === 'zh'
+              ? `探索全部 ${CLOSED_SOURCE_PROJECTS.length} 款原生应用与技术规格`
+              : `Explore all ${CLOSED_SOURCE_PROJECTS.length} native apps & technical specs`}
+          </h3>
+          <p class="mt-2 text-xs text-zinc-600 dark:text-zinc-400 leading-relaxed max-w-md">
+            {lang === 'zh'
+              ? '涵盖端侧 CoreML 视觉文档扫描、Metal 胶片色彩管线、Rust/Swift 系统遥测 HUD 与符号计算，每款应用均提供完整架构规格与独立产品页。'
+              : 'Covering on-device CoreML document scanning, Metal film color pipelines, Rust/Swift system telemetry HUDs, and symbolic math—each with full architecture specs.'}
+          </p>
+        </div>
+        <div class="relative z-10 mt-6 pt-4 border-t border-edge flex items-center justify-between font-mono text-xs">
+          <span class="text-zinc-500 dark:text-zinc-400">iOS · iPadOS · macOS</span>
+          <span class="text-espresso-600 dark:text-espresso-400 font-medium group-hover:translate-x-0.5 transition-transform">
+            {lang === 'zh' ? '进入应用矩阵 →' : 'Open catalog →'}
+          </span>
+        </div>
+      </a>
+    )}
   </DaiBlueprintGrid>
 
   <!-- 5. Latest Illustrated Technical Blog List -->

@@ -13,7 +13,7 @@ export const ui = {
     'site.tagline': '聚焦独立开发、开源工具与硬核技术分享',
     'site.description':
       'bitsbyteslab —— 聚焦独立开发与技术分享，记录开源工具、原生应用架构与一线工程实践。',
-    'nav.overview': '概览',
+    'nav.overview': '首页',
     'nav.projects': '开源项目',
     'nav.closed_projects': '闭源项目',
     'nav.blog': '技术博客',

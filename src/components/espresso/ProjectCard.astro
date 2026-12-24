@@ -87,15 +87,15 @@ const info = project.i18n[lang];
         ))}
       </div>
       <div class="mt-2 flex flex-wrap items-center justify-between gap-2 font-mono text-[10px] text-zinc-500 dark:text-zinc-400">
-        <div class="flex items-center gap-3">
+        <div class="flex flex-wrap items-center gap-x-3 gap-y-1">
           {project.languages.map((l) => (
             <span class="inline-flex items-center gap-1">
               <span class="w-2 h-2 rounded-full" style={`background-color: ${l.color};`} />
-              {l.name} <span class="opacity-65">{l.percent}%</span>
+              {l.name} <span class="opacity-70">{l.percent}%</span>
             </span>
           ))}
         </div>
-        <div class="flex items-center gap-3">
+        <div class="flex items-center gap-3 shrink-0">
           <span>★ {project.stars}</span>
           <span>⑂ {project.forks}</span>
           <span>{project.license}</span>
@@ -104,50 +104,79 @@ const info = project.i18n[lang];
     </div>
   </div>
 
-  <!-- Linked Technical Blog Posts Section -->
+  <!-- Linked Technical Blog Posts / Quick Links -->
   <div class="mt-5 pt-4 border-t border-edge space-y-2.5">
-    <div class="flex items-center justify-between font-mono text-[10px] uppercase tracking-wider text-zinc-400">
-      <span>{t('projects.related_posts')} ({relatedPosts.length})</span>
-      <div class="flex items-center gap-3 normal-case">
-        {project.docsUrl && (
+    {relatedPosts.length > 0 ? (
+      <>
+        <div class="flex items-center justify-between font-mono text-[10px] uppercase tracking-wider text-zinc-500 dark:text-zinc-400">
+          <span>{t('projects.related_posts')} ({relatedPosts.length})</span>
+          <div class="flex items-center gap-3 normal-case">
+            {project.docsUrl && (
+              <a
+                href={project.docsUrl}
+                target="_blank"
+                rel="noopener noreferrer"
+                class="text-zinc-500 dark:text-zinc-400 hover:text-espresso-500 inline-flex items-center gap-0.5"
+              >
+                Docs ↗
+              </a>
+            )}
+            <a
+              href={project.repoUrl}
+              target="_blank"
+              rel="noopener noreferrer"
+              class="text-zinc-700 dark:text-zinc-300 hover:text-espresso-500 inline-flex items-center gap-0.5 font-medium"
+            >
+              GitHub ↗
+            </a>
+          </div>
+        </div>
+
+        <div class="space-y-1.5">
+          {relatedPosts.map((post) => (
+            <a
+              href={localizePath(`/blog/${post.slug}/`, lang)}
+              class="group/post flex items-center justify-between gap-2 px-2.5 py-2 rounded-md border border-edge bg-zinc-50/70 dark:bg-zinc-900/40 hover:border-espresso-500/50 transition-colors"
+            >
+              <span class="text-xs font-medium text-zinc-800 dark:text-zinc-200 group-hover/post:text-espresso-600 dark:group-hover/post:text-espresso-400 truncate">
+                ✦ {post.title}
+              </span>
+              <span class="font-mono text-[10px] text-zinc-500 dark:text-zinc-400 shrink-0">
+                {post.readingTime}m →
+              </span>
+            </a>
+          ))}
+        </div>
+      </>
+    ) : (
+      <div class="flex items-center justify-between gap-3 font-mono text-[11px]">
+        <a
+          href={`${localizePath('/projects/', lang)}#${project.slug}`}
+          class="text-zinc-500 dark:text-zinc-400 hover:text-espresso-600 dark:hover:text-espresso-400 transition-colors"
+        >
+          {lang === 'zh' ? '查看项目详情 →' : 'Project details →'}
+        </a>
+        <div class="flex items-center gap-3 shrink-0">
+          {project.docsUrl && (
+            <a
+              href={project.docsUrl}
+              target="_blank"
+              rel="noopener noreferrer"
+              class="text-zinc-500 dark:text-zinc-400 hover:text-espresso-500 inline-flex items-center gap-0.5"
+            >
+              Docs ↗
+            </a>
+          )}
           <a
-            href={project.docsUrl}
+            href={project.repoUrl}
             target="_blank"
             rel="noopener noreferrer"
-            class="text-zinc-500 dark:text-zinc-400 hover:text-espresso-500 inline-flex items-center gap-0.5"
+            class="text-zinc-700 dark:text-zinc-200 hover:text-espresso-500 inline-flex items-center gap-0.5 font-medium"
           >
-            Docs ↗
+            GitHub ↗
           </a>
-        )}
-        <a
-          href={project.repoUrl}
-          target="_blank"
-          rel="noopener noreferrer"
-          class="text-zinc-600 dark:text-zinc-300 hover:text-espresso-500 inline-flex items-center gap-0.5"
-        >
-          GitHub ↗
-        </a>
+        </div>
       </div>
-    </div>
-
-    {relatedPosts.length > 0 ? (
-      <div class="space-y-1.5">
-        {relatedPosts.map((post) => (
-          <a
-            href={localizePath(`/blog/${post.slug}/`, lang)}
-            class="group/post flex items-center justify-between gap-2 px-2.5 py-2 rounded-md border border-edge bg-zinc-50/70 dark:bg-zinc-900/40 hover:border-espresso-500/50 transition-colors"
-          >
-            <span class="text-xs font-medium text-zinc-800 dark:text-zinc-200 group-hover/post:text-espresso-600 dark:group-hover/post:text-espresso-400 truncate">
-              ✦ {post.title}
-            </span>
-            <span class="font-mono text-[10px] text-zinc-400 shrink-0">
-              {post.readingTime}m →
-            </span>
-          </a>
-        ))}
-      </div>
-    ) : (
-      <p class="font-mono text-[11px] text-zinc-400">{t('projects.no_posts')}</p>
     )}
   </div>
 </DaiGlowCardGrid>
