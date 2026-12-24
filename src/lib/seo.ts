@@ -303,7 +303,7 @@ export function buildBlogListJsonLd(
         url: postUrl,
         datePublished: p.data.pubDate.toISOString(),
         dateModified: (p.data.updatedDate || p.data.pubDate).toISOString(),
-        image: new URL(p.data.coverImage, origin).toString(),
+        image: new URL(p.data.coverImage || '/og-default.png', origin).toString(),
         author: { '@id': personId },
       };
     }),
@@ -347,8 +347,8 @@ export function buildBlogPostJsonLd(
     canonicalUrl
   );
 
-  const openProj = getProjectBySlug(post.data.project);
-  const closedProj = getClosedProjectBySlug(post.data.project);
+  const openProj = post.data.project ? getProjectBySlug(post.data.project) : undefined;
+  const closedProj = post.data.project ? getClosedProjectBySlug(post.data.project) : undefined;
   const aboutEntity = openProj
     ? buildSoftwareSourceCode(origin, lang, openProj)
     : closedProj
@@ -368,6 +368,7 @@ export function buildBlogPostJsonLd(
   };
 
   const wordCount = countContentWords(post.body);
+  const articleSection = post.data.project || post.data.tags[0];
   const techArticle: JsonLdNode = {
     '@type': 'TechArticle',
     '@id': `${canonicalUrl}#article`,
@@ -375,11 +376,11 @@ export function buildBlogPostJsonLd(
     mainEntityOfPage: { '@id': `${canonicalUrl}#webpage` },
     headline: post.data.title,
     description: post.data.description,
-    image: new URL(post.data.coverImage, origin).toString(),
+    image: new URL(post.data.coverImage || '/og-default.png', origin).toString(),
     datePublished: post.data.pubDate.toISOString(),
     dateModified: (post.data.updatedDate || post.data.pubDate).toISOString(),
     inLanguage: lang === 'zh' ? 'zh-CN' : 'en',
-    articleSection: post.data.project,
+    ...(articleSection ? { articleSection } : {}),
     keywords: post.data.tags.join(', '),
     ...(wordCount ? { wordCount } : {}),
     timeRequired: `PT${post.data.readingTime}M`,

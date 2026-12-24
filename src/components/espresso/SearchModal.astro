@@ -33,7 +33,7 @@ const searchItems = [
     type: lang === 'zh' ? '技术长文' : 'Essay',
     title: post.data.title,
     subtitle: post.data.description,
-    tags: `${post.data.project} ${post.data.tags.join(' ')}`,
+    tags: `${post.data.project ? `${post.data.project} ` : ''}${post.data.tags.join(' ')}`,
     href: localizePath(`/blog/${post.data.translationSlug}/`, lang),
   })),
   {

@@ -79,7 +79,7 @@ export const GET: APIRoute = async ({ site }) => {
       `# [${post.data.lang.toUpperCase()}] ${post.data.title}`,
       `- Description: ${post.data.description}`,
       `- Canonical URL: ${htmlPath}`,
-      `- Related Project: ${post.data.project}`,
+      ...(post.data.project ? [`- Related Project: ${post.data.project}`] : []),
       `- Published: ${post.data.pubDate.toISOString().slice(0, 10)}`,
       `- Tags: ${post.data.tags.join(', ')}`,
       ``,

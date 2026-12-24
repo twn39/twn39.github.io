@@ -45,8 +45,9 @@ export async function buildRssFeed(origin: string, lang: Lang): Promise<Response
         lang === 'zh'
           ? `${origin}/blog/${p.data.translationSlug}/`
           : `${origin}/en/blog/${p.data.translationSlug}/`;
-      const coverUrl = new URL(p.data.coverImage, origin).toString();
-      const coverBytes = getPublicFileSize(p.data.coverImage);
+      const coverUrl = p.data.coverImage ? new URL(p.data.coverImage, origin).toString() : undefined;
+      const coverBytes = p.data.coverImage ? getPublicFileSize(p.data.coverImage) : undefined;
+      const category = p.data.project || p.data.tags[0];
 
       return [
         `    <item>`,
@@ -55,8 +56,8 @@ export async function buildRssFeed(origin: string, lang: Lang): Promise<Response
         `      <guid isPermaLink="true">${url}</guid>`,
         `      <description>${escapeXml(p.data.description)}</description>`,
         `      <pubDate>${p.data.pubDate.toUTCString()}</pubDate>`,
-        `      <category>${escapeXml(p.data.project)}</category>`,
-        ...(coverBytes
+        ...(category ? [`      <category>${escapeXml(category)}</category>`] : []),
+        ...(coverUrl && coverBytes
           ? [`      <enclosure url="${escapeXml(coverUrl)}" length="${coverBytes}" type="image/png" />`]
           : []),
         `    </item>`,

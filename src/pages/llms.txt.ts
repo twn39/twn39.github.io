@@ -59,14 +59,14 @@ export const GET: APIRoute = async ({ site }) => {
     ``,
     ...enPosts.map(
       (p) =>
-        `- [${p.data.title}](${origin}/en/blog/${p.data.translationSlug}.md): ${p.data.description} (Project: ${p.data.project}, Published: ${p.data.pubDate.toISOString().slice(0, 10)}, HTML: ${origin}/en/blog/${p.data.translationSlug}/)`
+        `- [${p.data.title}](${origin}/en/blog/${p.data.translationSlug}.md): ${p.data.description} (${p.data.project ? `Project: ${p.data.project}, ` : ''}Published: ${p.data.pubDate.toISOString().slice(0, 10)}, HTML: ${origin}/en/blog/${p.data.translationSlug}/)`
     ),
     ``,
     `## 技术博客长文 — 简体中文 (纯净 Markdown 端点)`,
     ``,
     ...zhPosts.map(
       (p) =>
-        `- [${p.data.title}](${origin}/blog/${p.data.translationSlug}.md): ${p.data.description} (关联项目: ${p.data.project}, 发布日期: ${p.data.pubDate.toISOString().slice(0, 10)}, 网页版: ${origin}/blog/${p.data.translationSlug}/)`
+        `- [${p.data.title}](${origin}/blog/${p.data.translationSlug}.md): ${p.data.description} (${p.data.project ? `关联项目: ${p.data.project}, ` : ''}发布日期: ${p.data.pubDate.toISOString().slice(0, 10)}, 网页版: ${origin}/blog/${p.data.translationSlug}/)`
     ),
     ``,
   ];

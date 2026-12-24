@@ -12,7 +12,7 @@ export const getStaticPaths: GetStaticPaths = async () => {
 
 export const GET: APIRoute = async ({ props, site }) => {
   const { post } = props as { post: CollectionEntry<'blog'> };
-  const project = resolveProjectMeta(post.data.project, 'en');
+  const project = post.data.project ? resolveProjectMeta(post.data.project, 'en') : undefined;
   const origin = site?.origin || 'https://bitsbyteslab.com';
 
   const markdown = [
@@ -24,7 +24,11 @@ export const GET: APIRoute = async ({ props, site }) => {
     `- Canonical URL: ${origin}/en/blog/${post.data.translationSlug}/`,
     `- Published: ${post.data.pubDate.toISOString().slice(0, 10)}`,
     `- Reading Time: ${post.data.readingTime} min`,
-    `- Related Project: ${project ? `${project.label}${project.externalRepoUrl ? ` (${project.externalRepoUrl})` : ` (${origin}${project.href})`}` : post.data.project}`,
+    ...(post.data.project
+      ? [
+          `- Related Project: ${project ? `${project.label}${project.externalRepoUrl ? ` (${project.externalRepoUrl})` : ` (${origin}${project.href})`}` : post.data.project}`,
+        ]
+      : []),
     `- Tags: ${post.data.tags.join(', ')}`,
     ``,
     `---`,

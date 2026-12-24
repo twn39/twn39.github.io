@@ -17,7 +17,7 @@ interface Props {
 const { post, prevPost, nextPost, lang } = Astro.props;
 const t = useTranslations(lang);
 const { Content, headings } = await render(post);
-const project = resolveProjectMeta(post.data.project, lang);
+const project = post.data.project ? resolveProjectMeta(post.data.project, lang) : undefined;
 
 const slug = post.data.translationSlug;
 const alternateLang: Lang = lang === 'zh' ? 'en' : 'zh';
@@ -32,7 +32,11 @@ const llmMarkdownPayload = [
   `> ${post.data.description}`,
   ``,
   `- Canonical URL: ${canonicalUrl}`,
-  `- Related Project: ${project ? `${project.label}${project.externalRepoUrl ? ` (${project.externalRepoUrl})` : ' (Proprietary)'}` : post.data.project}`,
+  ...(post.data.project
+    ? [
+        `- Related Project: ${project ? `${project.label}${project.externalRepoUrl ? ` (${project.externalRepoUrl})` : ' (Proprietary)'}` : post.data.project}`,
+      ]
+    : []),
   `- Published: ${post.data.pubDate.toISOString().slice(0, 10)}`,
   `- Tags: ${post.data.tags.join(', ')}`,
   `---`,
@@ -143,17 +147,19 @@ const jsonLd = buildBlogPostJsonLd(siteOrigin, lang, post, canonicalUrl);
       <!-- Mobile Collapsible TOC -->
       <DaiTocMinimap headings={headings} lang={lang} mode="mobile" />
 
-      <!-- Cover Architectural Figure with Lightbox -->
-      <div class="mb-7">
-        <DaiLightbox
-          src={post.data.coverImage}
-          alt={post.data.coverAlt}
-          exifSpec={post.data.coverSpec || 'FIG · VECTOR ARCHITECTURE DIAGRAM'}
-        />
-        <p class="mt-1.5 font-mono text-[10px] text-zinc-400 text-right">
-          ⌕ {t('blog.figure.hint')}
-        </p>
-      </div>
+      <!-- Cover Architectural Figure with Lightbox (optional) -->
+      {post.data.coverImage && (
+        <div class="mb-7">
+          <DaiLightbox
+            src={post.data.coverImage}
+            alt={post.data.coverAlt || post.data.title}
+            exifSpec={post.data.coverSpec || 'FIG · VECTOR ARCHITECTURE DIAGRAM'}
+          />
+          <p class="mt-1.5 font-mono text-[10px] text-zinc-400 text-right">
+            ⌕ {t('blog.figure.hint')}
+          </p>
+        </div>
+      )}
 
       <!-- Rendered Markdown Body -->
       <article data-article-body class="espresso-prose max-w-none">
