@@ -1,0 +1,809 @@
+<!DOCTYPE html><html lang="zh-CN" class="dark"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1.0"><link rel="icon" type="image/svg+xml" href="/favicon.svg"><link rel="icon" type="image/png" sizes="192x192" href="/icon-192.png"><link rel="apple-touch-icon" sizes="180x180" href="/apple-touch-icon.png"><link rel="manifest" href="/site.webmanifest"><meta name="theme-color" content="#ffffff" media="(prefers-color-scheme: light)"><meta name="theme-color" content="#090d16" media="(prefers-color-scheme: dark)"><title>iOS 18 Vision 美学评分实战：为什么不能直接信任 isUtility，以及两阶段端侧分类架构 — bitsbyteslab</title><meta name="description" content="结合 PhotoCleaner 离线相册质检的真实工程实现，解析 Apple Vision 的 CalculateImageAestheticsScoresRequest 评分语义与 isUtility 误报根因，给出两阶段三信号复检、人像场景多请求融合打分以及 Swift 6 端侧推理热控并发防线的完整落地代码。"><meta name="robots" content="index, follow, max-image-preview:large, max-snippet:-1, max-video-preview:-1"><meta name="generator" content="Astro v7.5.2"><link rel="canonical" href="https://bitsbyteslab.com/blog/vision-image-aesthetics-two-stage-classification/"><!-- Bilingual hreflang SEO --><link rel="alternate" hreflang="zh-CN" href="https://bitsbyteslab.com/blog/vision-image-aesthetics-two-stage-classification/"><link rel="alternate" hreflang="en" href="https://bitsbyteslab.com/en/blog/vision-image-aesthetics-two-stage-classification/"><link rel="alternate" hreflang="x-default" href="https://bitsbyteslab.com/blog/vision-image-aesthetics-two-stage-classification/"><!-- AI Agent & LLM Search Indexing Discovery --><link rel="describedby" href="/llms.txt"><link rel="alternate" type="text/plain" title="LLMs.txt" href="/llms.txt"><link rel="alternate" type="text/plain" title="LLMs Full Corpus" href="/llms-full.txt"><link rel="alternate" type="application/rss+xml" title="bitsbyteslab RSS" href="/rss.xml"><link rel="alternate" type="text/markdown" title="Clean Markdown for AI" href="/blog/vision-image-aesthetics-two-stage-classification.md"><!-- OpenGraph --><meta property="og:type" content="article"><meta property="og:title" content="iOS 18 Vision 美学评分实战：为什么不能直接信任 isUtility，以及两阶段端侧分类架构 — bitsbyteslab"><meta property="og:description" content="结合 PhotoCleaner 离线相册质检的真实工程实现，解析 Apple Vision 的 CalculateImageAestheticsScoresRequest 评分语义与 isUtility 误报根因，给出两阶段三信号复检、人像场景多请求融合打分以及 Swift 6 端侧推理热控并发防线的完整落地代码。"><meta property="og:url" content="https://bitsbyteslab.com/blog/vision-image-aesthetics-two-stage-classification/"><meta property="og:site_name" content="bitsbyteslab"><meta property="og:locale" content="zh_CN"><meta property="og:locale:alternate" content="en_US"><meta property="og:image" content="https://bitsbyteslab.com/og-default.png"><meta property="og:image:alt" content="iOS 18 Vision 美学评分实战：为什么不能直接信任 isUtility，以及两阶段端侧分类架构 — bitsbyteslab"><meta property="og:image:width" content="1200"><meta property="og:image:height" content="630"><meta property="article:published_time" content="2026-12-29T00:00:00.000Z"><meta property="article:modified_time" content="2026-12-29T00:00:00.000Z"><meta property="article:author" content="Tang Weinan (twn39)"><meta property="article:tag" content="Vision"><meta property="article:tag" content="iOS"><meta property="article:tag" content="Swift 6"><meta property="article:tag" content="On-Device ML"><meta property="article:tag" content="PhotoKit"><!-- Twitter / X Card --><meta name="twitter:card" content="summary_large_image"><meta name="twitter:title" content="iOS 18 Vision 美学评分实战：为什么不能直接信任 isUtility，以及两阶段端侧分类架构 — bitsbyteslab"><meta name="twitter:description" content="结合 PhotoCleaner 离线相册质检的真实工程实现，解析 Apple Vision 的 CalculateImageAestheticsScoresRequest 评分语义与 isUtility 误报根因，给出两阶段三信号复检、人像场景多请求融合打分以及 Swift 6 端侧推理热控并发防线的完整落地代码。"><meta name="twitter:image" content="https://bitsbyteslab.com/og-default.png"><meta name="twitter:image:alt" content="iOS 18 Vision 美学评分实战：为什么不能直接信任 isUtility，以及两阶段端侧分类架构 — bitsbyteslab"><!-- Zero-FOUC Theme Initialization --><script>
+      (function () {
+        const saved = localStorage.getItem('espresso-theme');
+        if (saved === 'light') {
+          document.documentElement.classList.remove('dark');
+        } else if (saved === 'dark') {
+          document.documentElement.classList.add('dark');
+        } else if (window.matchMedia('(prefers-color-scheme: light)').matches) {
+          document.documentElement.classList.remove('dark');
+        }
+      })();
+    </script><script type="application/ld+json">{"@context":"https://schema.org","@graph":[{"@type":"Person","@id":"https://bitsbyteslab.com/#person","name":"Tang Weinan (twn39)","alternateName":"twn39","jobTitle":"Independent Software Engineer","description":"Indie developer building C++/Python nanobind libraries, Rust compilers, and native Swift/Metal/CoreML Apple apps at bitsbyteslab.","url":"https://bitsbyteslab.com","image":"https://avatars.githubusercontent.com/u/1572872?u=84d9a0f4c72eaa93fd934968f9bc353db42f888b&v=4","sameAs":["https://github.com/twn39"],"knowsAbout":["C++17","Python","nanobind","Rust","Swift","Metal","CoreML","Computational Photography","Document Intelligence","Computer Algebra"]},{"@type":"WebSite","@id":"https://bitsbyteslab.com/#website","url":"https://bitsbyteslab.com","name":"bitsbyteslab","alternateName":"bitsbyteslab · 独立开发与技术分享","description":"Bilingual technical engineering lab showcasing open-source C++/Python/Rust libraries, native iOS/macOS apps, and deep-dive engineering articles.","inLanguage":["zh-CN","en"],"publisher":{"@id":"https://bitsbyteslab.com/#person"}},{"@type":"BreadcrumbList","@id":"https://bitsbyteslab.com/blog/vision-image-aesthetics-two-stage-classification/#breadcrumb","itemListElement":[{"@type":"ListItem","position":1,"name":"首页","item":"https://bitsbyteslab.com/"},{"@type":"ListItem","position":2,"name":"技术博客","item":"https://bitsbyteslab.com/blog/"},{"@type":"ListItem","position":3,"name":"iOS 18 Vision 美学评分实战：为什么不能直接信任 isUtility，以及两阶段端侧分类架构","item":"https://bitsbyteslab.com/blog/vision-image-aesthetics-two-stage-classification/"}]},{"@type":"WebPage","@id":"https://bitsbyteslab.com/blog/vision-image-aesthetics-two-stage-classification/#webpage","url":"https://bitsbyteslab.com/blog/vision-image-aesthetics-two-stage-classification/","name":"iOS 18 Vision 美学评分实战：为什么不能直接信任 isUtility，以及两阶段端侧分类架构","description":"结合 PhotoCleaner 离线相册质检的真实工程实现，解析 Apple Vision 的 CalculateImageAestheticsScoresRequest 评分语义与 isUtility 误报根因，给出两阶段三信号复检、人像场景多请求融合打分以及 Swift 6 端侧推理热控并发防线的完整落地代码。","inLanguage":"zh-CN","isPartOf":{"@id":"https://bitsbyteslab.com/#website"},"breadcrumb":{"@id":"https://bitsbyteslab.com/blog/vision-image-aesthetics-two-stage-classification/#breadcrumb"},"mainEntity":{"@id":"https://bitsbyteslab.com/blog/vision-image-aesthetics-two-stage-classification/#article"}},{"@type":"TechArticle","@id":"https://bitsbyteslab.com/blog/vision-image-aesthetics-two-stage-classification/#article","isPartOf":{"@id":"https://bitsbyteslab.com/blog/vision-image-aesthetics-two-stage-classification/#webpage"},"mainEntityOfPage":{"@id":"https://bitsbyteslab.com/blog/vision-image-aesthetics-two-stage-classification/#webpage"},"headline":"iOS 18 Vision 美学评分实战：为什么不能直接信任 isUtility，以及两阶段端侧分类架构","description":"结合 PhotoCleaner 离线相册质检的真实工程实现，解析 Apple Vision 的 CalculateImageAestheticsScoresRequest 评分语义与 isUtility 误报根因，给出两阶段三信号复检、人像场景多请求融合打分以及 Swift 6 端侧推理热控并发防线的完整落地代码。","image":"https://bitsbyteslab.com/og-default.png","datePublished":"2026-12-29T00:00:00.000Z","dateModified":"2026-12-29T00:00:00.000Z","inLanguage":"zh-CN","articleSection":"photocleaner","keywords":"Vision, iOS, Swift 6, On-Device ML, PhotoKit","wordCount":3501,"timeRequired":"PT9M","url":"https://bitsbyteslab.com/blog/vision-image-aesthetics-two-stage-classification/","author":{"@id":"https://bitsbyteslab.com/#person"},"publisher":{"@id":"https://bitsbyteslab.com/#person"},"about":{"@type":"MobileApplication","@id":"https://bitsbyteslab.com/closed-source/#photocleaner","name":"轻拾 — 相册整理与瘦身","description":"「轻拾（PhotoCleaner）」是一款专为 iPhone 打造的 100% 纯离线相册整理与空间瘦身工具。无需注册账号、无广告、绝不上传任何照片——通过按月进度视图拆解上万张存量照片，在轻划工作台中单手左划待删、右划保留并一键归入相册；内置大文件空间瘦身（按体积揪出超大视频并支持 4K/1080p 高清压缩保留原拍摄日期，支持实况照片批量转静态）、本机相似与连拍照片精选对比、以及失焦糊片与票据截图快速筛查。所有删除操作均先进入安全待删除回收站，支持随时撤销、收藏照片二次保护与系统「最近删除」30 天找回机制，并支持分享照片时自动抹除 GPS/EXIF 敏感元数据。支持 12 种语言本地化；核心按月轻划整理、相册归类、安全回收站及每月免费瘦身/筛查额度免费使用，PhotoCleaner Pro 通过 StoreKit 2 提供年度订阅（享 3 天免费试用）、月度订阅与一次性终身买断。","operatingSystem":"iOS","applicationCategory":"PhotoAndVideoApplication","softwareVersion":"v1.0","image":"https://bitsbyteslab.com/images/apps/photocleaner.png","installUrl":"https://apps.apple.com/cn/app/photocleaner/id6849510458","url":"https://bitsbyteslab.com/apps/photocleaner/","sameAs":"https://apps.apple.com/cn/app/photocleaner/id6849510458","author":{"@id":"https://bitsbyteslab.com/#person"}}},{"@type":"FAQPage","@id":"https://bitsbyteslab.com/blog/vision-image-aesthetics-two-stage-classification/#faq","mainEntity":[{"@type":"Question","name":"为什么不能把 CalculateImageAestheticsScoresRequest 的 isUtility 直接映射成「票据或截图」？","acceptedAnswer":{"@type":"Answer","text":"Apple 对 isUtility 的定义是「技术画质过关，但缺乏分享或纪念价值的工具性照片」。除了发票、合同和截图，模型还会把停车位编号、水电表、白板随拍、快递单乃至桌面备忘照统一判为 true。直接展示为「信息图」会让用户觉得大量生活记录照被误标，必须在 isUtility == true 后做二次内容验证，将其拆分为「票据信息图」与「随手记录」。"}},{"@type":"Question","name":"为什么采用 360×360 初筛 + 640×640 复检的两阶段分辨率，而不是全库直接跑 640×640？","acceptedAnswer":{"@type":"Answer","text":"美学评分模型关注构图、曝光与全局模糊度，在 360×360 缩略图上就能稳定产出 overallScore 与 isUtility，解码内存与 ANE 吞吐开销远低于高分辨率原图。但文档边界分割与小字号 OCR 对清晰度敏感，360×360 下票据文字容易丢行。把 640×640 解码与三模型复检严格收敛到 isUtility == true 的子集，可以兼顾全库扫描速度与文档分类准确率。"}},{"@type":"Question","name":"为什么 CalculateImageAestheticsScoresRequest 和 ClassifyImageRequest 在 iOS 模拟器上会失败？","acceptedAnswer":{"@type":"Answer","text":"CalculateImageAestheticsScoresRequest 依赖真机 Neural Engine 上的端侧模型权重，iOS 模拟器直接抛出异常；ClassifyImageRequest 在部分模拟器运行时环境中也会因缺少 Espresso 上下文而失败。工程上既要在单测里将纯规则判定（classifyUtilitySubtype）与 Vision 推理完全解耦，又要在组合调用 handler.perform(...) 失败时退化为逐请求尝试，防止单个请求异常拖垮整张图的 OCR 和文档检测。"}},{"@type":"Question","name":"在连拍和相似照片选优中，为什么不能只按 overallScore 排序？","acceptedAnswer":{"@type":"Answer","text":"CalculateImageAestheticsScoresRequest 评估的是整幅画面的构图、曝光与清晰度，在人物合影里，背景构图工整但主角闭眼或侧脸的照片仍可能拿到较高的 overallScore。在相似分组内融合 DetectFaceCaptureQualityRequest，按人脸包围盒面积加权汇总清晰与睁眼质量（忽略面积占比小于 0.005 的远处路人），再叠加上收藏与连拍精选等用户意图信号，选出的保留原图更符合直觉。"}}]}]}</script><link rel="stylesheet" href="/_astro/BlueprintLayout.cYSzQ7pV.css"></head><body class="bg-white dark:bg-[#090d16] text-slate-900 dark:text-slate-50 antialiased selection:bg-espresso-500 selection:text-white"><!-- Sticky Minimalist Blueprint Header --><header class="sticky top-0 z-40 backdrop-blur-md bg-white/90 dark:bg-[#090d16]/90 border-b border-edge"><div class="max-w-7xl mx-auto px-3.5 sm:px-6 py-2.5 md:py-0 md:h-15 flex flex-wrap md:flex-nowrap items-center justify-between gap-x-2 sm:gap-x-4 gap-y-2 border-x border-edge"><!-- Left: Brand Identity --><a href="/" aria-label="bitsbyteslab — 独立开发 · 技术分享" class="order-1 flex items-center gap-2.5 group shrink-0"><span class="inline-flex items-center gap-2"><svg viewBox="11.6 8.6 42 46" fill="none" aria-hidden="true" class="shrink-0 text-slate-900 dark:text-slate-100 w-[17px] h-[19px]"><path d="M 15.4 9.6 H 21.6 A 1.4 1.4 0 0 1 23 11 V 31.2 A 2 2 0 0 0 25 33.2 H 42.4 A 10.2 10.2 0 0 1 42.4 53.6 H 15.4 A 2.8 2.8 0 0 1 12.6 50.8 V 12.4 A 2.8 2.8 0 0 1 15.4 9.6 Z" fill="currentColor"></path><path d="M 29 9.6 H 40 A 9.8 9.8 0 0 1 40 29.2 H 29 A 1.6 1.6 0 0 1 27.4 27.6 V 11.2 A 1.6 1.6 0 0 1 29 9.6 Z" class="fill-espresso-600 dark:fill-espresso-500 transition-transform duration-200 ease-out group-hover:translate-x-[1.2px] group-hover:-translate-y-[0.8px]"></path></svg><span class="inline-flex items-baseline leading-none select-none font-sans text-[17px] tracking-[-0.035em]"><span class="font-bold text-zinc-950 dark:text-zinc-50">bitsbytes</span><span class="font-medium text-zinc-500 dark:text-zinc-400 group-hover:text-zinc-800 dark:group-hover:text-zinc-200 transition-colors">lab</span></span></span><span class="hidden lg:inline-block h-4 w-px bg-zinc-200 dark:bg-zinc-800" aria-hidden="true"></span><span class="hidden lg:inline text-sm text-zinc-600 dark:text-zinc-400">独立开发 · 技术分享</span></a><!-- Center: Clean Pill Navigation (full-width second row on <md, centered pill on md+) --><nav aria-label="Primary" class="order-3 md:order-2 w-full md:w-auto flex items-center justify-between md:justify-start gap-0.5 sm:gap-1 p-1 rounded-xl border border-edge bg-zinc-100/70 dark:bg-zinc-900/70"><a href="/" class="flex-1 md:flex-none text-center px-2 sm:px-4 py-1.5 rounded-lg text-xs sm:text-sm transition-all whitespace-nowrap text-zinc-600 dark:text-zinc-400 hover:text-zinc-950 dark:hover:text-zinc-100">首页</a><a href="/projects/" class="flex-1 md:flex-none text-center px-2 sm:px-4 py-1.5 rounded-lg text-xs sm:text-sm transition-all whitespace-nowrap text-zinc-600 dark:text-zinc-400 hover:text-zinc-950 dark:hover:text-zinc-100">开源项目</a><a href="/closed-source/" class="flex-1 md:flex-none text-center px-2 sm:px-4 py-1.5 rounded-lg text-xs sm:text-sm transition-all whitespace-nowrap text-zinc-600 dark:text-zinc-400 hover:text-zinc-950 dark:hover:text-zinc-100">闭源项目</a><a href="/blog/" aria-current="page" class="flex-1 md:flex-none text-center px-2 sm:px-4 py-1.5 rounded-lg text-xs sm:text-sm transition-all whitespace-nowrap bg-white dark:bg-zinc-800 text-zinc-950 dark:text-zinc-50 font-semibold shadow-2xs ring-1 ring-zinc-950/5 dark:ring-white/10">技术博客</a></nav><!-- Right Controls: Search ⌘K + Language Switcher + GitHub + Theme (Unified 36px h-9 grid) --><div class="order-2 md:order-3 flex items-center gap-1.5 sm:gap-2 shrink-0"><button type="button" data-open-search class="inline-flex items-center justify-center gap-2 w-9 sm:w-auto h-9 px-0 sm:px-3 rounded-lg border border-edge bg-zinc-50/70 dark:bg-zinc-900/60 text-[13px] text-zinc-600 dark:text-zinc-400 hover:text-zinc-950 dark:hover:text-zinc-100 hover:border-zinc-300 dark:hover:border-zinc-700 transition-colors cursor-pointer" aria-label="检索"><svg class="w-4 h-4 shrink-0 opacity-80" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="8"></circle><path d="m21 21-4.3-4.3"></path></svg><span class="hidden sm:inline text-[13px]">检索</span><kbd class="hidden sm:inline font-mono text-[11px] px-1.5 py-0.5 rounded bg-white dark:bg-zinc-800 border border-edge text-zinc-500 dark:text-zinc-400 leading-none">⌘K</kbd></button><!-- Bilingual Segmented Control (Balanced pill geometry, subtle elevation) --><div role="group" aria-label="Language switcher" class="inline-grid grid-cols-2 items-center h-9 p-0.5 rounded-lg border border-edge bg-zinc-100/85 dark:bg-zinc-900/85 font-mono text-xs"><a href="/blog/vision-image-aesthetics-two-stage-classification/" aria-current="true" class="h-full min-w-[34px] px-2.5 inline-flex items-center justify-center rounded-[6px] transition-all leading-none bg-white text-zinc-950 font-semibold shadow-2xs ring-1 ring-zinc-950/5 dark:bg-zinc-800 dark:text-zinc-50 dark:ring-white/10">中</a><a href="/en/blog/vision-image-aesthetics-two-stage-classification/" class="h-full min-w-[34px] px-2.5 inline-flex items-center justify-center rounded-[6px] transition-all leading-none text-zinc-500 dark:text-zinc-400 hover:text-zinc-900 dark:hover:text-zinc-200">EN</a></div><!-- GitHub Link --><a href="https://github.com/twn39" target="_blank" rel="noopener noreferrer" aria-label="GitHub (@twn39)" class="inline-flex items-center justify-center w-9 h-9 rounded-lg border border-edge bg-white dark:bg-zinc-950 text-zinc-600 dark:text-zinc-400 hover:text-zinc-950 dark:hover:text-white hover:bg-zinc-100/80 dark:hover:bg-zinc-900 hover:border-zinc-300 dark:hover:border-zinc-700 transition-colors"><svg class="w-[18px] h-[18px]" viewBox="0 0 16 16" fill="currentColor" aria-hidden="true"><path d="M8 0c4.42 0 8 3.58 8 8a8.013 8.013 0 0 1-5.45 7.59c-.4.08-.55-.17-.55-.38 0-.27.01-1.13.01-2.2 0-.75-.25-1.23-.54-1.48 1.78-.2 3.65-.88 3.65-3.95 0-.88-.31-1.59-.82-2.15.08-.2.36-1.02-.08-2.12 0 0-.67-.22-2.2.82-.64-.18-1.32-.27-2-.27-.68 0-1.36.09-2 .27-1.53-1.03-2.2-.82-2.2-.82-.44 1.1-.16 1.92-.08 2.12-.51.56-.82 1.28-.82 2.15 0 3.06 1.86 3.75 3.64 3.95-.23.2-.44.55-.51 1.07-.46.21-1.61.55-2.33-.66-.15-.24-.6-.83-1.23-.82-.67.01-.27.38.01.53.34.19.73.9.82 1.13.16.45.68 1.31 2.69.94 0 .67.01 1.3.01 1.49 0 .21-.15.45-.55.38A7.995 7.995 0 0 1 0 8c0-4.42 3.58-8 8-8Z"></path></svg></a><!-- Theme Toggle (Crisp Vector Sun & Moon SVGs) --><button id="theme-toggle" type="button" aria-label="切换主题" title="切换主题" class="inline-flex items-center justify-center w-9 h-9 rounded-lg border border-edge bg-white dark:bg-zinc-950 text-zinc-600 dark:text-zinc-400 hover:text-zinc-950 dark:hover:text-white hover:bg-zinc-100/80 dark:hover:bg-zinc-900 hover:border-zinc-300 dark:hover:border-zinc-700 transition-colors cursor-pointer group"><!-- Moon Icon (shown in Light Mode) --><svg class="w-[18px] h-[18px] dark:hidden transition-transform duration-200 group-hover:-rotate-12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z"></path></svg><!-- Sun Icon (shown in Dark Mode) --><svg class="w-[18px] h-[18px] hidden dark:block transition-transform duration-200 group-hover:rotate-45" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="4"></circle><path d="M12 2v2"></path><path d="M12 20v2"></path><path d="m4.93 4.93 1.41 1.41"></path><path d="m17.66 17.66 1.41 1.41"></path><path d="M2 12h2"></path><path d="M20 12h2"></path><path d="m6.34 17.66-1.41 1.41"></path><path d="m19.07 4.93-1.41 1.41"></path></svg></button></div></div></header><!-- Main Blueprint Rail Container --><main class="max-w-7xl mx-auto border-x border-edge min-h-[calc(100vh-3.75rem)] flex flex-col"><div><div class="screen-line-bottom px-4 sm:px-10 lg:px-12 py-3 bg-zinc-50/70 dark:bg-zinc-900/30 flex flex-wrap items-center justify-between gap-3 font-mono text-xs"><div class="flex items-center gap-2 text-zinc-500 dark:text-zinc-400"><a href="/blog/" class="hover:text-zinc-900 dark:hover:text-white transition-colors">← 返回博客列表</a><span>/</span><a href="/apps/photocleaner/" class="inline-flex items-center gap-1.5 text-espresso-600 dark:text-espresso-400 hover:underline"><span class="w-1.5 h-1.5 rounded-full" style="background-color: #F05138;"></span>轻拾 — 相册整理与瘦身</a></div><!-- Copy Markdown for LLM + Raw .md Endpoint --><div class="flex items-center gap-2"><button type="button" id="copy-llm-md-btn" data-copied-label="已复制 Markdown 全文" data-default-label="复制全文 Markdown (供 AI 阅读)" class="px-2.5 py-1 rounded border border-edge bg-white dark:bg-zinc-950 text-xs text-zinc-700 dark:text-zinc-300 hover:border-espresso-500 transition-colors cursor-pointer">✦ 复制全文 Markdown (供 AI 阅读)</button><a href="/blog/vision-image-aesthetics-two-stage-classification.md" class="px-2.5 py-1 rounded border border-edge bg-white dark:bg-zinc-950 text-xs text-zinc-600 dark:text-zinc-400 hover:text-espresso-600 dark:hover:text-espresso-400 transition-colors">原始 .md 索引 ↗</a></div></div><template id="llm-markdown-template"># iOS 18 Vision 美学评分实战：为什么不能直接信任 isUtility，以及两阶段端侧分类架构
+&gt; 结合 PhotoCleaner 离线相册质检的真实工程实现，解析 Apple Vision 的 CalculateImageAestheticsScoresRequest 评分语义与 isUtility 误报根因，给出两阶段三信号复检、人像场景多请求融合打分以及 Swift 6 端侧推理热控并发防线的完整落地代码。
+
+- Canonical URL: https://bitsbyteslab.com/blog/vision-image-aesthetics-two-stage-classification/
+- Related Project: 轻拾 — 相册整理与瘦身 (Proprietary)
+- Published: 2026-12-29
+- Tags: Vision, iOS, Swift 6, On-Device ML, PhotoKit
+---
+
+&gt; **适用前提**：iOS 18.2+、Swift 6.0 严格并发模式（`SWIFT_DEFAULT_ACTOR_ISOLATION = MainActor`、`SWIFT_APPROACHABLE_CONCURRENCY = YES`）、100% 离线端侧执行  
+&gt; **参考工程**：`PhotoCleaner`（轻拾）的本地相册质检与相似选优管线（`LowQualityPhotoScanner.swift`、`SimilarPhotoScanner.swift`、`SimilarPhotoClustering.swift`）  
+&gt; **不覆盖范围**：本文不讨论云端 VLM 多模态打分，也不涉及自训练 Core ML 美学回归模型。
+
+## 核心结论（TL;DR）
+
+在 iOS 18 离线相册质检中，直接使用 Vision 的 `CalculateImageAestheticsScoresRequest` 会踩到一个典型的语义坑：`isUtility == true` 覆盖的是「画质尚可但缺乏纪念价值的工具照」，而不是狭义的「票据/截图」，直接展示给用户会把大量车位、仪表等备忘照误标成信息图。在 `PhotoCleaner` 中，我们采用**两阶段非对称分类架构**：全量图片先在 `360×360` 下完成美学初筛（`overallScore &lt; -0.25` 归入模糊低质），仅对 `isUtility == true` 的子集升采样至 `640×640`，用单次 `ImageRequestHandler` 融合文档分割、OCR 与场景分类，通过 `UtilityContentSignals` 确定性拆分为「票据信息图」与「随手记录」。在连拍与相似选优中，同一套美学评分进一步与 `GenerateImageFeaturePrintRequest`、`DetectFaceCaptureQualityRequest` 在单次解码缓冲上融合，再配合基于 `ProcessInfo.ThermalState` 与内存警告的并发限流，在零云端传输与零额外模型体积下稳定支撑数万张本地照片的离线评估。
+
+---
+
+## 1. 端侧相册质检的真实约束与 `isUtility` 语义偏差
+
+iOS 18（WWDC24）重写了 Vision 的 Swift 原生接口：去掉 `VN` 前缀、全面转向 `async/await` 与 `Sendable` 值类型，并新增了 `CalculateImageAestheticsScoresRequest`。最简调用只有两行代码：
+
+```swift
+let handler = ImageRequestHandler(cgImage, orientation: orientation)
+let aesthetics = try await handler.perform(CalculateImageAestheticsScoresRequest())
+// aesthetics.overallScore: Float (-1.0 ... 1.0)
+// aesthetics.isUtility: Bool
+```
+
+模型在 Apple Neural Engine 上本地评估模糊度、曝光、构图、色彩与主体吸引力，输出两个字段：
+
+- `overallScore`：区间 `[-1.0, 1.0]`，数值越低代表失焦、运动模糊或严重欠曝/过曝；经验上 `&lt; -0.5` 为明显废片，`-0.5 ... -0.25` 为偏弱画面，`&gt; 0.5` 为具备高观赏度的纪念照。
+- `isUtility`：布尔值，表示该图是否属于「工具性图像（Utility Image）」。
+
+问题恰恰出在第二个字段。不少开发者看到文档示例写着「receipts, screenshots, documents」，就直接把 `isUtility == true` 映射到 UI 上的「票据 / 信息图」分类。我们在真机相册实测后发现，模型对 `isUtility` 的真实边界宽得多：**只要画面本身清晰，但模型判断它不适合分享或放进回忆精选，就会把 `isUtility` 标为 `true`**。
+
+实际落入该桶的照片混杂着两类截然不同的资产：
+
+1. **强清理意图的票据与文档**：小票、电子发票、合同翻拍、PPT 拍屏、二维码海报、快递面单。
+2. **弱清理意图的日常随手记录**：停车场车位柱、水电燃气表读数、路由器背面密码、商品货架比价、维修前的设备接线照。
+
+把这两类照片统称为「票据信息图」，用户点开列表看到满屏车位和接线照，很快就会对整个扫描结果失去信任。
+
+---
+
+## 2. 整体方案：两阶段非对称分级流水线
+
+治理误报有两种极端做法：全库每张图都跑文档分割 + OCR + 场景分类（吞吐太慢、发热明显），或者继续单靠 `isUtility` 一刀切（误报率不可接受）。工程上可以把 `CalculateImageAestheticsScoresRequest` 当作 Stage 1 高召回漏斗，只对命中的少量 `isUtility == true` 图片触发高分辨率 Stage 2 复检。
+
+```text
+PHAsset 批次（60 张 / 批，PHCachingImageManager 预热 360×360）
+  │
+  ▼
+[Stage 1 · 360×360 缩略图]
+  └─ CalculateImageAestheticsScoresRequest
+       ├─ isUtility == false &amp;&amp; overallScore &lt; -0.25  ──▶ 模糊低质 (.lowQuality)
+       ├─ isUtility == false &amp;&amp; overallScore &gt;= -0.25 ──▶ 正常照片（跳过）
+       └─ isUtility == true
+            │
+            ▼
+       [Stage 2 · 640×640 清晰本地图]
+         └─ 单次 ImageRequestHandler 融合三信号：
+              1. DetectDocumentSegmentationRequest（文档矩形置信度 &amp; 面积占比）
+              2. RecognizeTextRequest (.accurate，有效行数 &amp; 非空白字符数)
+              3. ClassifyImageRequest（20 类文档/图表场景最高置信度）
+                   │
+                   ▼
+            UtilityContentSignals 纯函数规则判定
+              ├─ .documentOrChart ──▶ 票据信息图 (.utility)
+              └─ .recordPhoto     ──▶ 随手记录   (.recordPhoto)
+```
+
+下表对比了流水线中四类 Vision 请求的职责边界与运行前提：
+
+| Vision 请求 | 负责信号 | 输入尺寸 | 所属阶段 | 模拟器支持 |
+| :--- | :--- | :--- | :--- | :--- |
+| `CalculateImageAestheticsScoresRequest` | 全局美学分 `overallScore` 与工具图标记 `isUtility` | `360×360` | Stage 1（全量） | 不支持（需真机） |
+| `DetectDocumentSegmentationRequest` | 矩形文档主体置信度与面积占比 | `640×640` | Stage 2（按需） | 支持 |
+| `RecognizeTextRequest` | 有效文字行数与非空白字符总数（自动语种） | `640×640` | Stage 2（按需） | 支持 |
+| `ClassifyImageRequest` | 20 类文档/票据场景标签最高置信度 | `640×640` | Stage 2（按需） | 部分环境缺 Espresso 易报错 |
+
+---
+
+## 3. 核心实施一：三信号融合与确定性规则拆分
+
+### 3.1 为什么单个信号都不可靠
+
+设计 Stage 2 时，我们逐一验证过单一信号的失效模式：
+
+- **只靠文档分割**：把电视屏幕、挂画、窗户甚至车位地面方框识别为高置信度矩形文档，单信号很容易误杀普通室内照。
+- **只靠 OCR 文字量**：街景招牌、店铺菜单、T 恤印花或路牌经常扫出 1～2 行零散文字，不能据此把外景随手拍判成票据。
+- **只靠场景分类**：部分白底纯文字长图或局部裁切的表格，`ClassifyImageRequest` 给出的 `document` / `receipt` 置信度偏低，容易漏检。
+
+因此我们把三个请求的输出收敛为一个纯值类型 `UtilityContentSignals`，再用明确的交叉门限做确定性判定。纯函数不依赖任何 Vision 对象，可以直接在普通单元测试里遍历全部边界组合。
+
+```swift
+// PhotoCleaner/Services/LowQualityPhotoScanner.swift
+nonisolated struct UtilityContentSignals: Equatable, Sendable {
+    let documentConfidence: Float
+    let documentAreaRatio: Float
+    let documentSceneConfidence: Float
+    let recognizedLineCount: Int
+    let recognizedCharCount: Int
+}
+
+nonisolated enum LowQualityPhotoScanner {
+    private static let documentSceneIdentifiers: Set&lt;String&gt; = [
+        &quot;document&quot;, &quot;printed_page&quot;, &quot;receipt&quot;, &quot;chart&quot;, &quot;diagram&quot;,
+        &quot;flipchart&quot;, &quot;screenshot&quot;, &quot;ticket&quot;, &quot;checkbook&quot;, &quot;credit_card&quot;,
+        &quot;gift_card&quot;, &quot;sticky_note&quot;, &quot;newspaper&quot;, &quot;map&quot;, &quot;handwriting&quot;,
+        &quot;passport&quot;, &quot;illustrations&quot;, &quot;whiteboard&quot;, &quot;chalkboard&quot;, &quot;calendar&quot;
+    ]
+
+    static func classifyUtilitySubtype(_ signals: UtilityContentSignals) -&gt; UtilitySubtype {
+        // 规则 1：场景分类直接高置信度命中文档/票据/图表类标签
+        if signals.documentSceneConfidence &gt;= 0.30 {
+            return .documentOrChart
+        }
+        // 规则 2：检测到占画面 &gt;=38% 的高置信度文档矩形，且辅以弱场景信号或至少 16 个字符
+        if signals.documentConfidence &gt;= 0.72,
+           signals.documentAreaRatio &gt;= 0.38,
+           signals.documentSceneConfidence &gt;= 0.12 || signals.recognizedCharCount &gt;= 16 {
+            return .documentOrChart
+        }
+        // 规则 3：多行密集文本（&gt;=3 行且 &gt;=24 字配弱场景，或 &gt;=6 行且 &gt;=60 字纯文本强判定）
+        if signals.recognizedLineCount &gt;= 3,
+           signals.recognizedCharCount &gt;= 24,
+           signals.documentSceneConfidence &gt;= 0.12
+               || (signals.recognizedLineCount &gt;= 6 &amp;&amp; signals.recognizedCharCount &gt;= 60) {
+            return .documentOrChart
+        }
+        return .recordPhoto
+    }
+
+    static func classifyLowQuality(
+        overallScore: Float,
+        isUtility: Bool,
+        utilitySubtype: UtilitySubtype? = nil,
+        blurThreshold: Float = -0.25
+    ) -&gt; LowQualityCategory? {
+        if isUtility {
+            switch utilitySubtype ?? .documentOrChart {
+            case .documentOrChart: return .utility      // 票据信息图
+            case .recordPhoto: return .recordPhoto      // 随手记录
+            }
+        }
+        if overallScore &lt; blurThreshold {
+            return .lowQuality                          // 模糊低质
+        }
+        return nil
+    }
+}
+```
+
+这套规则有两个工程细节需要留心：
+
+1. **OCR 字符计数过滤**：逐条遍历 `RecognizedTextObservation` 时，只统计 `top.confidence &gt;= 0.35` 的候选并剔除所有空白标量（`!$0.properties.isWhitespace`），避免噪点背景里的低置信乱码把空白画面误判成文字页。
+2. **明确优先级顺序**：`isUtility` 先于 `blurThreshold`（`-0.25`）判定。原因是拍歪的发票或光线偏暗的文档有时 `overallScore` 也会跌破 `-0.25`，先走工具图分支可以确保它们留在「票据信息图」里，不与普通失焦糊片混在一起。
+
+### 3.2 单 `ImageRequestHandler` 融合与模拟器 Espresso 降级
+
+Vision 的 `ImageRequestHandler.perform(...)` 支持在同一次图像解码和像素缓冲上并行调度多个请求，相比创建三个独立 handler 可以省去重复的色彩空间转换与内存拷贝。但我们在跑 CI 模拟器测试时踩到一个隐蔽问题：**当 `ClassifyImageRequest` 在模拟器因缺少 Espresso 上下文抛出异常时，整个多请求 tuple `perform(...)` 会整组失败，连带丢掉本可正常产出的文档分割与 OCR 结果。**
+
+解决办法是在 `catch` 分支内按单请求粒度逐个兜底；只有三者全部无有效结果时，才记录日志并保守归入 `.recordPhoto`（宁可放进温和的「随手记录」，也不误标成强清理态的票据）：
+
+```swift
+// PhotoCleaner/Services/LowQualityPhotoScanner.swift
+@concurrent
+static func evaluateUtilitySubtype(
+    on cgImage: CGImage,
+    orientation: CGImagePropertyOrientation = .up
+) async -&gt; UtilitySubtype {
+    let handler = ImageRequestHandler(cgImage, orientation: orientation)
+    var ocrRequest = RecognizeTextRequest()
+    ocrRequest.recognitionLevel = .accurate
+    ocrRequest.automaticallyDetectsLanguage = true
+
+    let docObservation: DetectedDocumentObservation?
+    let textObservations: [RecognizedTextObservation]
+    let sceneObservations: [ClassificationObservation]
+
+    do {
+        (docObservation, textObservations, sceneObservations) = try await handler.perform(
+            DetectDocumentSegmentationRequest(),
+            ocrRequest,
+            ClassifyImageRequest()
+        )
+    } catch {
+        // 模拟器缺少 ClassifyImageRequest 的 Espresso 上下文时，降级为逐请求执行
+        docObservation = try? await handler.perform(DetectDocumentSegmentationRequest())
+        textObservations = (try? await handler.perform(ocrRequest)) ?? []
+        sceneObservations = (try? await handler.perform(ClassifyImageRequest())) ?? []
+        if textObservations.isEmpty &amp;&amp; docObservation == nil &amp;&amp; sceneObservations.isEmpty {
+            return .recordPhoto
+        }
+    }
+
+    // 汇总文档面积、有效文本行列数与文档场景最高置信度，交由 classifyUtilitySubtype 判定
+    // ...
+}
+```
+
+下表对比了直接映射 `isUtility` 与两阶段三信号复检在工程落地中的差异：
+
+| 对比维度 | 单阶段 `isUtility` 直出 | 两阶段三信号复检（当前方案） |
+| :--- | :--- | :--- |
+| **全库计算开销** | 全量 `360×360` 单次美学推理 | 非工具图零额外开销；仅 `isUtility == true` 子集补跑 `640×640` 三信号 |
+| **生活备忘照误标** | 车位、仪表、桌面记录全部混入信息图 | 自动分离至「随手记录」，不再污染票据/文档清理列表 |
+| **阈值可解释与可测性** | 黑盒布尔值，无法按产品反馈微调 | 5 个结构化信号 + 纯函数规则，可在模拟器零依赖跑全边界单测 |
+| **单请求容错能力** | 单点失败即无结果 | 组合请求抛错时自动退化为逐请求兜底，保留有效 OCR 与文档边界信号 |
+
+---
+
+## 4. 核心实施二：连拍与相似选优中的多请求融合打分
+
+美学评分的价值不止于「找废片」。在相册清理工具里，另一个高频场景是**连拍与相似照片组的最佳原图自动挑选**。如果只把 `CalculateImageAestheticsScoresRequest` 当成黑盒排序依据，在人物连拍里经常会选错；而把特征提取、美学评分与人脸质量拆成三次独立解码，又会成倍放大端侧解码和推理开销。
+
+### 4.1 单 `ImageRequestHandler` 按需融合三类请求
+
+对相似组里的每一张候选图（解码尺寸 `512×512`，`.aspectFit`），我们用三个布尔位 `(needsFeaturePrint, needsQualityScore, needsFaceQuality)` 描述当前缺失的信号，在同一个 `ImageRequestHandler` 上精确组合需要执行的请求，共享同一份已解码像素缓冲，同时避免重复推理已经算过的分数：
+
+```swift
+// PhotoCleaner/Services/SimilarPhotoScanner.swift
+let handler = ImageRequestHandler(analysisImage.cgImage, orientation: analysisImage.orientation)
+var featureRequest = GenerateImageFeaturePrintRequest()
+if work.isScreenshot {
+    // 截图长宽比差异大，避免默认居中裁切丢掉顶部状态栏与底部差异
+    featureRequest.cropAndScaleAction = .scaleToFit
+}
+
+switch (work.needsFeaturePrint, work.needsQualityScore, work.needsFaceQuality) {
+case (true, true, true):
+    let (fp, aesthetics, faces) = try await handler.perform(
+        featureRequest,
+        CalculateImageAestheticsScoresRequest(),
+        DetectFaceCaptureQualityRequest()
+    )
+    return ItemAnalysisOutput(
+        itemID: work.item.id,
+        featurePrint: fp,
+        newlyComputedQuality: CachedQualityScore(
+            overallScore: aesthetics.overallScore,
+            isUtility: aesthetics.isUtility
+        ),
+        newlyComputedFace: summarizeFaceObservations(faces)
+    )
+case (true, true, false):
+    let (fp, aesthetics) = try await handler.perform(
+        featureRequest,
+        CalculateImageAestheticsScoresRequest()
+    )
+    // ... 其余 6 种缺失组合按相同方式只执行未命中请求
+}
+```
+
+### 4.2 美学分、人脸捕获质量与用户意图的综合排序
+
+单纯按 `overallScore` 选连拍最佳图有一个常见缺陷：人物合影里，背景构图工整但主角闭眼的照片，`overallScore` 仍可能略高。因此我们引入 `DetectFaceCaptureQualityRequest`，过滤掉面积占比 `&lt; 0.005` 的远处路人小脸，按人脸包围盒面积加权汇总整张图的人脸捕获质量：
+
+```swift
+// PhotoCleaner/Services/SimilarPhotoScanner.swift
+static func summarizeFaceObservations(_ observations: [FaceObservation]) -&gt; CachedFaceQuality {
+    var weightedSum = 0.0
+    var areaSum = 0.0
+    var validCount = 0
+
+    for obs in observations {
+        guard let quality = obs.captureQuality?.score else { continue }
+        let area = Double(obs.boundingBox.width * obs.boundingBox.height)
+        guard area &gt;= 0.005 else { continue }
+        weightedSum += Double(quality) * area
+        areaSum += area
+        validCount += 1
+    }
+
+    guard validCount &gt; 0, areaSum &gt; 0 else {
+        return CachedFaceQuality(faceQuality: nil, faceCount: 0)
+    }
+    return CachedFaceQuality(faceQuality: Float(weightedSum / areaSum), faceCount: validCount)
+}
+```
+
+在基础综合分计算中，先将美学分与用户意图信号线性叠加（收藏 `+1.0`、系统连拍精选 `+0.35`、分辨率奖励最高 `+0.15`、工具图惩罚 `-0.5`）：
+
+```swift
+// PhotoCleaner/Services/SimilarPhotoClustering.swift
+static func computeCompositeScore(
+    for item: PhotoItem,
+    overallScore: Float,
+    isUtility: Bool
+) -&gt; Double {
+    var score = Double(overallScore)
+    if isUtility { score -= 0.5 }
+    if item.isFavorite { score += 1.0 }
+    if item.isBurstFavorite { score += 0.35 }
+    let megapixels = Double(item.pixelWidth * item.pixelHeight) / 1_000_000.0
+    score += min(0.15, max(0, megapixels * 0.005))
+    return score
+}
+```
+
+进入组内排序时，如果当前分组包含人像（`groupHasFaces == true`），检出有效人脸的张次追加 `base + 0.65 * faceQuality`，而同一组里人物侧脸或丢脸的张次则施加 `base - 0.25` 惩罚，把闭眼、转身与背景虚焦的连拍废片直接压到后面。
+
+---
+
+## 5. 核心实施三：Swift 6 并发隔离与端侧推理保护
+
+在启用 `SWIFT_DEFAULT_ACTOR_ISOLATION = MainActor` 与 `SWIFT_APPROACHABLE_CONCURRENCY = YES`（`NonisolatedNonsendingByDefault`）的 Swift 6 工程里，单纯把方法写成 `nonisolated async` 仍会留在调用方（`@MainActor`）执行。所有 Vision 推理与批量扫描入口必须显式叠加 `nonisolated` 与 `@concurrent`，确保解码和 Neural Engine 调用真正卸载到协作线程池。
+
+连续扫描数千张照片时，机身过热降频和解码内存峰值往往比单张推理延迟更容易引发线上问题。主循环围绕并发、内存与图片预热做了三项约束：
+
+1. **受控并发 + 动态热控策略（`ScanThermalPolicy`）**：不把 60 张图一股脑塞进 `TaskGroup`，而是按批次启动时的热状态确定初始并发上限，并在每张完成后实时重读 `ProcessInfo.processInfo.thermalState` 与低电量模式动态插入节流间隔：
+   - `.nominal`（常规）：启动并发 `2`，无项间间隔；
+   - `.nominal` + 低电量模式，或 `.fair`：启动并发降为 `1`，项间休眠 `40ms`；
+   - `.serious`：启动并发 `1`，项间休眠 `250ms`，并向 UI 发送 `.thermalThrottled(true)` 提示；
+   - `.critical`：立即 `group.cancelAll()` 暂停扫描并发送 `.pausedForSystemPressure(reason: .thermalCritical)`。
+2. **内存警告熔断**：`ScanMemoryPressureMonitor` 通过 `OSAllocatedUnfairLock` 观察 `UIApplication.didReceiveMemoryWarningNotification`，一旦触发立即取消剩余任务并通知 UI 暂停，避免后台解码峰值引发 Jetsam 强杀。
+3. **`PHCachingImageManager` 预热与及时回收**：批次开始前一次性按 `360×360` 预热整批 `PHAsset`，`defer` 中立即调用 `stopAnalysisCaching` 释放缓存页。
+
+```swift
+// PhotoCleaner/Services/LowQualityPhotoScanner.swift
+await withTaskGroup(of: LowQualityEvalResult.self) { group in
+    var nextIndex = 0
+
+    func enqueueNext(policy: ScanThermalPolicy) {
+        guard nextIndex &lt; uncachedBatch.count &amp;&amp; !Task.isCancelled else { return }
+        let entry = uncachedBatch[nextIndex]
+        nextIndex += 1
+        let assetBox = assetMap[entry.item.id]
+        let delay = policy.interItemDelay
+        group.addTask {
+            if delay &gt; .zero { try? await Task.sleep(for: delay) }
+            return await evaluateQuality(
+                entry.item,
+                existingScore: entry.existingScore,
+                assetBox: assetBox,
+                imageLoader: imageLoader,
+                targetSize: analysisSize,
+                detailSize: detailSize
+            )
+        }
+    }
+
+    for _ in 0..&lt;min(max(1, initialPolicy.maxConcurrency), uncachedBatch.count) {
+        enqueueNext(policy: initialPolicy)
+    }
+
+    for await result in group {
+        processed += 1
+        if let candidate = result.candidate { continuation.yield(.candidate(candidate)) }
+        continuation.yield(.progress(processed: processed, total: total))
+
+        if memoryMonitor.isTriggered {
+            pausedReason = .memoryPressure
+            group.cancelAll()
+            break
+        }
+
+        let livePolicy = ScanThermalPolicy.evaluate()
+        if livePolicy.shouldPauseForHeat {
+            pausedReason = .thermalCritical
+            group.cancelAll()
+            break
+        }
+        enqueueNext(policy: livePolicy)
+    }
+}
+```
+
+---
+
+## 6. 测试分工与架构取舍
+
+### 真机与模拟器的双层验证策略
+
+由于 `CalculateImageAestheticsScoresRequest` 在模拟器不可用，测试必须拆成两层：
+
+- **模拟器快速单测（CI 每次必跑）**：
+  1. 针对 `classifyUtilitySubtype`、`classifyLowQuality` 与 `computeCompositeScore` 构造纯结构化输入矩阵，锁定招牌街景、高占比无字相框、纯文本长截图、标准发票以及人像连拍排序的边界判定结果；
+  2. 通过 CoreGraphics 离线绘制合成的文档小票图与纯渐变风景图，直接验证 `evaluateUtilitySubtype(on:)` 的真实 OCR + 文档分割链路及 Espresso 降级逻辑。
+- **真机实测（版本发布前验证）**：在物理 iPhone 上跑 `make test-device` 验证完整 Neural Engine 美学评分、多请求融合与热控扫描。
+
+### 适用边界与 Trade-offs
+
+这套「Vision 美学初筛 + 三信号规则复检」方案的核心取舍，是**用少数极端无文字图形场景的召回上限，换取零额外模型体积与完全可解释的规则体系**：不需要在 App 包内塞入几十 MB 的自训练分类权重，阈值可根据真实用户反馈直接微调并通过单测回归锁死。已知盲区在于无文字的纯图形信息图（例如纯图标流程海报、无文字二维码局部图）和极度模糊导致 OCR 字符数跌破门限的票据。如果你的产品要求识别十余种细粒度单据（火车票、登机牌、医疗发票）并抽取结构化字段，应在 Stage 1 之后挂接专用文档模型；对于面向普通用户的全离线相册整理工具，这套纯原生 Vision 方案在包体积、隐私和电量上已经够用，没有必要为最后几个百分点引入数十 MB 的自定义权重。
+
+---
+
+## FAQ
+
+### 为什么不能把 `CalculateImageAestheticsScoresRequest` 的 `isUtility` 直接映射成「票据或截图」？
+
+Apple 对 `isUtility` 的定义是「技术画质过关，但缺乏分享或纪念价值的工具性照片」。除了发票、合同和截图，模型还会把停车位编号、水电表、白板随拍、快递单乃至桌面备忘照统一判为 `true`。直接展示为「信息图」会让用户觉得大量生活记录照被误标，必须在 `isUtility == true` 后做二次内容验证，将其拆分为「票据信息图」与「随手记录」。
+
+### 为什么采用 `360×360` 初筛 + `640×640` 复检的两阶段分辨率，而不是全库直接跑 `640×640`？
+
+美学评分模型关注构图、曝光与全局模糊度，在 `360×360` 缩略图上就能稳定产出 `overallScore` 与 `isUtility`，解码内存与 ANE 吞吐开销远低于高分辨率原图。但文档边界分割与小字号 OCR 对清晰度敏感，`360×360` 下票据文字容易丢行。把 `640×640` 解码与三模型复检严格收敛到 `isUtility == true` 的子集，可以兼顾全库扫描速度与文档分类准确率。
+
+### 为什么 `CalculateImageAestheticsScoresRequest` 和 `ClassifyImageRequest` 在 iOS 模拟器上会失败？
+
+`CalculateImageAestheticsScoresRequest` 依赖真机 Neural Engine 上的端侧模型权重，iOS 模拟器直接抛出异常；`ClassifyImageRequest` 在部分模拟器运行时环境中也会因缺少 Espresso 上下文而失败。工程上既要在单测里将纯规则判定（`classifyUtilitySubtype`）与 Vision 推理完全解耦，又要在组合调用 `handler.perform(...)` 失败时退化为逐请求尝试，防止单个请求异常拖垮整张图的 OCR 和文档检测。
+
+### 在连拍和相似照片选优中，为什么不能只按 `overallScore` 排序？
+
+`CalculateImageAestheticsScoresRequest` 评估的是整幅画面的构图、曝光与清晰度，在人物合影里，背景构图工整但主角闭眼或侧脸的照片仍可能拿到较高的 `overallScore`。在相似分组内融合 `DetectFaceCaptureQualityRequest`，按人脸包围盒面积加权汇总清晰与睁眼质量（忽略面积占比小于 `0.005` 的远处路人），再叠加上收藏与连拍精选等用户意图信号，选出的保留原图更符合直觉。</template><header class="screen-line-bottom px-4 sm:px-10 lg:px-12 py-9 sm:py-12 bg-dot-grid"><div class="flex flex-wrap items-center gap-2.5 font-mono text-xs text-zinc-500 dark:text-zinc-400 mb-3.5 tabular-nums"><time datetime="2026-12-29T00:00:00.000Z">发布于 2026.12.29</time><span>·</span><span>9 分钟阅读</span></div><h1 class="text-2xl sm:text-3xl lg:text-[2.15rem] font-bold tracking-tight text-zinc-950 dark:text-zinc-50 leading-[1.28] max-w-5xl text-balance">iOS 18 Vision 美学评分实战：为什么不能直接信任 isUtility，以及两阶段端侧分类架构</h1><p class="mt-4 text-[15px] sm:text-base text-zinc-600 dark:text-zinc-400 max-w-4xl leading-[1.7] text-pretty">结合 PhotoCleaner 离线相册质检的真实工程实现，解析 Apple Vision 的 CalculateImageAestheticsScoresRequest 评分语义与 isUtility 误报根因，给出两阶段三信号复检、人像场景多请求融合打分以及 Swift 6 端侧推理热控并发防线的完整落地代码。</p><div class="mt-5 flex flex-wrap items-center gap-2"><span class="font-mono text-xs px-2.5 py-0.5 rounded-full border border-edge bg-white dark:bg-zinc-950 text-zinc-600 dark:text-zinc-300">#Vision</span><span class="font-mono text-xs px-2.5 py-0.5 rounded-full border border-edge bg-white dark:bg-zinc-950 text-zinc-600 dark:text-zinc-300">#iOS</span><span class="font-mono text-xs px-2.5 py-0.5 rounded-full border border-edge bg-white dark:bg-zinc-950 text-zinc-600 dark:text-zinc-300">#Swift 6</span><span class="font-mono text-xs px-2.5 py-0.5 rounded-full border border-edge bg-white dark:bg-zinc-950 text-zinc-600 dark:text-zinc-300">#On-Device ML</span><span class="font-mono text-xs px-2.5 py-0.5 rounded-full border border-edge bg-white dark:bg-zinc-950 text-zinc-600 dark:text-zinc-300">#PhotoKit</span></div></header><div class="screen-line-bottom grid grid-cols-1 lg:grid-cols-[minmax(0,1fr)_300px] xl:grid-cols-[minmax(0,1fr)_340px] divide-y lg:divide-y-0 lg:divide-x divide-edge"><!-- Left Column: Illustrated Essay Content --><div class="px-4 sm:px-10 lg:px-14 py-8 sm:py-10 min-w-0"><!-- Mobile Collapsible TOC --><details data-mobile-toc class="lg:hidden mb-6 rounded-lg border border-edge bg-zinc-50/70 dark:bg-zinc-900/40 overflow-hidden group"><summary class="px-4 py-2.5 cursor-pointer list-none flex items-center justify-between font-mono text-[13px] font-medium text-zinc-700 dark:text-zinc-200"><span class="flex items-center gap-2"><span class="w-1.5 h-1.5 rounded-full bg-espresso-500"></span>文章目录 (18)</span><span class="text-zinc-500 dark:text-zinc-400 transition-transform group-open:rotate-180">▾</span></summary><nav class="px-4 pb-3 pt-1.5 border-t border-edge space-y-1 text-[13px] max-h-[55vh] overflow-y-auto"><a href="#核心结论tldr" class="block py-1 text-zinc-600 dark:text-zinc-300 hover:text-espresso-500 font-medium">核心结论（TL;DR）</a><a href="#1-端侧相册质检的真实约束与-isutility-语义偏差" class="block py-1 text-zinc-600 dark:text-zinc-300 hover:text-espresso-500 font-medium">1. 端侧相册质检的真实约束与 isUtility 语义偏差</a><a href="#2-整体方案两阶段非对称分级流水线" class="block py-1 text-zinc-600 dark:text-zinc-300 hover:text-espresso-500 font-medium">2. 整体方案：两阶段非对称分级流水线</a><a href="#3-核心实施一三信号融合与确定性规则拆分" class="block py-1 text-zinc-600 dark:text-zinc-300 hover:text-espresso-500 font-medium">3. 核心实施一：三信号融合与确定性规则拆分</a><a href="#31-为什么单个信号都不可靠" class="block py-1 text-zinc-600 dark:text-zinc-300 hover:text-espresso-500 pl-4 text-xs text-zinc-500 dark:text-zinc-400">3.1 为什么单个信号都不可靠</a><a href="#32-单-imagerequesthandler-融合与模拟器-espresso-降级" class="block py-1 text-zinc-600 dark:text-zinc-300 hover:text-espresso-500 pl-4 text-xs text-zinc-500 dark:text-zinc-400">3.2 单 ImageRequestHandler 融合与模拟器 Espresso 降级</a><a href="#4-核心实施二连拍与相似选优中的多请求融合打分" class="block py-1 text-zinc-600 dark:text-zinc-300 hover:text-espresso-500 font-medium">4. 核心实施二：连拍与相似选优中的多请求融合打分</a><a href="#41-单-imagerequesthandler-按需融合三类请求" class="block py-1 text-zinc-600 dark:text-zinc-300 hover:text-espresso-500 pl-4 text-xs text-zinc-500 dark:text-zinc-400">4.1 单 ImageRequestHandler 按需融合三类请求</a><a href="#42-美学分人脸捕获质量与用户意图的综合排序" class="block py-1 text-zinc-600 dark:text-zinc-300 hover:text-espresso-500 pl-4 text-xs text-zinc-500 dark:text-zinc-400">4.2 美学分、人脸捕获质量与用户意图的综合排序</a><a href="#5-核心实施三swift-6-并发隔离与端侧推理保护" class="block py-1 text-zinc-600 dark:text-zinc-300 hover:text-espresso-500 font-medium">5. 核心实施三：Swift 6 并发隔离与端侧推理保护</a><a href="#6-测试分工与架构取舍" class="block py-1 text-zinc-600 dark:text-zinc-300 hover:text-espresso-500 font-medium">6. 测试分工与架构取舍</a><a href="#真机与模拟器的双层验证策略" class="block py-1 text-zinc-600 dark:text-zinc-300 hover:text-espresso-500 pl-4 text-xs text-zinc-500 dark:text-zinc-400">真机与模拟器的双层验证策略</a><a href="#适用边界与-trade-offs" class="block py-1 text-zinc-600 dark:text-zinc-300 hover:text-espresso-500 pl-4 text-xs text-zinc-500 dark:text-zinc-400">适用边界与 Trade-offs</a><a href="#faq" class="block py-1 text-zinc-600 dark:text-zinc-300 hover:text-espresso-500 font-medium">FAQ</a><a href="#为什么不能把-calculateimageaestheticsscoresrequest-的-isutility-直接映射成票据或截图" class="block py-1 text-zinc-600 dark:text-zinc-300 hover:text-espresso-500 pl-4 text-xs text-zinc-500 dark:text-zinc-400">为什么不能把 CalculateImageAestheticsScoresRequest 的 isUtility 直接映射成「票据或截图」？</a><a href="#为什么采用-360360-初筛--640640-复检的两阶段分辨率而不是全库直接跑-640640" class="block py-1 text-zinc-600 dark:text-zinc-300 hover:text-espresso-500 pl-4 text-xs text-zinc-500 dark:text-zinc-400">为什么采用 360×360 初筛 + 640×640 复检的两阶段分辨率，而不是全库直接跑 640×640？</a><a href="#为什么-calculateimageaestheticsscoresrequest-和-classifyimagerequest-在-ios-模拟器上会失败" class="block py-1 text-zinc-600 dark:text-zinc-300 hover:text-espresso-500 pl-4 text-xs text-zinc-500 dark:text-zinc-400">为什么 CalculateImageAestheticsScoresRequest 和 ClassifyImageRequest 在 iOS 模拟器上会失败？</a><a href="#在连拍和相似照片选优中为什么不能只按-overallscore-排序" class="block py-1 text-zinc-600 dark:text-zinc-300 hover:text-espresso-500 pl-4 text-xs text-zinc-500 dark:text-zinc-400">在连拍和相似照片选优中，为什么不能只按 overallScore 排序？</a></nav></details><script type="module">function e(){document.querySelectorAll(`[data-mobile-toc]`).forEach(e=>{e.dataset.bound!==`true`&&(e.dataset.bound=`true`,e.querySelectorAll(`a`).forEach(t=>{t.addEventListener(`click`,()=>{e.open=!1})}))});let e=document.querySelector(`[data-toc-minimap]`);if(!e||e.dataset.bound===`true`)return;e.dataset.bound=`true`;let t=e.querySelector(`[data-toc-nav]`),n=Array.from(e.querySelectorAll(`[data-toc-link]`)),r=Array.from(e.querySelectorAll(`[data-toc-bar]`)),i=e.querySelector(`[data-toc-progress]`),a=n.map(e=>e.dataset.tocLink||``).filter(Boolean),o=a.map(e=>document.getElementById(e)).filter(e=>!!e),s=``;function c(e){if(e===s)return;s=e;let i=null;if(n.forEach(t=>{let n=t.dataset.tocLink===e;n&&(i=t),t.classList.toggle(`border-espresso-500`,n),t.classList.toggle(`text-zinc-950`,n),t.classList.toggle(`dark:text-zinc-50`,n),t.classList.toggle(`border-transparent`,!n),t.classList.toggle(`text-zinc-500`,!n),t.classList.toggle(`dark:text-zinc-400`,!n)}),t&&i){let e=i,n=t.scrollTop,r=n+t.clientHeight,a=e.offsetTop-t.offsetTop,o=a+e.offsetHeight;(a<n+12||o>r-12)&&t.scrollTo({top:Math.max(0,a-t.clientHeight*.35),behavior:`smooth`})}r.forEach(t=>{let n=t.querySelector(`span`);if(!n)return;let r=t.dataset.tocBar===e;n.classList.toggle(`bg-espresso-500`,r),n.classList.toggle(`h-[3.5px]`,r),n.classList.toggle(`bg-zinc-300`,!r),n.classList.toggle(`dark:bg-zinc-700`,!r)})}function l(){let e=document.querySelector(`[data-article-body]`);if(e&&i){let t=e.getBoundingClientRect(),n=Math.max(1,e.offsetHeight-window.innerHeight*.55),r=Math.min(n,Math.max(0,-t.top+120)),a=Math.round(r/n*100);i.textContent=`${a}%`}let t=a[0]||``;for(let e of o)if(e.getBoundingClientRect().top<=130)t=e.id;else break;t&&c(t)}window.addEventListener(`scroll`,l,{passive:!0}),l()}e(),document.addEventListener(`astro:page-load`,e);</script><!-- Cover Architectural Figure with Lightbox (optional) --><!-- Rendered Markdown Body --><article data-article-body class="espresso-prose max-w-none"><blockquote>
+<p><strong>适用前提</strong>：iOS 18.2+、Swift 6.0 严格并发模式（<code>SWIFT_DEFAULT_ACTOR_ISOLATION = MainActor</code>、<code>SWIFT_APPROACHABLE_CONCURRENCY = YES</code>）、100% 离线端侧执行<br>
+<strong>参考工程</strong>：<code>PhotoCleaner</code>（轻拾）的本地相册质检与相似选优管线（<code>LowQualityPhotoScanner.swift</code>、<code>SimilarPhotoScanner.swift</code>、<code>SimilarPhotoClustering.swift</code>）<br>
+<strong>不覆盖范围</strong>：本文不讨论云端 VLM 多模态打分，也不涉及自训练 Core ML 美学回归模型。</p>
+</blockquote>
+<h2 id="核心结论tldr">核心结论（TL;DR）</h2>
+<p>在 iOS 18 离线相册质检中，直接使用 Vision 的 <code>CalculateImageAestheticsScoresRequest</code> 会踩到一个典型的语义坑：<code>isUtility == true</code> 覆盖的是「画质尚可但缺乏纪念价值的工具照」，而不是狭义的「票据/截图」，直接展示给用户会把大量车位、仪表等备忘照误标成信息图。在 <code>PhotoCleaner</code> 中，我们采用<strong>两阶段非对称分类架构</strong>：全量图片先在 <code>360×360</code> 下完成美学初筛（<code>overallScore &#x3C; -0.25</code> 归入模糊低质），仅对 <code>isUtility == true</code> 的子集升采样至 <code>640×640</code>，用单次 <code>ImageRequestHandler</code> 融合文档分割、OCR 与场景分类，通过 <code>UtilityContentSignals</code> 确定性拆分为「票据信息图」与「随手记录」。在连拍与相似选优中，同一套美学评分进一步与 <code>GenerateImageFeaturePrintRequest</code>、<code>DetectFaceCaptureQualityRequest</code> 在单次解码缓冲上融合，再配合基于 <code>ProcessInfo.ThermalState</code> 与内存警告的并发限流，在零云端传输与零额外模型体积下稳定支撑数万张本地照片的离线评估。</p>
+<hr>
+<h2 id="1-端侧相册质检的真实约束与-isutility-语义偏差">1. 端侧相册质检的真实约束与 <code>isUtility</code> 语义偏差</h2>
+<p>iOS 18（WWDC24）重写了 Vision 的 Swift 原生接口：去掉 <code>VN</code> 前缀、全面转向 <code>async/await</code> 与 <code>Sendable</code> 值类型，并新增了 <code>CalculateImageAestheticsScoresRequest</code>。最简调用只有两行代码：</p>
+<pre class="astro-code astro-code-themes github-light-default github-dark-default" style="background-color:#ffffff;--shiki-dark-bg:#0d1117;color:#1f2328;--shiki-dark:#e6edf3; overflow-x: auto;" tabindex="0" data-language="swift"><code><span class="line"><span style="color:#CF222E;--shiki-dark:#FF7B72">let</span><span style="color:#1F2328;--shiki-dark:#E6EDF3"> handler </span><span style="color:#CF222E;--shiki-dark:#FF7B72">=</span><span style="color:#0550AE;--shiki-dark:#79C0FF"> ImageRequestHandler</span><span style="color:#1F2328;--shiki-dark:#E6EDF3">(cgImage, </span><span style="color:#0550AE;--shiki-dark:#79C0FF">orientation</span><span style="color:#1F2328;--shiki-dark:#E6EDF3">: orientation)</span></span>
+<span class="line"><span style="color:#CF222E;--shiki-dark:#FF7B72">let</span><span style="color:#1F2328;--shiki-dark:#E6EDF3"> aesthetics </span><span style="color:#CF222E;--shiki-dark:#FF7B72">=</span><span style="color:#CF222E;--shiki-dark:#FF7B72"> try</span><span style="color:#CF222E;--shiki-dark:#FF7B72"> await</span><span style="color:#1F2328;--shiki-dark:#E6EDF3"> handler.</span><span style="color:#0550AE;--shiki-dark:#79C0FF">perform</span><span style="color:#1F2328;--shiki-dark:#E6EDF3">(</span><span style="color:#0550AE;--shiki-dark:#79C0FF">CalculateImageAestheticsScoresRequest</span><span style="color:#1F2328;--shiki-dark:#E6EDF3">())</span></span>
+<span class="line"><span style="color:#6E7781;--shiki-dark:#8B949E">// aesthetics.overallScore: Float (-1.0 ... 1.0)</span></span>
+<span class="line"><span style="color:#6E7781;--shiki-dark:#8B949E">// aesthetics.isUtility: Bool</span></span></code></pre>
+<p>模型在 Apple Neural Engine 上本地评估模糊度、曝光、构图、色彩与主体吸引力，输出两个字段：</p>
+<ul>
+<li><code>overallScore</code>：区间 <code>[-1.0, 1.0]</code>，数值越低代表失焦、运动模糊或严重欠曝/过曝；经验上 <code>&#x3C; -0.5</code> 为明显废片，<code>-0.5 ... -0.25</code> 为偏弱画面，<code>> 0.5</code> 为具备高观赏度的纪念照。</li>
+<li><code>isUtility</code>：布尔值，表示该图是否属于「工具性图像（Utility Image）」。</li>
+</ul>
+<p>问题恰恰出在第二个字段。不少开发者看到文档示例写着「receipts, screenshots, documents」，就直接把 <code>isUtility == true</code> 映射到 UI 上的「票据 / 信息图」分类。我们在真机相册实测后发现，模型对 <code>isUtility</code> 的真实边界宽得多：<strong>只要画面本身清晰，但模型判断它不适合分享或放进回忆精选，就会把 <code>isUtility</code> 标为 <code>true</code></strong>。</p>
+<p>实际落入该桶的照片混杂着两类截然不同的资产：</p>
+<ol>
+<li><strong>强清理意图的票据与文档</strong>：小票、电子发票、合同翻拍、PPT 拍屏、二维码海报、快递面单。</li>
+<li><strong>弱清理意图的日常随手记录</strong>：停车场车位柱、水电燃气表读数、路由器背面密码、商品货架比价、维修前的设备接线照。</li>
+</ol>
+<p>把这两类照片统称为「票据信息图」，用户点开列表看到满屏车位和接线照，很快就会对整个扫描结果失去信任。</p>
+<hr>
+<h2 id="2-整体方案两阶段非对称分级流水线">2. 整体方案：两阶段非对称分级流水线</h2>
+<p>治理误报有两种极端做法：全库每张图都跑文档分割 + OCR + 场景分类（吞吐太慢、发热明显），或者继续单靠 <code>isUtility</code> 一刀切（误报率不可接受）。工程上可以把 <code>CalculateImageAestheticsScoresRequest</code> 当作 Stage 1 高召回漏斗，只对命中的少量 <code>isUtility == true</code> 图片触发高分辨率 Stage 2 复检。</p>
+<pre class="astro-code astro-code-themes github-light-default github-dark-default" style="background-color:#ffffff;--shiki-dark-bg:#0d1117;color:#1f2328;--shiki-dark:#e6edf3; overflow-x: auto;" tabindex="0" data-language="text"><code><span class="line"><span>PHAsset 批次（60 张 / 批，PHCachingImageManager 预热 360×360）</span></span>
+<span class="line"><span>  │</span></span>
+<span class="line"><span>  ▼</span></span>
+<span class="line"><span>[Stage 1 · 360×360 缩略图]</span></span>
+<span class="line"><span>  └─ CalculateImageAestheticsScoresRequest</span></span>
+<span class="line"><span>       ├─ isUtility == false &#x26;&#x26; overallScore &#x3C; -0.25  ──▶ 模糊低质 (.lowQuality)</span></span>
+<span class="line"><span>       ├─ isUtility == false &#x26;&#x26; overallScore >= -0.25 ──▶ 正常照片（跳过）</span></span>
+<span class="line"><span>       └─ isUtility == true</span></span>
+<span class="line"><span>            │</span></span>
+<span class="line"><span>            ▼</span></span>
+<span class="line"><span>       [Stage 2 · 640×640 清晰本地图]</span></span>
+<span class="line"><span>         └─ 单次 ImageRequestHandler 融合三信号：</span></span>
+<span class="line"><span>              1. DetectDocumentSegmentationRequest（文档矩形置信度 &#x26; 面积占比）</span></span>
+<span class="line"><span>              2. RecognizeTextRequest (.accurate，有效行数 &#x26; 非空白字符数)</span></span>
+<span class="line"><span>              3. ClassifyImageRequest（20 类文档/图表场景最高置信度）</span></span>
+<span class="line"><span>                   │</span></span>
+<span class="line"><span>                   ▼</span></span>
+<span class="line"><span>            UtilityContentSignals 纯函数规则判定</span></span>
+<span class="line"><span>              ├─ .documentOrChart ──▶ 票据信息图 (.utility)</span></span>
+<span class="line"><span>              └─ .recordPhoto     ──▶ 随手记录   (.recordPhoto)</span></span></code></pre>
+<p>下表对比了流水线中四类 Vision 请求的职责边界与运行前提：</p>
+<table>
+<thead>
+<tr>
+<th align="left">Vision 请求</th>
+<th align="left">负责信号</th>
+<th align="left">输入尺寸</th>
+<th align="left">所属阶段</th>
+<th align="left">模拟器支持</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td align="left"><code>CalculateImageAestheticsScoresRequest</code></td>
+<td align="left">全局美学分 <code>overallScore</code> 与工具图标记 <code>isUtility</code></td>
+<td align="left"><code>360×360</code></td>
+<td align="left">Stage 1（全量）</td>
+<td align="left">不支持（需真机）</td>
+</tr>
+<tr>
+<td align="left"><code>DetectDocumentSegmentationRequest</code></td>
+<td align="left">矩形文档主体置信度与面积占比</td>
+<td align="left"><code>640×640</code></td>
+<td align="left">Stage 2（按需）</td>
+<td align="left">支持</td>
+</tr>
+<tr>
+<td align="left"><code>RecognizeTextRequest</code></td>
+<td align="left">有效文字行数与非空白字符总数（自动语种）</td>
+<td align="left"><code>640×640</code></td>
+<td align="left">Stage 2（按需）</td>
+<td align="left">支持</td>
+</tr>
+<tr>
+<td align="left"><code>ClassifyImageRequest</code></td>
+<td align="left">20 类文档/票据场景标签最高置信度</td>
+<td align="left"><code>640×640</code></td>
+<td align="left">Stage 2（按需）</td>
+<td align="left">部分环境缺 Espresso 易报错</td>
+</tr>
+</tbody>
+</table>
+<hr>
+<h2 id="3-核心实施一三信号融合与确定性规则拆分">3. 核心实施一：三信号融合与确定性规则拆分</h2>
+<h3 id="31-为什么单个信号都不可靠">3.1 为什么单个信号都不可靠</h3>
+<p>设计 Stage 2 时，我们逐一验证过单一信号的失效模式：</p>
+<ul>
+<li><strong>只靠文档分割</strong>：把电视屏幕、挂画、窗户甚至车位地面方框识别为高置信度矩形文档，单信号很容易误杀普通室内照。</li>
+<li><strong>只靠 OCR 文字量</strong>：街景招牌、店铺菜单、T 恤印花或路牌经常扫出 1～2 行零散文字，不能据此把外景随手拍判成票据。</li>
+<li><strong>只靠场景分类</strong>：部分白底纯文字长图或局部裁切的表格，<code>ClassifyImageRequest</code> 给出的 <code>document</code> / <code>receipt</code> 置信度偏低，容易漏检。</li>
+</ul>
+<p>因此我们把三个请求的输出收敛为一个纯值类型 <code>UtilityContentSignals</code>，再用明确的交叉门限做确定性判定。纯函数不依赖任何 Vision 对象，可以直接在普通单元测试里遍历全部边界组合。</p>
+<pre class="astro-code astro-code-themes github-light-default github-dark-default" style="background-color:#ffffff;--shiki-dark-bg:#0d1117;color:#1f2328;--shiki-dark:#e6edf3; overflow-x: auto;" tabindex="0" data-language="swift"><code><span class="line"><span style="color:#6E7781;--shiki-dark:#8B949E">// PhotoCleaner/Services/LowQualityPhotoScanner.swift</span></span>
+<span class="line"><span style="color:#CF222E;--shiki-dark:#FF7B72">nonisolated</span><span style="color:#CF222E;--shiki-dark:#FF7B72"> struct</span><span style="color:#953800;--shiki-dark:#FFA657"> UtilityContentSignals</span><span style="color:#1F2328;--shiki-dark:#E6EDF3">: </span><span style="color:#0550AE;--shiki-dark:#79C0FF">Equatable</span><span style="color:#1F2328;--shiki-dark:#E6EDF3">, </span><span style="color:#0550AE;--shiki-dark:#79C0FF">Sendable </span><span style="color:#1F2328;--shiki-dark:#E6EDF3">{</span></span>
+<span class="line"><span style="color:#CF222E;--shiki-dark:#FF7B72">    let</span><span style="color:#1F2328;--shiki-dark:#E6EDF3"> documentConfidence: </span><span style="color:#0550AE;--shiki-dark:#79C0FF">Float</span></span>
+<span class="line"><span style="color:#CF222E;--shiki-dark:#FF7B72">    let</span><span style="color:#1F2328;--shiki-dark:#E6EDF3"> documentAreaRatio: </span><span style="color:#0550AE;--shiki-dark:#79C0FF">Float</span></span>
+<span class="line"><span style="color:#CF222E;--shiki-dark:#FF7B72">    let</span><span style="color:#1F2328;--shiki-dark:#E6EDF3"> documentSceneConfidence: </span><span style="color:#0550AE;--shiki-dark:#79C0FF">Float</span></span>
+<span class="line"><span style="color:#CF222E;--shiki-dark:#FF7B72">    let</span><span style="color:#1F2328;--shiki-dark:#E6EDF3"> recognizedLineCount: </span><span style="color:#0550AE;--shiki-dark:#79C0FF">Int</span></span>
+<span class="line"><span style="color:#CF222E;--shiki-dark:#FF7B72">    let</span><span style="color:#1F2328;--shiki-dark:#E6EDF3"> recognizedCharCount: </span><span style="color:#0550AE;--shiki-dark:#79C0FF">Int</span></span>
+<span class="line"><span style="color:#1F2328;--shiki-dark:#E6EDF3">}</span></span>
+<span class="line"></span>
+<span class="line"><span style="color:#CF222E;--shiki-dark:#FF7B72">nonisolated</span><span style="color:#CF222E;--shiki-dark:#FF7B72"> enum</span><span style="color:#953800;--shiki-dark:#FFA657"> LowQualityPhotoScanner</span><span style="color:#1F2328;--shiki-dark:#E6EDF3"> {</span></span>
+<span class="line"><span style="color:#CF222E;--shiki-dark:#FF7B72">    private</span><span style="color:#CF222E;--shiki-dark:#FF7B72"> static</span><span style="color:#CF222E;--shiki-dark:#FF7B72"> let</span><span style="color:#1F2328;--shiki-dark:#E6EDF3"> documentSceneIdentifiers: </span><span style="color:#0550AE;--shiki-dark:#79C0FF">Set</span><span style="color:#1F2328;--shiki-dark:#E6EDF3">&#x3C;</span><span style="color:#0550AE;--shiki-dark:#79C0FF">String</span><span style="color:#1F2328;--shiki-dark:#E6EDF3">> </span><span style="color:#CF222E;--shiki-dark:#FF7B72">=</span><span style="color:#1F2328;--shiki-dark:#E6EDF3"> [</span></span>
+<span class="line"><span style="color:#0A3069;--shiki-dark:#A5D6FF">        "document"</span><span style="color:#1F2328;--shiki-dark:#E6EDF3">, </span><span style="color:#0A3069;--shiki-dark:#A5D6FF">"printed_page"</span><span style="color:#1F2328;--shiki-dark:#E6EDF3">, </span><span style="color:#0A3069;--shiki-dark:#A5D6FF">"receipt"</span><span style="color:#1F2328;--shiki-dark:#E6EDF3">, </span><span style="color:#0A3069;--shiki-dark:#A5D6FF">"chart"</span><span style="color:#1F2328;--shiki-dark:#E6EDF3">, </span><span style="color:#0A3069;--shiki-dark:#A5D6FF">"diagram"</span><span style="color:#1F2328;--shiki-dark:#E6EDF3">,</span></span>
+<span class="line"><span style="color:#0A3069;--shiki-dark:#A5D6FF">        "flipchart"</span><span style="color:#1F2328;--shiki-dark:#E6EDF3">, </span><span style="color:#0A3069;--shiki-dark:#A5D6FF">"screenshot"</span><span style="color:#1F2328;--shiki-dark:#E6EDF3">, </span><span style="color:#0A3069;--shiki-dark:#A5D6FF">"ticket"</span><span style="color:#1F2328;--shiki-dark:#E6EDF3">, </span><span style="color:#0A3069;--shiki-dark:#A5D6FF">"checkbook"</span><span style="color:#1F2328;--shiki-dark:#E6EDF3">, </span><span style="color:#0A3069;--shiki-dark:#A5D6FF">"credit_card"</span><span style="color:#1F2328;--shiki-dark:#E6EDF3">,</span></span>
+<span class="line"><span style="color:#0A3069;--shiki-dark:#A5D6FF">        "gift_card"</span><span style="color:#1F2328;--shiki-dark:#E6EDF3">, </span><span style="color:#0A3069;--shiki-dark:#A5D6FF">"sticky_note"</span><span style="color:#1F2328;--shiki-dark:#E6EDF3">, </span><span style="color:#0A3069;--shiki-dark:#A5D6FF">"newspaper"</span><span style="color:#1F2328;--shiki-dark:#E6EDF3">, </span><span style="color:#0A3069;--shiki-dark:#A5D6FF">"map"</span><span style="color:#1F2328;--shiki-dark:#E6EDF3">, </span><span style="color:#0A3069;--shiki-dark:#A5D6FF">"handwriting"</span><span style="color:#1F2328;--shiki-dark:#E6EDF3">,</span></span>
+<span class="line"><span style="color:#0A3069;--shiki-dark:#A5D6FF">        "passport"</span><span style="color:#1F2328;--shiki-dark:#E6EDF3">, </span><span style="color:#0A3069;--shiki-dark:#A5D6FF">"illustrations"</span><span style="color:#1F2328;--shiki-dark:#E6EDF3">, </span><span style="color:#0A3069;--shiki-dark:#A5D6FF">"whiteboard"</span><span style="color:#1F2328;--shiki-dark:#E6EDF3">, </span><span style="color:#0A3069;--shiki-dark:#A5D6FF">"chalkboard"</span><span style="color:#1F2328;--shiki-dark:#E6EDF3">, </span><span style="color:#0A3069;--shiki-dark:#A5D6FF">"calendar"</span></span>
+<span class="line"><span style="color:#1F2328;--shiki-dark:#E6EDF3">    ]</span></span>
+<span class="line"></span>
+<span class="line"><span style="color:#CF222E;--shiki-dark:#FF7B72">    static</span><span style="color:#CF222E;--shiki-dark:#FF7B72"> func</span><span style="color:#8250DF;--shiki-dark:#D2A8FF"> classifyUtilitySubtype</span><span style="color:#1F2328;--shiki-dark:#E6EDF3">(</span><span style="color:#8250DF;--shiki-dark:#D2A8FF">_</span><span style="color:#1F2328;--shiki-dark:#E6EDF3"> signals: UtilityContentSignals) </span><span style="color:#CF222E;--shiki-dark:#FF7B72">-></span><span style="color:#1F2328;--shiki-dark:#E6EDF3"> UtilitySubtype {</span></span>
+<span class="line"><span style="color:#6E7781;--shiki-dark:#8B949E">        // 规则 1：场景分类直接高置信度命中文档/票据/图表类标签</span></span>
+<span class="line"><span style="color:#CF222E;--shiki-dark:#FF7B72">        if</span><span style="color:#1F2328;--shiki-dark:#E6EDF3"> signals.documentSceneConfidence </span><span style="color:#CF222E;--shiki-dark:#FF7B72">>=</span><span style="color:#0550AE;--shiki-dark:#79C0FF"> 0.30</span><span style="color:#1F2328;--shiki-dark:#E6EDF3"> {</span></span>
+<span class="line"><span style="color:#CF222E;--shiki-dark:#FF7B72">            return</span><span style="color:#1F2328;--shiki-dark:#E6EDF3"> .documentOrChart</span></span>
+<span class="line"><span style="color:#1F2328;--shiki-dark:#E6EDF3">        }</span></span>
+<span class="line"><span style="color:#6E7781;--shiki-dark:#8B949E">        // 规则 2：检测到占画面 >=38% 的高置信度文档矩形，且辅以弱场景信号或至少 16 个字符</span></span>
+<span class="line"><span style="color:#CF222E;--shiki-dark:#FF7B72">        if</span><span style="color:#1F2328;--shiki-dark:#E6EDF3"> signals.documentConfidence </span><span style="color:#CF222E;--shiki-dark:#FF7B72">>=</span><span style="color:#0550AE;--shiki-dark:#79C0FF"> 0.72</span><span style="color:#1F2328;--shiki-dark:#E6EDF3">,</span></span>
+<span class="line"><span style="color:#1F2328;--shiki-dark:#E6EDF3">           signals.documentAreaRatio </span><span style="color:#CF222E;--shiki-dark:#FF7B72">>=</span><span style="color:#0550AE;--shiki-dark:#79C0FF"> 0.38</span><span style="color:#1F2328;--shiki-dark:#E6EDF3">,</span></span>
+<span class="line"><span style="color:#1F2328;--shiki-dark:#E6EDF3">           signals.documentSceneConfidence </span><span style="color:#CF222E;--shiki-dark:#FF7B72">>=</span><span style="color:#0550AE;--shiki-dark:#79C0FF"> 0.12</span><span style="color:#CF222E;--shiki-dark:#FF7B72"> ||</span><span style="color:#1F2328;--shiki-dark:#E6EDF3"> signals.recognizedCharCount </span><span style="color:#CF222E;--shiki-dark:#FF7B72">>=</span><span style="color:#0550AE;--shiki-dark:#79C0FF"> 16</span><span style="color:#1F2328;--shiki-dark:#E6EDF3"> {</span></span>
+<span class="line"><span style="color:#CF222E;--shiki-dark:#FF7B72">            return</span><span style="color:#1F2328;--shiki-dark:#E6EDF3"> .documentOrChart</span></span>
+<span class="line"><span style="color:#1F2328;--shiki-dark:#E6EDF3">        }</span></span>
+<span class="line"><span style="color:#6E7781;--shiki-dark:#8B949E">        // 规则 3：多行密集文本（>=3 行且 >=24 字配弱场景，或 >=6 行且 >=60 字纯文本强判定）</span></span>
+<span class="line"><span style="color:#CF222E;--shiki-dark:#FF7B72">        if</span><span style="color:#1F2328;--shiki-dark:#E6EDF3"> signals.recognizedLineCount </span><span style="color:#CF222E;--shiki-dark:#FF7B72">>=</span><span style="color:#0550AE;--shiki-dark:#79C0FF"> 3</span><span style="color:#1F2328;--shiki-dark:#E6EDF3">,</span></span>
+<span class="line"><span style="color:#1F2328;--shiki-dark:#E6EDF3">           signals.recognizedCharCount </span><span style="color:#CF222E;--shiki-dark:#FF7B72">>=</span><span style="color:#0550AE;--shiki-dark:#79C0FF"> 24</span><span style="color:#1F2328;--shiki-dark:#E6EDF3">,</span></span>
+<span class="line"><span style="color:#1F2328;--shiki-dark:#E6EDF3">           signals.documentSceneConfidence </span><span style="color:#CF222E;--shiki-dark:#FF7B72">>=</span><span style="color:#0550AE;--shiki-dark:#79C0FF"> 0.12</span></span>
+<span class="line"><span style="color:#CF222E;--shiki-dark:#FF7B72">               ||</span><span style="color:#1F2328;--shiki-dark:#E6EDF3"> (signals.recognizedLineCount </span><span style="color:#CF222E;--shiki-dark:#FF7B72">>=</span><span style="color:#0550AE;--shiki-dark:#79C0FF"> 6</span><span style="color:#CF222E;--shiki-dark:#FF7B72"> &#x26;&#x26;</span><span style="color:#1F2328;--shiki-dark:#E6EDF3"> signals.recognizedCharCount </span><span style="color:#CF222E;--shiki-dark:#FF7B72">>=</span><span style="color:#0550AE;--shiki-dark:#79C0FF"> 60</span><span style="color:#1F2328;--shiki-dark:#E6EDF3">) {</span></span>
+<span class="line"><span style="color:#CF222E;--shiki-dark:#FF7B72">            return</span><span style="color:#1F2328;--shiki-dark:#E6EDF3"> .documentOrChart</span></span>
+<span class="line"><span style="color:#1F2328;--shiki-dark:#E6EDF3">        }</span></span>
+<span class="line"><span style="color:#CF222E;--shiki-dark:#FF7B72">        return</span><span style="color:#1F2328;--shiki-dark:#E6EDF3"> .recordPhoto</span></span>
+<span class="line"><span style="color:#1F2328;--shiki-dark:#E6EDF3">    }</span></span>
+<span class="line"></span>
+<span class="line"><span style="color:#CF222E;--shiki-dark:#FF7B72">    static</span><span style="color:#CF222E;--shiki-dark:#FF7B72"> func</span><span style="color:#8250DF;--shiki-dark:#D2A8FF"> classifyLowQuality</span><span style="color:#1F2328;--shiki-dark:#E6EDF3">(</span></span>
+<span class="line"><span style="color:#8250DF;--shiki-dark:#D2A8FF">        overallScore</span><span style="color:#1F2328;--shiki-dark:#E6EDF3">: </span><span style="color:#0550AE;--shiki-dark:#79C0FF">Float</span><span style="color:#1F2328;--shiki-dark:#E6EDF3">,</span></span>
+<span class="line"><span style="color:#8250DF;--shiki-dark:#D2A8FF">        isUtility</span><span style="color:#1F2328;--shiki-dark:#E6EDF3">: </span><span style="color:#0550AE;--shiki-dark:#79C0FF">Bool</span><span style="color:#1F2328;--shiki-dark:#E6EDF3">,</span></span>
+<span class="line"><span style="color:#8250DF;--shiki-dark:#D2A8FF">        utilitySubtype</span><span style="color:#1F2328;--shiki-dark:#E6EDF3">: UtilitySubtype</span><span style="color:#CF222E;--shiki-dark:#FF7B72">?</span><span style="color:#CF222E;--shiki-dark:#FF7B72"> =</span><span style="color:#0550AE;--shiki-dark:#79C0FF"> nil</span><span style="color:#1F2328;--shiki-dark:#E6EDF3">,</span></span>
+<span class="line"><span style="color:#8250DF;--shiki-dark:#D2A8FF">        blurThreshold</span><span style="color:#1F2328;--shiki-dark:#E6EDF3">: </span><span style="color:#0550AE;--shiki-dark:#79C0FF">Float</span><span style="color:#CF222E;--shiki-dark:#FF7B72"> =</span><span style="color:#0550AE;--shiki-dark:#79C0FF"> -0.25</span></span>
+<span class="line"><span style="color:#1F2328;--shiki-dark:#E6EDF3">    ) </span><span style="color:#CF222E;--shiki-dark:#FF7B72">-></span><span style="color:#1F2328;--shiki-dark:#E6EDF3"> LowQualityCategory</span><span style="color:#CF222E;--shiki-dark:#FF7B72">?</span><span style="color:#1F2328;--shiki-dark:#E6EDF3"> {</span></span>
+<span class="line"><span style="color:#CF222E;--shiki-dark:#FF7B72">        if</span><span style="color:#1F2328;--shiki-dark:#E6EDF3"> isUtility {</span></span>
+<span class="line"><span style="color:#CF222E;--shiki-dark:#FF7B72">            switch</span><span style="color:#1F2328;--shiki-dark:#E6EDF3"> utilitySubtype </span><span style="color:#CF222E;--shiki-dark:#FF7B72">??</span><span style="color:#1F2328;--shiki-dark:#E6EDF3"> .documentOrChart {</span></span>
+<span class="line"><span style="color:#CF222E;--shiki-dark:#FF7B72">            case</span><span style="color:#1F2328;--shiki-dark:#E6EDF3"> .documentOrChart</span><span style="color:#CF222E;--shiki-dark:#FF7B72">:</span><span style="color:#CF222E;--shiki-dark:#FF7B72"> return</span><span style="color:#1F2328;--shiki-dark:#E6EDF3"> .utility      </span><span style="color:#6E7781;--shiki-dark:#8B949E">// 票据信息图</span></span>
+<span class="line"><span style="color:#CF222E;--shiki-dark:#FF7B72">            case</span><span style="color:#1F2328;--shiki-dark:#E6EDF3"> .recordPhoto</span><span style="color:#CF222E;--shiki-dark:#FF7B72">:</span><span style="color:#CF222E;--shiki-dark:#FF7B72"> return</span><span style="color:#1F2328;--shiki-dark:#E6EDF3"> .recordPhoto      </span><span style="color:#6E7781;--shiki-dark:#8B949E">// 随手记录</span></span>
+<span class="line"><span style="color:#1F2328;--shiki-dark:#E6EDF3">            }</span></span>
+<span class="line"><span style="color:#1F2328;--shiki-dark:#E6EDF3">        }</span></span>
+<span class="line"><span style="color:#CF222E;--shiki-dark:#FF7B72">        if</span><span style="color:#1F2328;--shiki-dark:#E6EDF3"> overallScore </span><span style="color:#CF222E;--shiki-dark:#FF7B72">&#x3C;</span><span style="color:#1F2328;--shiki-dark:#E6EDF3"> blurThreshold {</span></span>
+<span class="line"><span style="color:#CF222E;--shiki-dark:#FF7B72">            return</span><span style="color:#1F2328;--shiki-dark:#E6EDF3"> .lowQuality                          </span><span style="color:#6E7781;--shiki-dark:#8B949E">// 模糊低质</span></span>
+<span class="line"><span style="color:#1F2328;--shiki-dark:#E6EDF3">        }</span></span>
+<span class="line"><span style="color:#CF222E;--shiki-dark:#FF7B72">        return</span><span style="color:#0550AE;--shiki-dark:#79C0FF"> nil</span></span>
+<span class="line"><span style="color:#1F2328;--shiki-dark:#E6EDF3">    }</span></span>
+<span class="line"><span style="color:#1F2328;--shiki-dark:#E6EDF3">}</span></span></code></pre>
+<p>这套规则有两个工程细节需要留心：</p>
+<ol>
+<li><strong>OCR 字符计数过滤</strong>：逐条遍历 <code>RecognizedTextObservation</code> 时，只统计 <code>top.confidence >= 0.35</code> 的候选并剔除所有空白标量（<code>!$0.properties.isWhitespace</code>），避免噪点背景里的低置信乱码把空白画面误判成文字页。</li>
+<li><strong>明确优先级顺序</strong>：<code>isUtility</code> 先于 <code>blurThreshold</code>（<code>-0.25</code>）判定。原因是拍歪的发票或光线偏暗的文档有时 <code>overallScore</code> 也会跌破 <code>-0.25</code>，先走工具图分支可以确保它们留在「票据信息图」里，不与普通失焦糊片混在一起。</li>
+</ol>
+<h3 id="32-单-imagerequesthandler-融合与模拟器-espresso-降级">3.2 单 <code>ImageRequestHandler</code> 融合与模拟器 Espresso 降级</h3>
+<p>Vision 的 <code>ImageRequestHandler.perform(...)</code> 支持在同一次图像解码和像素缓冲上并行调度多个请求，相比创建三个独立 handler 可以省去重复的色彩空间转换与内存拷贝。但我们在跑 CI 模拟器测试时踩到一个隐蔽问题：<strong>当 <code>ClassifyImageRequest</code> 在模拟器因缺少 Espresso 上下文抛出异常时，整个多请求 tuple <code>perform(...)</code> 会整组失败，连带丢掉本可正常产出的文档分割与 OCR 结果。</strong></p>
+<p>解决办法是在 <code>catch</code> 分支内按单请求粒度逐个兜底；只有三者全部无有效结果时，才记录日志并保守归入 <code>.recordPhoto</code>（宁可放进温和的「随手记录」，也不误标成强清理态的票据）：</p>
+<pre class="astro-code astro-code-themes github-light-default github-dark-default" style="background-color:#ffffff;--shiki-dark-bg:#0d1117;color:#1f2328;--shiki-dark:#e6edf3; overflow-x: auto;" tabindex="0" data-language="swift"><code><span class="line"><span style="color:#6E7781;--shiki-dark:#8B949E">// PhotoCleaner/Services/LowQualityPhotoScanner.swift</span></span>
+<span class="line"><span style="color:#CF222E;--shiki-dark:#FF7B72">@concurrent</span></span>
+<span class="line"><span style="color:#CF222E;--shiki-dark:#FF7B72">static</span><span style="color:#CF222E;--shiki-dark:#FF7B72"> func</span><span style="color:#8250DF;--shiki-dark:#D2A8FF"> evaluateUtilitySubtype</span><span style="color:#1F2328;--shiki-dark:#E6EDF3">(</span></span>
+<span class="line"><span style="color:#8250DF;--shiki-dark:#D2A8FF">    on</span><span style="color:#1F2328;--shiki-dark:#E6EDF3"> cgImage: CGImage,</span></span>
+<span class="line"><span style="color:#8250DF;--shiki-dark:#D2A8FF">    orientation</span><span style="color:#1F2328;--shiki-dark:#E6EDF3">: CGImagePropertyOrientation </span><span style="color:#CF222E;--shiki-dark:#FF7B72">=</span><span style="color:#1F2328;--shiki-dark:#E6EDF3"> .</span><span style="color:#0550AE;--shiki-dark:#79C0FF">up</span></span>
+<span class="line"><span style="color:#1F2328;--shiki-dark:#E6EDF3">) </span><span style="color:#CF222E;--shiki-dark:#FF7B72">async</span><span style="color:#CF222E;--shiki-dark:#FF7B72"> -></span><span style="color:#1F2328;--shiki-dark:#E6EDF3"> UtilitySubtype {</span></span>
+<span class="line"><span style="color:#CF222E;--shiki-dark:#FF7B72">    let</span><span style="color:#1F2328;--shiki-dark:#E6EDF3"> handler </span><span style="color:#CF222E;--shiki-dark:#FF7B72">=</span><span style="color:#0550AE;--shiki-dark:#79C0FF"> ImageRequestHandler</span><span style="color:#1F2328;--shiki-dark:#E6EDF3">(cgImage, </span><span style="color:#0550AE;--shiki-dark:#79C0FF">orientation</span><span style="color:#1F2328;--shiki-dark:#E6EDF3">: orientation)</span></span>
+<span class="line"><span style="color:#CF222E;--shiki-dark:#FF7B72">    var</span><span style="color:#1F2328;--shiki-dark:#E6EDF3"> ocrRequest </span><span style="color:#CF222E;--shiki-dark:#FF7B72">=</span><span style="color:#0550AE;--shiki-dark:#79C0FF"> RecognizeTextRequest</span><span style="color:#1F2328;--shiki-dark:#E6EDF3">()</span></span>
+<span class="line"><span style="color:#1F2328;--shiki-dark:#E6EDF3">    ocrRequest.recognitionLevel </span><span style="color:#CF222E;--shiki-dark:#FF7B72">=</span><span style="color:#1F2328;--shiki-dark:#E6EDF3"> .accurate</span></span>
+<span class="line"><span style="color:#1F2328;--shiki-dark:#E6EDF3">    ocrRequest.automaticallyDetectsLanguage </span><span style="color:#CF222E;--shiki-dark:#FF7B72">=</span><span style="color:#0550AE;--shiki-dark:#79C0FF"> true</span></span>
+<span class="line"></span>
+<span class="line"><span style="color:#CF222E;--shiki-dark:#FF7B72">    let</span><span style="color:#1F2328;--shiki-dark:#E6EDF3"> docObservation: DetectedDocumentObservation</span><span style="color:#CF222E;--shiki-dark:#FF7B72">?</span></span>
+<span class="line"><span style="color:#CF222E;--shiki-dark:#FF7B72">    let</span><span style="color:#1F2328;--shiki-dark:#E6EDF3"> textObservations: [RecognizedTextObservation]</span></span>
+<span class="line"><span style="color:#CF222E;--shiki-dark:#FF7B72">    let</span><span style="color:#1F2328;--shiki-dark:#E6EDF3"> sceneObservations: [ClassificationObservation]</span></span>
+<span class="line"></span>
+<span class="line"><span style="color:#CF222E;--shiki-dark:#FF7B72">    do</span><span style="color:#1F2328;--shiki-dark:#E6EDF3"> {</span></span>
+<span class="line"><span style="color:#1F2328;--shiki-dark:#E6EDF3">        (docObservation, textObservations, sceneObservations) </span><span style="color:#CF222E;--shiki-dark:#FF7B72">=</span><span style="color:#CF222E;--shiki-dark:#FF7B72"> try</span><span style="color:#CF222E;--shiki-dark:#FF7B72"> await</span><span style="color:#1F2328;--shiki-dark:#E6EDF3"> handler.</span><span style="color:#0550AE;--shiki-dark:#79C0FF">perform</span><span style="color:#1F2328;--shiki-dark:#E6EDF3">(</span></span>
+<span class="line"><span style="color:#0550AE;--shiki-dark:#79C0FF">            DetectDocumentSegmentationRequest</span><span style="color:#1F2328;--shiki-dark:#E6EDF3">(),</span></span>
+<span class="line"><span style="color:#1F2328;--shiki-dark:#E6EDF3">            ocrRequest,</span></span>
+<span class="line"><span style="color:#0550AE;--shiki-dark:#79C0FF">            ClassifyImageRequest</span><span style="color:#1F2328;--shiki-dark:#E6EDF3">()</span></span>
+<span class="line"><span style="color:#1F2328;--shiki-dark:#E6EDF3">        )</span></span>
+<span class="line"><span style="color:#1F2328;--shiki-dark:#E6EDF3">    } </span><span style="color:#CF222E;--shiki-dark:#FF7B72">catch</span><span style="color:#1F2328;--shiki-dark:#E6EDF3"> {</span></span>
+<span class="line"><span style="color:#6E7781;--shiki-dark:#8B949E">        // 模拟器缺少 ClassifyImageRequest 的 Espresso 上下文时，降级为逐请求执行</span></span>
+<span class="line"><span style="color:#1F2328;--shiki-dark:#E6EDF3">        docObservation </span><span style="color:#CF222E;--shiki-dark:#FF7B72">=</span><span style="color:#CF222E;--shiki-dark:#FF7B72"> try?</span><span style="color:#CF222E;--shiki-dark:#FF7B72"> await</span><span style="color:#1F2328;--shiki-dark:#E6EDF3"> handler.</span><span style="color:#0550AE;--shiki-dark:#79C0FF">perform</span><span style="color:#1F2328;--shiki-dark:#E6EDF3">(</span><span style="color:#0550AE;--shiki-dark:#79C0FF">DetectDocumentSegmentationRequest</span><span style="color:#1F2328;--shiki-dark:#E6EDF3">())</span></span>
+<span class="line"><span style="color:#1F2328;--shiki-dark:#E6EDF3">        textObservations </span><span style="color:#CF222E;--shiki-dark:#FF7B72">=</span><span style="color:#1F2328;--shiki-dark:#E6EDF3"> (</span><span style="color:#CF222E;--shiki-dark:#FF7B72">try?</span><span style="color:#CF222E;--shiki-dark:#FF7B72"> await</span><span style="color:#1F2328;--shiki-dark:#E6EDF3"> handler.</span><span style="color:#0550AE;--shiki-dark:#79C0FF">perform</span><span style="color:#1F2328;--shiki-dark:#E6EDF3">(ocrRequest)) </span><span style="color:#CF222E;--shiki-dark:#FF7B72">??</span><span style="color:#1F2328;--shiki-dark:#E6EDF3"> []</span></span>
+<span class="line"><span style="color:#1F2328;--shiki-dark:#E6EDF3">        sceneObservations </span><span style="color:#CF222E;--shiki-dark:#FF7B72">=</span><span style="color:#1F2328;--shiki-dark:#E6EDF3"> (</span><span style="color:#CF222E;--shiki-dark:#FF7B72">try?</span><span style="color:#CF222E;--shiki-dark:#FF7B72"> await</span><span style="color:#1F2328;--shiki-dark:#E6EDF3"> handler.</span><span style="color:#0550AE;--shiki-dark:#79C0FF">perform</span><span style="color:#1F2328;--shiki-dark:#E6EDF3">(</span><span style="color:#0550AE;--shiki-dark:#79C0FF">ClassifyImageRequest</span><span style="color:#1F2328;--shiki-dark:#E6EDF3">())) </span><span style="color:#CF222E;--shiki-dark:#FF7B72">??</span><span style="color:#1F2328;--shiki-dark:#E6EDF3"> []</span></span>
+<span class="line"><span style="color:#CF222E;--shiki-dark:#FF7B72">        if</span><span style="color:#1F2328;--shiki-dark:#E6EDF3"> textObservations.</span><span style="color:#0550AE;--shiki-dark:#79C0FF">isEmpty</span><span style="color:#CF222E;--shiki-dark:#FF7B72"> &#x26;&#x26;</span><span style="color:#1F2328;--shiki-dark:#E6EDF3"> docObservation </span><span style="color:#CF222E;--shiki-dark:#FF7B72">==</span><span style="color:#0550AE;--shiki-dark:#79C0FF"> nil</span><span style="color:#CF222E;--shiki-dark:#FF7B72"> &#x26;&#x26;</span><span style="color:#1F2328;--shiki-dark:#E6EDF3"> sceneObservations.</span><span style="color:#0550AE;--shiki-dark:#79C0FF">isEmpty</span><span style="color:#1F2328;--shiki-dark:#E6EDF3"> {</span></span>
+<span class="line"><span style="color:#CF222E;--shiki-dark:#FF7B72">            return</span><span style="color:#1F2328;--shiki-dark:#E6EDF3"> .recordPhoto</span></span>
+<span class="line"><span style="color:#1F2328;--shiki-dark:#E6EDF3">        }</span></span>
+<span class="line"><span style="color:#1F2328;--shiki-dark:#E6EDF3">    }</span></span>
+<span class="line"></span>
+<span class="line"><span style="color:#6E7781;--shiki-dark:#8B949E">    // 汇总文档面积、有效文本行列数与文档场景最高置信度，交由 classifyUtilitySubtype 判定</span></span>
+<span class="line"><span style="color:#6E7781;--shiki-dark:#8B949E">    // ...</span></span>
+<span class="line"><span style="color:#1F2328;--shiki-dark:#E6EDF3">}</span></span></code></pre>
+<p>下表对比了直接映射 <code>isUtility</code> 与两阶段三信号复检在工程落地中的差异：</p>
+<table>
+<thead>
+<tr>
+<th align="left">对比维度</th>
+<th align="left">单阶段 <code>isUtility</code> 直出</th>
+<th align="left">两阶段三信号复检（当前方案）</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td align="left"><strong>全库计算开销</strong></td>
+<td align="left">全量 <code>360×360</code> 单次美学推理</td>
+<td align="left">非工具图零额外开销；仅 <code>isUtility == true</code> 子集补跑 <code>640×640</code> 三信号</td>
+</tr>
+<tr>
+<td align="left"><strong>生活备忘照误标</strong></td>
+<td align="left">车位、仪表、桌面记录全部混入信息图</td>
+<td align="left">自动分离至「随手记录」，不再污染票据/文档清理列表</td>
+</tr>
+<tr>
+<td align="left"><strong>阈值可解释与可测性</strong></td>
+<td align="left">黑盒布尔值，无法按产品反馈微调</td>
+<td align="left">5 个结构化信号 + 纯函数规则，可在模拟器零依赖跑全边界单测</td>
+</tr>
+<tr>
+<td align="left"><strong>单请求容错能力</strong></td>
+<td align="left">单点失败即无结果</td>
+<td align="left">组合请求抛错时自动退化为逐请求兜底，保留有效 OCR 与文档边界信号</td>
+</tr>
+</tbody>
+</table>
+<hr>
+<h2 id="4-核心实施二连拍与相似选优中的多请求融合打分">4. 核心实施二：连拍与相似选优中的多请求融合打分</h2>
+<p>美学评分的价值不止于「找废片」。在相册清理工具里，另一个高频场景是<strong>连拍与相似照片组的最佳原图自动挑选</strong>。如果只把 <code>CalculateImageAestheticsScoresRequest</code> 当成黑盒排序依据，在人物连拍里经常会选错；而把特征提取、美学评分与人脸质量拆成三次独立解码，又会成倍放大端侧解码和推理开销。</p>
+<h3 id="41-单-imagerequesthandler-按需融合三类请求">4.1 单 <code>ImageRequestHandler</code> 按需融合三类请求</h3>
+<p>对相似组里的每一张候选图（解码尺寸 <code>512×512</code>，<code>.aspectFit</code>），我们用三个布尔位 <code>(needsFeaturePrint, needsQualityScore, needsFaceQuality)</code> 描述当前缺失的信号，在同一个 <code>ImageRequestHandler</code> 上精确组合需要执行的请求，共享同一份已解码像素缓冲，同时避免重复推理已经算过的分数：</p>
+<pre class="astro-code astro-code-themes github-light-default github-dark-default" style="background-color:#ffffff;--shiki-dark-bg:#0d1117;color:#1f2328;--shiki-dark:#e6edf3; overflow-x: auto;" tabindex="0" data-language="swift"><code><span class="line"><span style="color:#6E7781;--shiki-dark:#8B949E">// PhotoCleaner/Services/SimilarPhotoScanner.swift</span></span>
+<span class="line"><span style="color:#CF222E;--shiki-dark:#FF7B72">let</span><span style="color:#1F2328;--shiki-dark:#E6EDF3"> handler </span><span style="color:#CF222E;--shiki-dark:#FF7B72">=</span><span style="color:#0550AE;--shiki-dark:#79C0FF"> ImageRequestHandler</span><span style="color:#1F2328;--shiki-dark:#E6EDF3">(analysisImage.cgImage, </span><span style="color:#0550AE;--shiki-dark:#79C0FF">orientation</span><span style="color:#1F2328;--shiki-dark:#E6EDF3">: analysisImage.orientation)</span></span>
+<span class="line"><span style="color:#CF222E;--shiki-dark:#FF7B72">var</span><span style="color:#1F2328;--shiki-dark:#E6EDF3"> featureRequest </span><span style="color:#CF222E;--shiki-dark:#FF7B72">=</span><span style="color:#0550AE;--shiki-dark:#79C0FF"> GenerateImageFeaturePrintRequest</span><span style="color:#1F2328;--shiki-dark:#E6EDF3">()</span></span>
+<span class="line"><span style="color:#CF222E;--shiki-dark:#FF7B72">if</span><span style="color:#1F2328;--shiki-dark:#E6EDF3"> work.isScreenshot {</span></span>
+<span class="line"><span style="color:#6E7781;--shiki-dark:#8B949E">    // 截图长宽比差异大，避免默认居中裁切丢掉顶部状态栏与底部差异</span></span>
+<span class="line"><span style="color:#1F2328;--shiki-dark:#E6EDF3">    featureRequest.cropAndScaleAction </span><span style="color:#CF222E;--shiki-dark:#FF7B72">=</span><span style="color:#1F2328;--shiki-dark:#E6EDF3"> .scaleToFit</span></span>
+<span class="line"><span style="color:#1F2328;--shiki-dark:#E6EDF3">}</span></span>
+<span class="line"></span>
+<span class="line"><span style="color:#CF222E;--shiki-dark:#FF7B72">switch</span><span style="color:#1F2328;--shiki-dark:#E6EDF3"> (work.needsFeaturePrint, work.needsQualityScore, work.needsFaceQuality) {</span></span>
+<span class="line"><span style="color:#CF222E;--shiki-dark:#FF7B72">case</span><span style="color:#1F2328;--shiki-dark:#E6EDF3"> (</span><span style="color:#0550AE;--shiki-dark:#79C0FF">true</span><span style="color:#1F2328;--shiki-dark:#E6EDF3">, </span><span style="color:#0550AE;--shiki-dark:#79C0FF">true</span><span style="color:#1F2328;--shiki-dark:#E6EDF3">, </span><span style="color:#0550AE;--shiki-dark:#79C0FF">true</span><span style="color:#1F2328;--shiki-dark:#E6EDF3">)</span><span style="color:#CF222E;--shiki-dark:#FF7B72">:</span></span>
+<span class="line"><span style="color:#CF222E;--shiki-dark:#FF7B72">    let</span><span style="color:#1F2328;--shiki-dark:#E6EDF3"> (fp, aesthetics, faces) </span><span style="color:#CF222E;--shiki-dark:#FF7B72">=</span><span style="color:#CF222E;--shiki-dark:#FF7B72"> try</span><span style="color:#CF222E;--shiki-dark:#FF7B72"> await</span><span style="color:#1F2328;--shiki-dark:#E6EDF3"> handler.</span><span style="color:#0550AE;--shiki-dark:#79C0FF">perform</span><span style="color:#1F2328;--shiki-dark:#E6EDF3">(</span></span>
+<span class="line"><span style="color:#1F2328;--shiki-dark:#E6EDF3">        featureRequest,</span></span>
+<span class="line"><span style="color:#0550AE;--shiki-dark:#79C0FF">        CalculateImageAestheticsScoresRequest</span><span style="color:#1F2328;--shiki-dark:#E6EDF3">(),</span></span>
+<span class="line"><span style="color:#0550AE;--shiki-dark:#79C0FF">        DetectFaceCaptureQualityRequest</span><span style="color:#1F2328;--shiki-dark:#E6EDF3">()</span></span>
+<span class="line"><span style="color:#1F2328;--shiki-dark:#E6EDF3">    )</span></span>
+<span class="line"><span style="color:#CF222E;--shiki-dark:#FF7B72">    return</span><span style="color:#0550AE;--shiki-dark:#79C0FF"> ItemAnalysisOutput</span><span style="color:#1F2328;--shiki-dark:#E6EDF3">(</span></span>
+<span class="line"><span style="color:#0550AE;--shiki-dark:#79C0FF">        itemID</span><span style="color:#1F2328;--shiki-dark:#E6EDF3">: work.item.id,</span></span>
+<span class="line"><span style="color:#0550AE;--shiki-dark:#79C0FF">        featurePrint</span><span style="color:#1F2328;--shiki-dark:#E6EDF3">: fp,</span></span>
+<span class="line"><span style="color:#0550AE;--shiki-dark:#79C0FF">        newlyComputedQuality</span><span style="color:#1F2328;--shiki-dark:#E6EDF3">: </span><span style="color:#0550AE;--shiki-dark:#79C0FF">CachedQualityScore</span><span style="color:#1F2328;--shiki-dark:#E6EDF3">(</span></span>
+<span class="line"><span style="color:#0550AE;--shiki-dark:#79C0FF">            overallScore</span><span style="color:#1F2328;--shiki-dark:#E6EDF3">: aesthetics.overallScore,</span></span>
+<span class="line"><span style="color:#0550AE;--shiki-dark:#79C0FF">            isUtility</span><span style="color:#1F2328;--shiki-dark:#E6EDF3">: aesthetics.isUtility</span></span>
+<span class="line"><span style="color:#1F2328;--shiki-dark:#E6EDF3">        ),</span></span>
+<span class="line"><span style="color:#0550AE;--shiki-dark:#79C0FF">        newlyComputedFace</span><span style="color:#1F2328;--shiki-dark:#E6EDF3">: </span><span style="color:#0550AE;--shiki-dark:#79C0FF">summarizeFaceObservations</span><span style="color:#1F2328;--shiki-dark:#E6EDF3">(faces)</span></span>
+<span class="line"><span style="color:#1F2328;--shiki-dark:#E6EDF3">    )</span></span>
+<span class="line"><span style="color:#CF222E;--shiki-dark:#FF7B72">case</span><span style="color:#1F2328;--shiki-dark:#E6EDF3"> (</span><span style="color:#0550AE;--shiki-dark:#79C0FF">true</span><span style="color:#1F2328;--shiki-dark:#E6EDF3">, </span><span style="color:#0550AE;--shiki-dark:#79C0FF">true</span><span style="color:#1F2328;--shiki-dark:#E6EDF3">, </span><span style="color:#0550AE;--shiki-dark:#79C0FF">false</span><span style="color:#1F2328;--shiki-dark:#E6EDF3">)</span><span style="color:#CF222E;--shiki-dark:#FF7B72">:</span></span>
+<span class="line"><span style="color:#CF222E;--shiki-dark:#FF7B72">    let</span><span style="color:#1F2328;--shiki-dark:#E6EDF3"> (fp, aesthetics) </span><span style="color:#CF222E;--shiki-dark:#FF7B72">=</span><span style="color:#CF222E;--shiki-dark:#FF7B72"> try</span><span style="color:#CF222E;--shiki-dark:#FF7B72"> await</span><span style="color:#1F2328;--shiki-dark:#E6EDF3"> handler.</span><span style="color:#0550AE;--shiki-dark:#79C0FF">perform</span><span style="color:#1F2328;--shiki-dark:#E6EDF3">(</span></span>
+<span class="line"><span style="color:#1F2328;--shiki-dark:#E6EDF3">        featureRequest,</span></span>
+<span class="line"><span style="color:#0550AE;--shiki-dark:#79C0FF">        CalculateImageAestheticsScoresRequest</span><span style="color:#1F2328;--shiki-dark:#E6EDF3">()</span></span>
+<span class="line"><span style="color:#1F2328;--shiki-dark:#E6EDF3">    )</span></span>
+<span class="line"><span style="color:#6E7781;--shiki-dark:#8B949E">    // ... 其余 6 种缺失组合按相同方式只执行未命中请求</span></span>
+<span class="line"><span style="color:#1F2328;--shiki-dark:#E6EDF3">}</span></span></code></pre>
+<h3 id="42-美学分人脸捕获质量与用户意图的综合排序">4.2 美学分、人脸捕获质量与用户意图的综合排序</h3>
+<p>单纯按 <code>overallScore</code> 选连拍最佳图有一个常见缺陷：人物合影里，背景构图工整但主角闭眼的照片，<code>overallScore</code> 仍可能略高。因此我们引入 <code>DetectFaceCaptureQualityRequest</code>，过滤掉面积占比 <code>&#x3C; 0.005</code> 的远处路人小脸，按人脸包围盒面积加权汇总整张图的人脸捕获质量：</p>
+<pre class="astro-code astro-code-themes github-light-default github-dark-default" style="background-color:#ffffff;--shiki-dark-bg:#0d1117;color:#1f2328;--shiki-dark:#e6edf3; overflow-x: auto;" tabindex="0" data-language="swift"><code><span class="line"><span style="color:#6E7781;--shiki-dark:#8B949E">// PhotoCleaner/Services/SimilarPhotoScanner.swift</span></span>
+<span class="line"><span style="color:#CF222E;--shiki-dark:#FF7B72">static</span><span style="color:#CF222E;--shiki-dark:#FF7B72"> func</span><span style="color:#8250DF;--shiki-dark:#D2A8FF"> summarizeFaceObservations</span><span style="color:#1F2328;--shiki-dark:#E6EDF3">(</span><span style="color:#8250DF;--shiki-dark:#D2A8FF">_</span><span style="color:#1F2328;--shiki-dark:#E6EDF3"> observations: [FaceObservation]) </span><span style="color:#CF222E;--shiki-dark:#FF7B72">-></span><span style="color:#1F2328;--shiki-dark:#E6EDF3"> CachedFaceQuality {</span></span>
+<span class="line"><span style="color:#CF222E;--shiki-dark:#FF7B72">    var</span><span style="color:#1F2328;--shiki-dark:#E6EDF3"> weightedSum </span><span style="color:#CF222E;--shiki-dark:#FF7B72">=</span><span style="color:#0550AE;--shiki-dark:#79C0FF"> 0.0</span></span>
+<span class="line"><span style="color:#CF222E;--shiki-dark:#FF7B72">    var</span><span style="color:#1F2328;--shiki-dark:#E6EDF3"> areaSum </span><span style="color:#CF222E;--shiki-dark:#FF7B72">=</span><span style="color:#0550AE;--shiki-dark:#79C0FF"> 0.0</span></span>
+<span class="line"><span style="color:#CF222E;--shiki-dark:#FF7B72">    var</span><span style="color:#1F2328;--shiki-dark:#E6EDF3"> validCount </span><span style="color:#CF222E;--shiki-dark:#FF7B72">=</span><span style="color:#0550AE;--shiki-dark:#79C0FF"> 0</span></span>
+<span class="line"></span>
+<span class="line"><span style="color:#CF222E;--shiki-dark:#FF7B72">    for</span><span style="color:#1F2328;--shiki-dark:#E6EDF3"> obs </span><span style="color:#CF222E;--shiki-dark:#FF7B72">in</span><span style="color:#1F2328;--shiki-dark:#E6EDF3"> observations {</span></span>
+<span class="line"><span style="color:#CF222E;--shiki-dark:#FF7B72">        guard</span><span style="color:#CF222E;--shiki-dark:#FF7B72"> let</span><span style="color:#1F2328;--shiki-dark:#E6EDF3"> quality </span><span style="color:#CF222E;--shiki-dark:#FF7B72">=</span><span style="color:#1F2328;--shiki-dark:#E6EDF3"> obs.captureQuality</span><span style="color:#CF222E;--shiki-dark:#FF7B72">?</span><span style="color:#1F2328;--shiki-dark:#E6EDF3">.score </span><span style="color:#CF222E;--shiki-dark:#FF7B72">else</span><span style="color:#1F2328;--shiki-dark:#E6EDF3"> { </span><span style="color:#CF222E;--shiki-dark:#FF7B72">continue</span><span style="color:#1F2328;--shiki-dark:#E6EDF3"> }</span></span>
+<span class="line"><span style="color:#CF222E;--shiki-dark:#FF7B72">        let</span><span style="color:#1F2328;--shiki-dark:#E6EDF3"> area </span><span style="color:#CF222E;--shiki-dark:#FF7B72">=</span><span style="color:#0550AE;--shiki-dark:#79C0FF"> Double</span><span style="color:#1F2328;--shiki-dark:#E6EDF3">(obs.boundingBox.width </span><span style="color:#CF222E;--shiki-dark:#FF7B72">*</span><span style="color:#1F2328;--shiki-dark:#E6EDF3"> obs.boundingBox.height)</span></span>
+<span class="line"><span style="color:#CF222E;--shiki-dark:#FF7B72">        guard</span><span style="color:#1F2328;--shiki-dark:#E6EDF3"> area </span><span style="color:#CF222E;--shiki-dark:#FF7B72">>=</span><span style="color:#0550AE;--shiki-dark:#79C0FF"> 0.005</span><span style="color:#CF222E;--shiki-dark:#FF7B72"> else</span><span style="color:#1F2328;--shiki-dark:#E6EDF3"> { </span><span style="color:#CF222E;--shiki-dark:#FF7B72">continue</span><span style="color:#1F2328;--shiki-dark:#E6EDF3"> }</span></span>
+<span class="line"><span style="color:#1F2328;--shiki-dark:#E6EDF3">        weightedSum </span><span style="color:#CF222E;--shiki-dark:#FF7B72">+=</span><span style="color:#0550AE;--shiki-dark:#79C0FF"> Double</span><span style="color:#1F2328;--shiki-dark:#E6EDF3">(quality) </span><span style="color:#CF222E;--shiki-dark:#FF7B72">*</span><span style="color:#1F2328;--shiki-dark:#E6EDF3"> area</span></span>
+<span class="line"><span style="color:#1F2328;--shiki-dark:#E6EDF3">        areaSum </span><span style="color:#CF222E;--shiki-dark:#FF7B72">+=</span><span style="color:#1F2328;--shiki-dark:#E6EDF3"> area</span></span>
+<span class="line"><span style="color:#1F2328;--shiki-dark:#E6EDF3">        validCount </span><span style="color:#CF222E;--shiki-dark:#FF7B72">+=</span><span style="color:#0550AE;--shiki-dark:#79C0FF"> 1</span></span>
+<span class="line"><span style="color:#1F2328;--shiki-dark:#E6EDF3">    }</span></span>
+<span class="line"></span>
+<span class="line"><span style="color:#CF222E;--shiki-dark:#FF7B72">    guard</span><span style="color:#1F2328;--shiki-dark:#E6EDF3"> validCount </span><span style="color:#CF222E;--shiki-dark:#FF7B72">></span><span style="color:#0550AE;--shiki-dark:#79C0FF"> 0</span><span style="color:#1F2328;--shiki-dark:#E6EDF3">, areaSum </span><span style="color:#CF222E;--shiki-dark:#FF7B72">></span><span style="color:#0550AE;--shiki-dark:#79C0FF"> 0</span><span style="color:#CF222E;--shiki-dark:#FF7B72"> else</span><span style="color:#1F2328;--shiki-dark:#E6EDF3"> {</span></span>
+<span class="line"><span style="color:#CF222E;--shiki-dark:#FF7B72">        return</span><span style="color:#0550AE;--shiki-dark:#79C0FF"> CachedFaceQuality</span><span style="color:#1F2328;--shiki-dark:#E6EDF3">(</span><span style="color:#0550AE;--shiki-dark:#79C0FF">faceQuality</span><span style="color:#1F2328;--shiki-dark:#E6EDF3">: </span><span style="color:#0550AE;--shiki-dark:#79C0FF">nil</span><span style="color:#1F2328;--shiki-dark:#E6EDF3">, </span><span style="color:#0550AE;--shiki-dark:#79C0FF">faceCount</span><span style="color:#1F2328;--shiki-dark:#E6EDF3">: </span><span style="color:#0550AE;--shiki-dark:#79C0FF">0</span><span style="color:#1F2328;--shiki-dark:#E6EDF3">)</span></span>
+<span class="line"><span style="color:#1F2328;--shiki-dark:#E6EDF3">    }</span></span>
+<span class="line"><span style="color:#CF222E;--shiki-dark:#FF7B72">    return</span><span style="color:#0550AE;--shiki-dark:#79C0FF"> CachedFaceQuality</span><span style="color:#1F2328;--shiki-dark:#E6EDF3">(</span><span style="color:#0550AE;--shiki-dark:#79C0FF">faceQuality</span><span style="color:#1F2328;--shiki-dark:#E6EDF3">: </span><span style="color:#0550AE;--shiki-dark:#79C0FF">Float</span><span style="color:#1F2328;--shiki-dark:#E6EDF3">(weightedSum </span><span style="color:#CF222E;--shiki-dark:#FF7B72">/</span><span style="color:#1F2328;--shiki-dark:#E6EDF3"> areaSum), </span><span style="color:#0550AE;--shiki-dark:#79C0FF">faceCount</span><span style="color:#1F2328;--shiki-dark:#E6EDF3">: validCount)</span></span>
+<span class="line"><span style="color:#1F2328;--shiki-dark:#E6EDF3">}</span></span></code></pre>
+<p>在基础综合分计算中，先将美学分与用户意图信号线性叠加（收藏 <code>+1.0</code>、系统连拍精选 <code>+0.35</code>、分辨率奖励最高 <code>+0.15</code>、工具图惩罚 <code>-0.5</code>）：</p>
+<pre class="astro-code astro-code-themes github-light-default github-dark-default" style="background-color:#ffffff;--shiki-dark-bg:#0d1117;color:#1f2328;--shiki-dark:#e6edf3; overflow-x: auto;" tabindex="0" data-language="swift"><code><span class="line"><span style="color:#6E7781;--shiki-dark:#8B949E">// PhotoCleaner/Services/SimilarPhotoClustering.swift</span></span>
+<span class="line"><span style="color:#CF222E;--shiki-dark:#FF7B72">static</span><span style="color:#CF222E;--shiki-dark:#FF7B72"> func</span><span style="color:#8250DF;--shiki-dark:#D2A8FF"> computeCompositeScore</span><span style="color:#1F2328;--shiki-dark:#E6EDF3">(</span></span>
+<span class="line"><span style="color:#8250DF;--shiki-dark:#D2A8FF">    for</span><span style="color:#1F2328;--shiki-dark:#E6EDF3"> item: PhotoItem,</span></span>
+<span class="line"><span style="color:#8250DF;--shiki-dark:#D2A8FF">    overallScore</span><span style="color:#1F2328;--shiki-dark:#E6EDF3">: </span><span style="color:#0550AE;--shiki-dark:#79C0FF">Float</span><span style="color:#1F2328;--shiki-dark:#E6EDF3">,</span></span>
+<span class="line"><span style="color:#8250DF;--shiki-dark:#D2A8FF">    isUtility</span><span style="color:#1F2328;--shiki-dark:#E6EDF3">: </span><span style="color:#0550AE;--shiki-dark:#79C0FF">Bool</span></span>
+<span class="line"><span style="color:#1F2328;--shiki-dark:#E6EDF3">) </span><span style="color:#CF222E;--shiki-dark:#FF7B72">-></span><span style="color:#0550AE;--shiki-dark:#79C0FF"> Double</span><span style="color:#1F2328;--shiki-dark:#E6EDF3"> {</span></span>
+<span class="line"><span style="color:#CF222E;--shiki-dark:#FF7B72">    var</span><span style="color:#1F2328;--shiki-dark:#E6EDF3"> score </span><span style="color:#CF222E;--shiki-dark:#FF7B72">=</span><span style="color:#0550AE;--shiki-dark:#79C0FF"> Double</span><span style="color:#1F2328;--shiki-dark:#E6EDF3">(overallScore)</span></span>
+<span class="line"><span style="color:#CF222E;--shiki-dark:#FF7B72">    if</span><span style="color:#1F2328;--shiki-dark:#E6EDF3"> isUtility { score </span><span style="color:#CF222E;--shiki-dark:#FF7B72">-=</span><span style="color:#0550AE;--shiki-dark:#79C0FF"> 0.5</span><span style="color:#1F2328;--shiki-dark:#E6EDF3"> }</span></span>
+<span class="line"><span style="color:#CF222E;--shiki-dark:#FF7B72">    if</span><span style="color:#1F2328;--shiki-dark:#E6EDF3"> item.isFavorite { score </span><span style="color:#CF222E;--shiki-dark:#FF7B72">+=</span><span style="color:#0550AE;--shiki-dark:#79C0FF"> 1.0</span><span style="color:#1F2328;--shiki-dark:#E6EDF3"> }</span></span>
+<span class="line"><span style="color:#CF222E;--shiki-dark:#FF7B72">    if</span><span style="color:#1F2328;--shiki-dark:#E6EDF3"> item.isBurstFavorite { score </span><span style="color:#CF222E;--shiki-dark:#FF7B72">+=</span><span style="color:#0550AE;--shiki-dark:#79C0FF"> 0.35</span><span style="color:#1F2328;--shiki-dark:#E6EDF3"> }</span></span>
+<span class="line"><span style="color:#CF222E;--shiki-dark:#FF7B72">    let</span><span style="color:#1F2328;--shiki-dark:#E6EDF3"> megapixels </span><span style="color:#CF222E;--shiki-dark:#FF7B72">=</span><span style="color:#0550AE;--shiki-dark:#79C0FF"> Double</span><span style="color:#1F2328;--shiki-dark:#E6EDF3">(item.pixelWidth </span><span style="color:#CF222E;--shiki-dark:#FF7B72">*</span><span style="color:#1F2328;--shiki-dark:#E6EDF3"> item.pixelHeight) </span><span style="color:#CF222E;--shiki-dark:#FF7B72">/</span><span style="color:#0550AE;--shiki-dark:#79C0FF"> 1_000_000.0</span></span>
+<span class="line"><span style="color:#1F2328;--shiki-dark:#E6EDF3">    score </span><span style="color:#CF222E;--shiki-dark:#FF7B72">+=</span><span style="color:#0550AE;--shiki-dark:#79C0FF"> min</span><span style="color:#1F2328;--shiki-dark:#E6EDF3">(</span><span style="color:#0550AE;--shiki-dark:#79C0FF">0.15</span><span style="color:#1F2328;--shiki-dark:#E6EDF3">, </span><span style="color:#0550AE;--shiki-dark:#79C0FF">max</span><span style="color:#1F2328;--shiki-dark:#E6EDF3">(</span><span style="color:#0550AE;--shiki-dark:#79C0FF">0</span><span style="color:#1F2328;--shiki-dark:#E6EDF3">, megapixels </span><span style="color:#CF222E;--shiki-dark:#FF7B72">*</span><span style="color:#0550AE;--shiki-dark:#79C0FF"> 0.005</span><span style="color:#1F2328;--shiki-dark:#E6EDF3">))</span></span>
+<span class="line"><span style="color:#CF222E;--shiki-dark:#FF7B72">    return</span><span style="color:#1F2328;--shiki-dark:#E6EDF3"> score</span></span>
+<span class="line"><span style="color:#1F2328;--shiki-dark:#E6EDF3">}</span></span></code></pre>
+<p>进入组内排序时，如果当前分组包含人像（<code>groupHasFaces == true</code>），检出有效人脸的张次追加 <code>base + 0.65 * faceQuality</code>，而同一组里人物侧脸或丢脸的张次则施加 <code>base - 0.25</code> 惩罚，把闭眼、转身与背景虚焦的连拍废片直接压到后面。</p>
+<hr>
+<h2 id="5-核心实施三swift-6-并发隔离与端侧推理保护">5. 核心实施三：Swift 6 并发隔离与端侧推理保护</h2>
+<p>在启用 <code>SWIFT_DEFAULT_ACTOR_ISOLATION = MainActor</code> 与 <code>SWIFT_APPROACHABLE_CONCURRENCY = YES</code>（<code>NonisolatedNonsendingByDefault</code>）的 Swift 6 工程里，单纯把方法写成 <code>nonisolated async</code> 仍会留在调用方（<code>@MainActor</code>）执行。所有 Vision 推理与批量扫描入口必须显式叠加 <code>nonisolated</code> 与 <code>@concurrent</code>，确保解码和 Neural Engine 调用真正卸载到协作线程池。</p>
+<p>连续扫描数千张照片时，机身过热降频和解码内存峰值往往比单张推理延迟更容易引发线上问题。主循环围绕并发、内存与图片预热做了三项约束：</p>
+<ol>
+<li><strong>受控并发 + 动态热控策略（<code>ScanThermalPolicy</code>）</strong>：不把 60 张图一股脑塞进 <code>TaskGroup</code>，而是按批次启动时的热状态确定初始并发上限，并在每张完成后实时重读 <code>ProcessInfo.processInfo.thermalState</code> 与低电量模式动态插入节流间隔：
+<ul>
+<li><code>.nominal</code>（常规）：启动并发 <code>2</code>，无项间间隔；</li>
+<li><code>.nominal</code> + 低电量模式，或 <code>.fair</code>：启动并发降为 <code>1</code>，项间休眠 <code>40ms</code>；</li>
+<li><code>.serious</code>：启动并发 <code>1</code>，项间休眠 <code>250ms</code>，并向 UI 发送 <code>.thermalThrottled(true)</code> 提示；</li>
+<li><code>.critical</code>：立即 <code>group.cancelAll()</code> 暂停扫描并发送 <code>.pausedForSystemPressure(reason: .thermalCritical)</code>。</li>
+</ul>
+</li>
+<li><strong>内存警告熔断</strong>：<code>ScanMemoryPressureMonitor</code> 通过 <code>OSAllocatedUnfairLock</code> 观察 <code>UIApplication.didReceiveMemoryWarningNotification</code>，一旦触发立即取消剩余任务并通知 UI 暂停，避免后台解码峰值引发 Jetsam 强杀。</li>
+<li><strong><code>PHCachingImageManager</code> 预热与及时回收</strong>：批次开始前一次性按 <code>360×360</code> 预热整批 <code>PHAsset</code>，<code>defer</code> 中立即调用 <code>stopAnalysisCaching</code> 释放缓存页。</li>
+</ol>
+<pre class="astro-code astro-code-themes github-light-default github-dark-default" style="background-color:#ffffff;--shiki-dark-bg:#0d1117;color:#1f2328;--shiki-dark:#e6edf3; overflow-x: auto;" tabindex="0" data-language="swift"><code><span class="line"><span style="color:#6E7781;--shiki-dark:#8B949E">// PhotoCleaner/Services/LowQualityPhotoScanner.swift</span></span>
+<span class="line"><span style="color:#CF222E;--shiki-dark:#FF7B72">await</span><span style="color:#0550AE;--shiki-dark:#79C0FF"> withTaskGroup</span><span style="color:#1F2328;--shiki-dark:#E6EDF3">(</span><span style="color:#0550AE;--shiki-dark:#79C0FF">of</span><span style="color:#1F2328;--shiki-dark:#E6EDF3">: LowQualityEvalResult.</span><span style="color:#CF222E;--shiki-dark:#FF7B72">self</span><span style="color:#1F2328;--shiki-dark:#E6EDF3">) { group </span><span style="color:#CF222E;--shiki-dark:#FF7B72">in</span></span>
+<span class="line"><span style="color:#CF222E;--shiki-dark:#FF7B72">    var</span><span style="color:#1F2328;--shiki-dark:#E6EDF3"> nextIndex </span><span style="color:#CF222E;--shiki-dark:#FF7B72">=</span><span style="color:#0550AE;--shiki-dark:#79C0FF"> 0</span></span>
+<span class="line"></span>
+<span class="line"><span style="color:#CF222E;--shiki-dark:#FF7B72">    func</span><span style="color:#8250DF;--shiki-dark:#D2A8FF"> enqueueNext</span><span style="color:#1F2328;--shiki-dark:#E6EDF3">(</span><span style="color:#8250DF;--shiki-dark:#D2A8FF">policy</span><span style="color:#1F2328;--shiki-dark:#E6EDF3">: ScanThermalPolicy) {</span></span>
+<span class="line"><span style="color:#CF222E;--shiki-dark:#FF7B72">        guard</span><span style="color:#1F2328;--shiki-dark:#E6EDF3"> nextIndex </span><span style="color:#CF222E;--shiki-dark:#FF7B72">&#x3C;</span><span style="color:#1F2328;--shiki-dark:#E6EDF3"> uncachedBatch.</span><span style="color:#0550AE;--shiki-dark:#79C0FF">count</span><span style="color:#CF222E;--shiki-dark:#FF7B72"> &#x26;&#x26;</span><span style="color:#CF222E;--shiki-dark:#FF7B72"> !</span><span style="color:#1F2328;--shiki-dark:#E6EDF3">Task.isCancelled </span><span style="color:#CF222E;--shiki-dark:#FF7B72">else</span><span style="color:#1F2328;--shiki-dark:#E6EDF3"> { </span><span style="color:#CF222E;--shiki-dark:#FF7B72">return</span><span style="color:#1F2328;--shiki-dark:#E6EDF3"> }</span></span>
+<span class="line"><span style="color:#CF222E;--shiki-dark:#FF7B72">        let</span><span style="color:#1F2328;--shiki-dark:#E6EDF3"> entry </span><span style="color:#CF222E;--shiki-dark:#FF7B72">=</span><span style="color:#1F2328;--shiki-dark:#E6EDF3"> uncachedBatch[nextIndex]</span></span>
+<span class="line"><span style="color:#1F2328;--shiki-dark:#E6EDF3">        nextIndex </span><span style="color:#CF222E;--shiki-dark:#FF7B72">+=</span><span style="color:#0550AE;--shiki-dark:#79C0FF"> 1</span></span>
+<span class="line"><span style="color:#CF222E;--shiki-dark:#FF7B72">        let</span><span style="color:#1F2328;--shiki-dark:#E6EDF3"> assetBox </span><span style="color:#CF222E;--shiki-dark:#FF7B72">=</span><span style="color:#1F2328;--shiki-dark:#E6EDF3"> assetMap[entry.item.id]</span></span>
+<span class="line"><span style="color:#CF222E;--shiki-dark:#FF7B72">        let</span><span style="color:#1F2328;--shiki-dark:#E6EDF3"> delay </span><span style="color:#CF222E;--shiki-dark:#FF7B72">=</span><span style="color:#1F2328;--shiki-dark:#E6EDF3"> policy.interItemDelay</span></span>
+<span class="line"><span style="color:#1F2328;--shiki-dark:#E6EDF3">        group.</span><span style="color:#0550AE;--shiki-dark:#79C0FF">addTask</span><span style="color:#1F2328;--shiki-dark:#E6EDF3"> {</span></span>
+<span class="line"><span style="color:#CF222E;--shiki-dark:#FF7B72">            if</span><span style="color:#1F2328;--shiki-dark:#E6EDF3"> delay </span><span style="color:#CF222E;--shiki-dark:#FF7B72">></span><span style="color:#1F2328;--shiki-dark:#E6EDF3"> .zero { </span><span style="color:#CF222E;--shiki-dark:#FF7B72">try?</span><span style="color:#CF222E;--shiki-dark:#FF7B72"> await</span><span style="color:#1F2328;--shiki-dark:#E6EDF3"> Task.</span><span style="color:#0550AE;--shiki-dark:#79C0FF">sleep</span><span style="color:#1F2328;--shiki-dark:#E6EDF3">(</span><span style="color:#0550AE;--shiki-dark:#79C0FF">for</span><span style="color:#1F2328;--shiki-dark:#E6EDF3">: delay) }</span></span>
+<span class="line"><span style="color:#CF222E;--shiki-dark:#FF7B72">            return</span><span style="color:#CF222E;--shiki-dark:#FF7B72"> await</span><span style="color:#0550AE;--shiki-dark:#79C0FF"> evaluateQuality</span><span style="color:#1F2328;--shiki-dark:#E6EDF3">(</span></span>
+<span class="line"><span style="color:#1F2328;--shiki-dark:#E6EDF3">                entry.item,</span></span>
+<span class="line"><span style="color:#0550AE;--shiki-dark:#79C0FF">                existingScore</span><span style="color:#1F2328;--shiki-dark:#E6EDF3">: entry.existingScore,</span></span>
+<span class="line"><span style="color:#0550AE;--shiki-dark:#79C0FF">                assetBox</span><span style="color:#1F2328;--shiki-dark:#E6EDF3">: assetBox,</span></span>
+<span class="line"><span style="color:#0550AE;--shiki-dark:#79C0FF">                imageLoader</span><span style="color:#1F2328;--shiki-dark:#E6EDF3">: imageLoader,</span></span>
+<span class="line"><span style="color:#0550AE;--shiki-dark:#79C0FF">                targetSize</span><span style="color:#1F2328;--shiki-dark:#E6EDF3">: analysisSize,</span></span>
+<span class="line"><span style="color:#0550AE;--shiki-dark:#79C0FF">                detailSize</span><span style="color:#1F2328;--shiki-dark:#E6EDF3">: detailSize</span></span>
+<span class="line"><span style="color:#1F2328;--shiki-dark:#E6EDF3">            )</span></span>
+<span class="line"><span style="color:#1F2328;--shiki-dark:#E6EDF3">        }</span></span>
+<span class="line"><span style="color:#1F2328;--shiki-dark:#E6EDF3">    }</span></span>
+<span class="line"></span>
+<span class="line"><span style="color:#CF222E;--shiki-dark:#FF7B72">    for</span><span style="color:#0550AE;--shiki-dark:#79C0FF"> _</span><span style="color:#CF222E;--shiki-dark:#FF7B72"> in</span><span style="color:#0550AE;--shiki-dark:#79C0FF"> 0</span><span style="color:#CF222E;--shiki-dark:#FF7B72">..&#x3C;</span><span style="color:#0550AE;--shiki-dark:#79C0FF">min</span><span style="color:#1F2328;--shiki-dark:#E6EDF3">(</span><span style="color:#0550AE;--shiki-dark:#79C0FF">max</span><span style="color:#1F2328;--shiki-dark:#E6EDF3">(</span><span style="color:#0550AE;--shiki-dark:#79C0FF">1</span><span style="color:#1F2328;--shiki-dark:#E6EDF3">, initialPolicy.maxConcurrency), uncachedBatch.</span><span style="color:#0550AE;--shiki-dark:#79C0FF">count</span><span style="color:#1F2328;--shiki-dark:#E6EDF3">) {</span></span>
+<span class="line"><span style="color:#0550AE;--shiki-dark:#79C0FF">        enqueueNext</span><span style="color:#1F2328;--shiki-dark:#E6EDF3">(</span><span style="color:#0550AE;--shiki-dark:#79C0FF">policy</span><span style="color:#1F2328;--shiki-dark:#E6EDF3">: initialPolicy)</span></span>
+<span class="line"><span style="color:#1F2328;--shiki-dark:#E6EDF3">    }</span></span>
+<span class="line"></span>
+<span class="line"><span style="color:#CF222E;--shiki-dark:#FF7B72">    for</span><span style="color:#CF222E;--shiki-dark:#FF7B72"> await</span><span style="color:#1F2328;--shiki-dark:#E6EDF3"> result </span><span style="color:#CF222E;--shiki-dark:#FF7B72">in</span><span style="color:#1F2328;--shiki-dark:#E6EDF3"> group {</span></span>
+<span class="line"><span style="color:#1F2328;--shiki-dark:#E6EDF3">        processed </span><span style="color:#CF222E;--shiki-dark:#FF7B72">+=</span><span style="color:#0550AE;--shiki-dark:#79C0FF"> 1</span></span>
+<span class="line"><span style="color:#CF222E;--shiki-dark:#FF7B72">        if</span><span style="color:#CF222E;--shiki-dark:#FF7B72"> let</span><span style="color:#1F2328;--shiki-dark:#E6EDF3"> candidate </span><span style="color:#CF222E;--shiki-dark:#FF7B72">=</span><span style="color:#1F2328;--shiki-dark:#E6EDF3"> result.candidate { continuation.</span><span style="color:#0550AE;--shiki-dark:#79C0FF">yield</span><span style="color:#1F2328;--shiki-dark:#E6EDF3">(.</span><span style="color:#0550AE;--shiki-dark:#79C0FF">candidate</span><span style="color:#1F2328;--shiki-dark:#E6EDF3">(candidate)) }</span></span>
+<span class="line"><span style="color:#1F2328;--shiki-dark:#E6EDF3">        continuation.</span><span style="color:#0550AE;--shiki-dark:#79C0FF">yield</span><span style="color:#1F2328;--shiki-dark:#E6EDF3">(.</span><span style="color:#0550AE;--shiki-dark:#79C0FF">progress</span><span style="color:#1F2328;--shiki-dark:#E6EDF3">(</span><span style="color:#0550AE;--shiki-dark:#79C0FF">processed</span><span style="color:#1F2328;--shiki-dark:#E6EDF3">: processed, </span><span style="color:#0550AE;--shiki-dark:#79C0FF">total</span><span style="color:#1F2328;--shiki-dark:#E6EDF3">: total))</span></span>
+<span class="line"></span>
+<span class="line"><span style="color:#CF222E;--shiki-dark:#FF7B72">        if</span><span style="color:#1F2328;--shiki-dark:#E6EDF3"> memoryMonitor.isTriggered {</span></span>
+<span class="line"><span style="color:#1F2328;--shiki-dark:#E6EDF3">            pausedReason </span><span style="color:#CF222E;--shiki-dark:#FF7B72">=</span><span style="color:#1F2328;--shiki-dark:#E6EDF3"> .memoryPressure</span></span>
+<span class="line"><span style="color:#1F2328;--shiki-dark:#E6EDF3">            group.</span><span style="color:#0550AE;--shiki-dark:#79C0FF">cancelAll</span><span style="color:#1F2328;--shiki-dark:#E6EDF3">()</span></span>
+<span class="line"><span style="color:#CF222E;--shiki-dark:#FF7B72">            break</span></span>
+<span class="line"><span style="color:#1F2328;--shiki-dark:#E6EDF3">        }</span></span>
+<span class="line"></span>
+<span class="line"><span style="color:#CF222E;--shiki-dark:#FF7B72">        let</span><span style="color:#1F2328;--shiki-dark:#E6EDF3"> livePolicy </span><span style="color:#CF222E;--shiki-dark:#FF7B72">=</span><span style="color:#1F2328;--shiki-dark:#E6EDF3"> ScanThermalPolicy.</span><span style="color:#0550AE;--shiki-dark:#79C0FF">evaluate</span><span style="color:#1F2328;--shiki-dark:#E6EDF3">()</span></span>
+<span class="line"><span style="color:#CF222E;--shiki-dark:#FF7B72">        if</span><span style="color:#1F2328;--shiki-dark:#E6EDF3"> livePolicy.shouldPauseForHeat {</span></span>
+<span class="line"><span style="color:#1F2328;--shiki-dark:#E6EDF3">            pausedReason </span><span style="color:#CF222E;--shiki-dark:#FF7B72">=</span><span style="color:#1F2328;--shiki-dark:#E6EDF3"> .thermalCritical</span></span>
+<span class="line"><span style="color:#1F2328;--shiki-dark:#E6EDF3">            group.</span><span style="color:#0550AE;--shiki-dark:#79C0FF">cancelAll</span><span style="color:#1F2328;--shiki-dark:#E6EDF3">()</span></span>
+<span class="line"><span style="color:#CF222E;--shiki-dark:#FF7B72">            break</span></span>
+<span class="line"><span style="color:#1F2328;--shiki-dark:#E6EDF3">        }</span></span>
+<span class="line"><span style="color:#0550AE;--shiki-dark:#79C0FF">        enqueueNext</span><span style="color:#1F2328;--shiki-dark:#E6EDF3">(</span><span style="color:#0550AE;--shiki-dark:#79C0FF">policy</span><span style="color:#1F2328;--shiki-dark:#E6EDF3">: livePolicy)</span></span>
+<span class="line"><span style="color:#1F2328;--shiki-dark:#E6EDF3">    }</span></span>
+<span class="line"><span style="color:#1F2328;--shiki-dark:#E6EDF3">}</span></span></code></pre>
+<hr>
+<h2 id="6-测试分工与架构取舍">6. 测试分工与架构取舍</h2>
+<h3 id="真机与模拟器的双层验证策略">真机与模拟器的双层验证策略</h3>
+<p>由于 <code>CalculateImageAestheticsScoresRequest</code> 在模拟器不可用，测试必须拆成两层：</p>
+<ul>
+<li><strong>模拟器快速单测（CI 每次必跑）</strong>：
+<ol>
+<li>针对 <code>classifyUtilitySubtype</code>、<code>classifyLowQuality</code> 与 <code>computeCompositeScore</code> 构造纯结构化输入矩阵，锁定招牌街景、高占比无字相框、纯文本长截图、标准发票以及人像连拍排序的边界判定结果；</li>
+<li>通过 CoreGraphics 离线绘制合成的文档小票图与纯渐变风景图，直接验证 <code>evaluateUtilitySubtype(on:)</code> 的真实 OCR + 文档分割链路及 Espresso 降级逻辑。</li>
+</ol>
+</li>
+<li><strong>真机实测（版本发布前验证）</strong>：在物理 iPhone 上跑 <code>make test-device</code> 验证完整 Neural Engine 美学评分、多请求融合与热控扫描。</li>
+</ul>
+<h3 id="适用边界与-trade-offs">适用边界与 Trade-offs</h3>
+<p>这套「Vision 美学初筛 + 三信号规则复检」方案的核心取舍，是<strong>用少数极端无文字图形场景的召回上限，换取零额外模型体积与完全可解释的规则体系</strong>：不需要在 App 包内塞入几十 MB 的自训练分类权重，阈值可根据真实用户反馈直接微调并通过单测回归锁死。已知盲区在于无文字的纯图形信息图（例如纯图标流程海报、无文字二维码局部图）和极度模糊导致 OCR 字符数跌破门限的票据。如果你的产品要求识别十余种细粒度单据（火车票、登机牌、医疗发票）并抽取结构化字段，应在 Stage 1 之后挂接专用文档模型；对于面向普通用户的全离线相册整理工具，这套纯原生 Vision 方案在包体积、隐私和电量上已经够用，没有必要为最后几个百分点引入数十 MB 的自定义权重。</p>
+<hr>
+<h2 id="faq">FAQ</h2>
+<h3 id="为什么不能把-calculateimageaestheticsscoresrequest-的-isutility-直接映射成票据或截图">为什么不能把 <code>CalculateImageAestheticsScoresRequest</code> 的 <code>isUtility</code> 直接映射成「票据或截图」？</h3>
+<p>Apple 对 <code>isUtility</code> 的定义是「技术画质过关，但缺乏分享或纪念价值的工具性照片」。除了发票、合同和截图，模型还会把停车位编号、水电表、白板随拍、快递单乃至桌面备忘照统一判为 <code>true</code>。直接展示为「信息图」会让用户觉得大量生活记录照被误标，必须在 <code>isUtility == true</code> 后做二次内容验证，将其拆分为「票据信息图」与「随手记录」。</p>
+<h3 id="为什么采用-360360-初筛--640640-复检的两阶段分辨率而不是全库直接跑-640640">为什么采用 <code>360×360</code> 初筛 + <code>640×640</code> 复检的两阶段分辨率，而不是全库直接跑 <code>640×640</code>？</h3>
+<p>美学评分模型关注构图、曝光与全局模糊度，在 <code>360×360</code> 缩略图上就能稳定产出 <code>overallScore</code> 与 <code>isUtility</code>，解码内存与 ANE 吞吐开销远低于高分辨率原图。但文档边界分割与小字号 OCR 对清晰度敏感，<code>360×360</code> 下票据文字容易丢行。把 <code>640×640</code> 解码与三模型复检严格收敛到 <code>isUtility == true</code> 的子集，可以兼顾全库扫描速度与文档分类准确率。</p>
+<h3 id="为什么-calculateimageaestheticsscoresrequest-和-classifyimagerequest-在-ios-模拟器上会失败">为什么 <code>CalculateImageAestheticsScoresRequest</code> 和 <code>ClassifyImageRequest</code> 在 iOS 模拟器上会失败？</h3>
+<p><code>CalculateImageAestheticsScoresRequest</code> 依赖真机 Neural Engine 上的端侧模型权重，iOS 模拟器直接抛出异常；<code>ClassifyImageRequest</code> 在部分模拟器运行时环境中也会因缺少 Espresso 上下文而失败。工程上既要在单测里将纯规则判定（<code>classifyUtilitySubtype</code>）与 Vision 推理完全解耦，又要在组合调用 <code>handler.perform(...)</code> 失败时退化为逐请求尝试，防止单个请求异常拖垮整张图的 OCR 和文档检测。</p>
+<h3 id="在连拍和相似照片选优中为什么不能只按-overallscore-排序">在连拍和相似照片选优中，为什么不能只按 <code>overallScore</code> 排序？</h3>
+<p><code>CalculateImageAestheticsScoresRequest</code> 评估的是整幅画面的构图、曝光与清晰度，在人物合影里，背景构图工整但主角闭眼或侧脸的照片仍可能拿到较高的 <code>overallScore</code>。在相似分组内融合 <code>DetectFaceCaptureQualityRequest</code>，按人脸包围盒面积加权汇总清晰与睁眼质量（忽略面积占比小于 <code>0.005</code> 的远处路人），再叠加上收藏与连拍精选等用户意图信号，选出的保留原图更符合直觉。</p></article><!-- Prev / Next Navigation --><nav class="mt-12 pt-6 border-t border-edge grid grid-cols-1 sm:grid-cols-2 gap-4"><a href="/blog/on-device-meeting-asr-diarization-coreml/" class="p-4 rounded-lg border border-edge bg-white dark:bg-zinc-950 hover:bg-zinc-50/70 dark:hover:bg-zinc-900/40 hover:border-espresso-500 transition-colors"><span class="font-mono text-xs uppercase tracking-wider text-zinc-500 dark:text-zinc-400">← 上一篇</span><div class="mt-1.5 text-sm font-semibold text-zinc-900 dark:text-zinc-100 line-clamp-2">端侧会议转写管线演进：Apple Silicon 上 MOSS-Transcribe 与 Nemotron-3 的选型、调优与说话人漂移根治</div></a></nav></div><!-- Right Rail: Sticky TOC Minimap (desktop) + Linked Project Card --><div class="p-4 sm:p-6 lg:p-7 bg-zinc-50/35 dark:bg-zinc-950"><div class="lg:sticky lg:top-20 flex flex-col gap-5 lg:max-h-[calc(100vh-6rem)]"><aside data-toc-minimap aria-label="文章目录" class="hidden lg:flex flex-col gap-3.5 min-h-0 flex-1 font-sans"><!-- Header & Live Scroll Progress --><div class="shrink-0 flex items-center justify-between border-b border-edge pb-2.5"><span class="font-mono text-xs font-semibold uppercase tracking-wider text-zinc-600 dark:text-zinc-400">文章目录</span><span data-toc-progress class="font-mono text-xs px-1.5 py-0.5 rounded border border-edge text-espresso-600 dark:text-espresso-400 tabular-nums">0%</span></div><!-- ChanhDai Signature Proportional Minimap Scale Bars --><div class="shrink-0 p-2.5 rounded-lg border border-edge bg-zinc-50/70 dark:bg-zinc-900/40" aria-hidden="true"><div class="flex items-center justify-between font-mono text-[11px] uppercase tracking-wider text-zinc-500 dark:text-zinc-400 mb-1.5"><span>章节缩略图</span><span>18 SEC</span></div><div class="flex flex-col gap-1"><a href="#核心结论tldr" data-toc-bar="核心结论tldr" title="核心结论（TL;DR）" class="group/bar flex items-center py-[1px]"><span style="width: 58%" class="block h-[2.5px] rounded-full transition-all duration-200 bg-espresso-500"></span></a><a href="#1-端侧相册质检的真实约束与-isutility-语义偏差" data-toc-bar="1-端侧相册质检的真实约束与-isutility-语义偏差" title="1. 端侧相册质检的真实约束与 isUtility 语义偏差" class="group/bar flex items-center py-[1px]"><span style="width: 92%" class="block h-[2.5px] rounded-full transition-all duration-200 bg-zinc-300 dark:bg-zinc-700 group-hover/bar:bg-zinc-500"></span></a><a href="#2-整体方案两阶段非对称分级流水线" data-toc-bar="2-整体方案两阶段非对称分级流水线" title="2. 整体方案：两阶段非对称分级流水线" class="group/bar flex items-center py-[1px]"><span style="width: 60.800000000000004%" class="block h-[2.5px] rounded-full transition-all duration-200 bg-zinc-300 dark:bg-zinc-700 group-hover/bar:bg-zinc-500"></span></a><a href="#3-核心实施一三信号融合与确定性规则拆分" data-toc-bar="3-核心实施一三信号融合与确定性规则拆分" title="3. 核心实施一：三信号融合与确定性规则拆分" class="group/bar flex items-center py-[1px]"><span style="width: 70.4%" class="block h-[2.5px] rounded-full transition-all duration-200 bg-zinc-300 dark:bg-zinc-700 group-hover/bar:bg-zinc-500"></span></a><a href="#31-为什么单个信号都不可靠" data-toc-bar="31-为什么单个信号都不可靠" title="3.1 为什么单个信号都不可靠" class="group/bar flex items-center py-[1px]"><span style="width: 36%" class="block h-[2.5px] rounded-full transition-all duration-200 ml-3 bg-zinc-300 dark:bg-zinc-700 group-hover/bar:bg-zinc-500"></span></a><a href="#32-单-imagerequesthandler-融合与模拟器-espresso-降级" data-toc-bar="32-单-imagerequesthandler-融合与模拟器-espresso-降级" title="3.2 单 ImageRequestHandler 融合与模拟器 Espresso 降级" class="group/bar flex items-center py-[1px]"><span style="width: 68%" class="block h-[2.5px] rounded-full transition-all duration-200 ml-3 bg-zinc-300 dark:bg-zinc-700 group-hover/bar:bg-zinc-500"></span></a><a href="#4-核心实施二连拍与相似选优中的多请求融合打分" data-toc-bar="4-核心实施二连拍与相似选优中的多请求融合打分" title="4. 核心实施二：连拍与相似选优中的多请求融合打分" class="group/bar flex items-center py-[1px]"><span style="width: 80%" class="block h-[2.5px] rounded-full transition-all duration-200 bg-zinc-300 dark:bg-zinc-700 group-hover/bar:bg-zinc-500"></span></a><a href="#41-单-imagerequesthandler-按需融合三类请求" data-toc-bar="41-单-imagerequesthandler-按需融合三类请求" title="4.1 单 ImageRequestHandler 按需融合三类请求" class="group/bar flex items-center py-[1px]"><span style="width: 68%" class="block h-[2.5px] rounded-full transition-all duration-200 ml-3 bg-zinc-300 dark:bg-zinc-700 group-hover/bar:bg-zinc-500"></span></a><a href="#42-美学分人脸捕获质量与用户意图的综合排序" data-toc-bar="42-美学分人脸捕获质量与用户意图的综合排序" title="4.2 美学分、人脸捕获质量与用户意图的综合排序" class="group/bar flex items-center py-[1px]"><span style="width: 57.599999999999994%" class="block h-[2.5px] rounded-full transition-all duration-200 ml-3 bg-zinc-300 dark:bg-zinc-700 group-hover/bar:bg-zinc-500"></span></a><a href="#5-核心实施三swift-6-并发隔离与端侧推理保护" data-toc-bar="5-核心实施三swift-6-并发隔离与端侧推理保护" title="5. 核心实施三：Swift 6 并发隔离与端侧推理保护" class="group/bar flex items-center py-[1px]"><span style="width: 89.60000000000001%" class="block h-[2.5px] rounded-full transition-all duration-200 bg-zinc-300 dark:bg-zinc-700 group-hover/bar:bg-zinc-500"></span></a><a href="#6-测试分工与架构取舍" data-toc-bar="6-测试分工与架构取舍" title="6. 测试分工与架构取舍" class="group/bar flex items-center py-[1px]"><span style="width: 58%" class="block h-[2.5px] rounded-full transition-all duration-200 bg-zinc-300 dark:bg-zinc-700 group-hover/bar:bg-zinc-500"></span></a><a href="#真机与模拟器的双层验证策略" data-toc-bar="真机与模拟器的双层验证策略" title="真机与模拟器的双层验证策略" class="group/bar flex items-center py-[1px]"><span style="width: 36%" class="block h-[2.5px] rounded-full transition-all duration-200 ml-3 bg-zinc-300 dark:bg-zinc-700 group-hover/bar:bg-zinc-500"></span></a><a href="#适用边界与-trade-offs" data-toc-bar="适用边界与-trade-offs" title="适用边界与 Trade-offs" class="group/bar flex items-center py-[1px]"><span style="width: 38.4%" class="block h-[2.5px] rounded-full transition-all duration-200 ml-3 bg-zinc-300 dark:bg-zinc-700 group-hover/bar:bg-zinc-500"></span></a><a href="#faq" data-toc-bar="faq" title="FAQ" class="group/bar flex items-center py-[1px]"><span style="width: 58%" class="block h-[2.5px] rounded-full transition-all duration-200 bg-zinc-300 dark:bg-zinc-700 group-hover/bar:bg-zinc-500"></span></a><a href="#为什么不能把-calculateimageaestheticsscoresrequest-的-isutility-直接映射成票据或截图" data-toc-bar="为什么不能把-calculateimageaestheticsscoresrequest-的-isutility-直接映射成票据或截图" title="为什么不能把 CalculateImageAestheticsScoresRequest 的 isUtility 直接映射成「票据或截图」？" class="group/bar flex items-center py-[1px]"><span style="width: 68%" class="block h-[2.5px] rounded-full transition-all duration-200 ml-3 bg-zinc-300 dark:bg-zinc-700 group-hover/bar:bg-zinc-500"></span></a><a href="#为什么采用-360360-初筛--640640-复检的两阶段分辨率而不是全库直接跑-640640" data-toc-bar="为什么采用-360360-初筛--640640-复检的两阶段分辨率而不是全库直接跑-640640" title="为什么采用 360×360 初筛 + 640×640 复检的两阶段分辨率，而不是全库直接跑 640×640？" class="group/bar flex items-center py-[1px]"><span style="width: 68%" class="block h-[2.5px] rounded-full transition-all duration-200 ml-3 bg-zinc-300 dark:bg-zinc-700 group-hover/bar:bg-zinc-500"></span></a><a href="#为什么-calculateimageaestheticsscoresrequest-和-classifyimagerequest-在-ios-模拟器上会失败" data-toc-bar="为什么-calculateimageaestheticsscoresrequest-和-classifyimagerequest-在-ios-模拟器上会失败" title="为什么 CalculateImageAestheticsScoresRequest 和 ClassifyImageRequest 在 iOS 模拟器上会失败？" class="group/bar flex items-center py-[1px]"><span style="width: 68%" class="block h-[2.5px] rounded-full transition-all duration-200 ml-3 bg-zinc-300 dark:bg-zinc-700 group-hover/bar:bg-zinc-500"></span></a><a href="#在连拍和相似照片选优中为什么不能只按-overallscore-排序" data-toc-bar="在连拍和相似照片选优中为什么不能只按-overallscore-排序" title="在连拍和相似照片选优中，为什么不能只按 overallScore 排序？" class="group/bar flex items-center py-[1px]"><span style="width: 68%" class="block h-[2.5px] rounded-full transition-all duration-200 ml-3 bg-zinc-300 dark:bg-zinc-700 group-hover/bar:bg-zinc-500"></span></a></div></div><!-- Full Textual Section Links --><nav data-toc-nav class="space-y-0.5 text-[13.5px] min-h-24 flex-1 overflow-y-auto pr-1"><a href="#核心结论tldr" data-toc-link="核心结论tldr" class="block py-1.5 border-l-2 transition-colors leading-[1.45] text-pretty pl-3 font-medium border-espresso-500 text-zinc-950 dark:text-zinc-50">核心结论（TL;DR）</a><a href="#1-端侧相册质检的真实约束与-isutility-语义偏差" data-toc-link="1-端侧相册质检的真实约束与-isutility-语义偏差" class="block py-1.5 border-l-2 transition-colors leading-[1.45] text-pretty pl-3 font-medium border-transparent text-zinc-500 dark:text-zinc-400 hover:text-zinc-900 dark:hover:text-zinc-200 hover:border-zinc-300 dark:hover:border-zinc-700">1. 端侧相册质检的真实约束与 isUtility 语义偏差</a><a href="#2-整体方案两阶段非对称分级流水线" data-toc-link="2-整体方案两阶段非对称分级流水线" class="block py-1.5 border-l-2 transition-colors leading-[1.45] text-pretty pl-3 font-medium border-transparent text-zinc-500 dark:text-zinc-400 hover:text-zinc-900 dark:hover:text-zinc-200 hover:border-zinc-300 dark:hover:border-zinc-700">2. 整体方案：两阶段非对称分级流水线</a><a href="#3-核心实施一三信号融合与确定性规则拆分" data-toc-link="3-核心实施一三信号融合与确定性规则拆分" class="block py-1.5 border-l-2 transition-colors leading-[1.45] text-pretty pl-3 font-medium border-transparent text-zinc-500 dark:text-zinc-400 hover:text-zinc-900 dark:hover:text-zinc-200 hover:border-zinc-300 dark:hover:border-zinc-700">3. 核心实施一：三信号融合与确定性规则拆分</a><a href="#31-为什么单个信号都不可靠" data-toc-link="31-为什么单个信号都不可靠" class="block py-1.5 border-l-2 transition-colors leading-[1.45] text-pretty pl-5 text-[12.5px] border-transparent text-zinc-500 dark:text-zinc-400 hover:text-zinc-900 dark:hover:text-zinc-200 hover:border-zinc-300 dark:hover:border-zinc-700">3.1 为什么单个信号都不可靠</a><a href="#32-单-imagerequesthandler-融合与模拟器-espresso-降级" data-toc-link="32-单-imagerequesthandler-融合与模拟器-espresso-降级" class="block py-1.5 border-l-2 transition-colors leading-[1.45] text-pretty pl-5 text-[12.5px] border-transparent text-zinc-500 dark:text-zinc-400 hover:text-zinc-900 dark:hover:text-zinc-200 hover:border-zinc-300 dark:hover:border-zinc-700">3.2 单 ImageRequestHandler 融合与模拟器 Espresso 降级</a><a href="#4-核心实施二连拍与相似选优中的多请求融合打分" data-toc-link="4-核心实施二连拍与相似选优中的多请求融合打分" class="block py-1.5 border-l-2 transition-colors leading-[1.45] text-pretty pl-3 font-medium border-transparent text-zinc-500 dark:text-zinc-400 hover:text-zinc-900 dark:hover:text-zinc-200 hover:border-zinc-300 dark:hover:border-zinc-700">4. 核心实施二：连拍与相似选优中的多请求融合打分</a><a href="#41-单-imagerequesthandler-按需融合三类请求" data-toc-link="41-单-imagerequesthandler-按需融合三类请求" class="block py-1.5 border-l-2 transition-colors leading-[1.45] text-pretty pl-5 text-[12.5px] border-transparent text-zinc-500 dark:text-zinc-400 hover:text-zinc-900 dark:hover:text-zinc-200 hover:border-zinc-300 dark:hover:border-zinc-700">4.1 单 ImageRequestHandler 按需融合三类请求</a><a href="#42-美学分人脸捕获质量与用户意图的综合排序" data-toc-link="42-美学分人脸捕获质量与用户意图的综合排序" class="block py-1.5 border-l-2 transition-colors leading-[1.45] text-pretty pl-5 text-[12.5px] border-transparent text-zinc-500 dark:text-zinc-400 hover:text-zinc-900 dark:hover:text-zinc-200 hover:border-zinc-300 dark:hover:border-zinc-700">4.2 美学分、人脸捕获质量与用户意图的综合排序</a><a href="#5-核心实施三swift-6-并发隔离与端侧推理保护" data-toc-link="5-核心实施三swift-6-并发隔离与端侧推理保护" class="block py-1.5 border-l-2 transition-colors leading-[1.45] text-pretty pl-3 font-medium border-transparent text-zinc-500 dark:text-zinc-400 hover:text-zinc-900 dark:hover:text-zinc-200 hover:border-zinc-300 dark:hover:border-zinc-700">5. 核心实施三：Swift 6 并发隔离与端侧推理保护</a><a href="#6-测试分工与架构取舍" data-toc-link="6-测试分工与架构取舍" class="block py-1.5 border-l-2 transition-colors leading-[1.45] text-pretty pl-3 font-medium border-transparent text-zinc-500 dark:text-zinc-400 hover:text-zinc-900 dark:hover:text-zinc-200 hover:border-zinc-300 dark:hover:border-zinc-700">6. 测试分工与架构取舍</a><a href="#真机与模拟器的双层验证策略" data-toc-link="真机与模拟器的双层验证策略" class="block py-1.5 border-l-2 transition-colors leading-[1.45] text-pretty pl-5 text-[12.5px] border-transparent text-zinc-500 dark:text-zinc-400 hover:text-zinc-900 dark:hover:text-zinc-200 hover:border-zinc-300 dark:hover:border-zinc-700">真机与模拟器的双层验证策略</a><a href="#适用边界与-trade-offs" data-toc-link="适用边界与-trade-offs" class="block py-1.5 border-l-2 transition-colors leading-[1.45] text-pretty pl-5 text-[12.5px] border-transparent text-zinc-500 dark:text-zinc-400 hover:text-zinc-900 dark:hover:text-zinc-200 hover:border-zinc-300 dark:hover:border-zinc-700">适用边界与 Trade-offs</a><a href="#faq" data-toc-link="faq" class="block py-1.5 border-l-2 transition-colors leading-[1.45] text-pretty pl-3 font-medium border-transparent text-zinc-500 dark:text-zinc-400 hover:text-zinc-900 dark:hover:text-zinc-200 hover:border-zinc-300 dark:hover:border-zinc-700">FAQ</a><a href="#为什么不能把-calculateimageaestheticsscoresrequest-的-isutility-直接映射成票据或截图" data-toc-link="为什么不能把-calculateimageaestheticsscoresrequest-的-isutility-直接映射成票据或截图" class="block py-1.5 border-l-2 transition-colors leading-[1.45] text-pretty pl-5 text-[12.5px] border-transparent text-zinc-500 dark:text-zinc-400 hover:text-zinc-900 dark:hover:text-zinc-200 hover:border-zinc-300 dark:hover:border-zinc-700">为什么不能把 CalculateImageAestheticsScoresRequest 的 isUtility 直接映射成「票据或截图」？</a><a href="#为什么采用-360360-初筛--640640-复检的两阶段分辨率而不是全库直接跑-640640" data-toc-link="为什么采用-360360-初筛--640640-复检的两阶段分辨率而不是全库直接跑-640640" class="block py-1.5 border-l-2 transition-colors leading-[1.45] text-pretty pl-5 text-[12.5px] border-transparent text-zinc-500 dark:text-zinc-400 hover:text-zinc-900 dark:hover:text-zinc-200 hover:border-zinc-300 dark:hover:border-zinc-700">为什么采用 360×360 初筛 + 640×640 复检的两阶段分辨率，而不是全库直接跑 640×640？</a><a href="#为什么-calculateimageaestheticsscoresrequest-和-classifyimagerequest-在-ios-模拟器上会失败" data-toc-link="为什么-calculateimageaestheticsscoresrequest-和-classifyimagerequest-在-ios-模拟器上会失败" class="block py-1.5 border-l-2 transition-colors leading-[1.45] text-pretty pl-5 text-[12.5px] border-transparent text-zinc-500 dark:text-zinc-400 hover:text-zinc-900 dark:hover:text-zinc-200 hover:border-zinc-300 dark:hover:border-zinc-700">为什么 CalculateImageAestheticsScoresRequest 和 ClassifyImageRequest 在 iOS 模拟器上会失败？</a><a href="#在连拍和相似照片选优中为什么不能只按-overallscore-排序" data-toc-link="在连拍和相似照片选优中为什么不能只按-overallscore-排序" class="block py-1.5 border-l-2 transition-colors leading-[1.45] text-pretty pl-5 text-[12.5px] border-transparent text-zinc-500 dark:text-zinc-400 hover:text-zinc-900 dark:hover:text-zinc-200 hover:border-zinc-300 dark:hover:border-zinc-700">在连拍和相似照片选优中，为什么不能只按 overallScore 排序？</a></nav></aside><div class="shrink-0 p-4 rounded-lg border border-edge bg-white dark:bg-zinc-900/40 space-y-2.5"><div class="flex items-center justify-between font-mono text-xs uppercase tracking-wider text-zinc-500 dark:text-zinc-400"><span>关联项目</span><span>iOS 18.2+ · App Store</span></div><div class="flex items-center gap-2.5"><img src="/images/apps/photocleaner.png" alt="轻拾 — 相册整理与瘦身" width="32" height="32" loading="lazy" class="w-8 h-8 rounded-lg border border-edge shrink-0 object-cover"><a href="/apps/photocleaner/" class="block text-[15px] font-bold text-zinc-900 dark:text-zinc-100 hover:text-espresso-500 transition-colors truncate">轻拾 — 相册整理与瘦身</a></div><p class="text-[13px] text-zinc-600 dark:text-zinc-400 leading-relaxed">100% 纯离线原生 iOS 相册整理与瘦身工具：按月轻划清理、4K 视频与实况照片瘦身、本机相似与模糊废片筛查，无账号零上传</p><div class="pt-1 flex items-center justify-between font-mono text-xs"><span class="inline-flex items-center gap-1.5 text-zinc-600 dark:text-zinc-400"><span class="w-2 h-2 rounded-full" style="background-color: #F05138;"></span>Swift · v1.0</span><a href="https://apps.apple.com/cn/app/photocleaner/id6849510458" target="_blank" rel="noopener noreferrer" class="text-espresso-600 dark:text-espresso-400 hover:underline">App Store ↗</a></div></div></div></div></div><div id="espresso-lightbox-modal" role="dialog" aria-modal="true" aria-hidden="true" class="fixed inset-0 z-50 hidden flex-col justify-between bg-[#070a12]/92 backdrop-blur-2xl select-none opacity-0 transition-opacity duration-200 ease-out"><!-- Top Floating Glass HUD --><header class="relative z-20 flex items-center justify-between gap-3 px-4 sm:px-6 py-3.5 border-b border-white/[0.08] bg-zinc-950/55 backdrop-blur-md"><div class="flex items-center gap-3 min-w-0"><span id="espresso-lightbox-counter" class="hidden sm:inline-flex items-center px-2 py-0.5 rounded-md bg-white/[0.07] border border-white/10 font-mono text-[11px] text-zinc-200 tabular-nums shrink-0">01 / 01</span><span id="espresso-lightbox-spec" class="font-mono text-[11px] text-espresso-400 truncate">FIG · BLUEPRINT INSPECTOR</span><span id="espresso-lightbox-dims" class="hidden md:inline-flex font-mono text-[10.5px] text-zinc-400 shrink-0 tabular-nums"></span></div><!-- Zoom & Action Toolbar --><div class="flex items-center gap-1.5 shrink-0"><div class="hidden sm:inline-flex items-center p-0.5 rounded-lg border border-white/10 bg-white/[0.05] font-mono text-[11px] text-zinc-300"><button type="button" id="espresso-lightbox-zoom-out" title="Zoom out (-)" aria-label="Zoom out" class="w-7 h-7 inline-flex items-center justify-center rounded-md hover:bg-white/10 hover:text-white transition-colors cursor-pointer">−</button><button type="button" id="espresso-lightbox-zoom-reset" title="Reset zoom (0)" class="min-w-[46px] h-7 px-2 inline-flex items-center justify-center rounded-md hover:bg-white/10 hover:text-white transition-colors cursor-pointer tabular-nums">Fit</button><button type="button" id="espresso-lightbox-zoom-in" title="Zoom in (+)" aria-label="Zoom in" class="w-7 h-7 inline-flex items-center justify-center rounded-md hover:bg-white/10 hover:text-white transition-colors cursor-pointer">+</button></div><a id="espresso-lightbox-raw" href="#" target="_blank" rel="noopener noreferrer" title="Open original image" aria-label="Open original image" class="w-8 h-8 inline-flex items-center justify-center rounded-lg border border-white/10 bg-white/[0.05] text-zinc-300 hover:bg-white/12 hover:text-white transition-colors"><svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 3h6v6"></path><path d="M10 14 21 3"></path><path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"></path></svg></a><button type="button" id="espresso-lightbox-close" title="Close (ESC)" aria-label="Close lightbox" class="inline-flex items-center gap-1.5 h-8 px-3 rounded-lg border border-white/12 bg-white/[0.07] text-zinc-100 hover:bg-white/15 font-mono text-[11px] transition-colors cursor-pointer"><svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 6 6 18"></path><path d="m6 6 12 12"></path></svg><span class="hidden sm:inline">ESC</span></button></div></header><!-- Center Stage --><div id="espresso-lightbox-stage" class="relative flex-1 min-h-0 flex items-center justify-center overflow-hidden px-4 sm:px-16 py-4"><!-- Prev Button --><button type="button" id="espresso-lightbox-prev" aria-label="Previous image" class="hidden absolute left-3 sm:left-5 z-20 w-10 h-10 rounded-full border border-white/12 bg-zinc-950/70 backdrop-blur-md text-zinc-200 hover:text-white hover:bg-zinc-900 hover:border-white/25 items-center justify-center transition-all cursor-pointer shadow-lg"><svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m15 18-6-6 6-6"></path></svg></button><!-- Image Frame --><div id="espresso-lightbox-viewport" class="relative max-w-full max-h-full flex items-center justify-center transition-transform duration-200 ease-out origin-center"><img id="espresso-lightbox-img" alt="" draggable="false" class="max-w-[92vw] sm:max-w-[84vw] max-h-[68vh] sm:max-h-[72vh] w-auto h-auto object-contain rounded-xl ring-1 ring-white/15 shadow-[0_28px_90px_-18px_rgba(0,0,0,0.85)] bg-white cursor-zoom-in transition-[opacity,transform] duration-200 ease-out"></div><!-- Next Button --><button type="button" id="espresso-lightbox-next" aria-label="Next image" class="hidden absolute right-3 sm:right-5 z-20 w-10 h-10 rounded-full border border-white/12 bg-zinc-950/70 backdrop-blur-md text-zinc-200 hover:text-white hover:bg-zinc-900 hover:border-white/25 items-center justify-center transition-all cursor-pointer shadow-lg"><svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9 18 6-6-6-6"></path></svg></button></div><!-- Bottom Caption & Filmstrip Dock --><footer class="relative z-20 px-4 sm:px-6 pb-4 pt-2.5 border-t border-white/[0.08] bg-zinc-950/60 backdrop-blur-md flex flex-col items-center gap-2.5"><p id="espresso-lightbox-caption" class="text-xs sm:text-[13px] text-zinc-200 text-center max-w-3xl leading-relaxed line-clamp-2"></p><div id="espresso-lightbox-thumbs" class="hidden items-center gap-2 overflow-x-auto max-w-full py-0.5 px-1"></div></footer></div><script type="module" src="/_astro/DaiLightbox.astro_astro_type_script_index_0_lang.B9mndA7q.js"></script></div><div class="flex-1"></div><!-- Minimalist Site Footer --><footer class="mt-[-1px] screen-line-top bg-slate-50/50 dark:bg-[#090d16] px-6 py-6"><div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4 text-sm text-zinc-600 dark:text-zinc-400"><!-- Brand & Copyright --><div class="flex flex-wrap items-center gap-2.5"><a href="/" class="group inline-flex items-center"><span class="inline-flex items-center gap-1.5"><svg viewBox="11.6 8.6 42 46" fill="none" aria-hidden="true" class="shrink-0 text-slate-900 dark:text-slate-100 w-3.5 h-4"><path d="M 15.4 9.6 H 21.6 A 1.4 1.4 0 0 1 23 11 V 31.2 A 2 2 0 0 0 25 33.2 H 42.4 A 10.2 10.2 0 0 1 42.4 53.6 H 15.4 A 2.8 2.8 0 0 1 12.6 50.8 V 12.4 A 2.8 2.8 0 0 1 15.4 9.6 Z" fill="currentColor"></path><path d="M 29 9.6 H 40 A 9.8 9.8 0 0 1 40 29.2 H 29 A 1.6 1.6 0 0 1 27.4 27.6 V 11.2 A 1.6 1.6 0 0 1 29 9.6 Z" class="fill-espresso-600 dark:fill-espresso-500 transition-transform duration-200 ease-out group-hover:translate-x-[1.2px] group-hover:-translate-y-[0.8px]"></path></svg><span class="inline-flex items-baseline leading-none select-none font-sans text-[13.5px] tracking-[-0.03em]"><span class="font-bold text-zinc-950 dark:text-zinc-50">bitsbytes</span><span class="font-medium text-zinc-500 dark:text-zinc-400 group-hover:text-zinc-800 dark:group-hover:text-zinc-200 transition-colors">lab</span></span></span></a><span class="text-zinc-300 dark:text-zinc-700">·</span><span>独立开发 · 技术分享</span><span class="text-zinc-300 dark:text-zinc-700">·</span><span>© 2026 MIT &amp; CC BY 4.0</span></div><!-- Related Links (GitHub, Navigation, llms.txt, RSS) --><nav aria-label="Footer" class="flex flex-wrap items-center gap-x-5 gap-y-2 font-mono text-[13px]"><a href="https://github.com/twn39" target="_blank" rel="noopener noreferrer" class="text-zinc-600 dark:text-zinc-400 hover:text-zinc-950 dark:hover:text-white transition-colors">github.com/twn39</a><a href="/projects/" class="text-zinc-600 dark:text-zinc-400 hover:text-zinc-950 dark:hover:text-white transition-colors font-sans text-sm">开源项目</a><a href="/closed-source/" class="text-zinc-600 dark:text-zinc-400 hover:text-zinc-950 dark:hover:text-white transition-colors font-sans text-sm">闭源项目</a><a href="/blog/" class="text-zinc-600 dark:text-zinc-400 hover:text-zinc-950 dark:hover:text-white transition-colors font-sans text-sm">技术博客</a><a href="/llms.txt" class="text-zinc-600 dark:text-zinc-400 hover:text-espresso-600 dark:hover:text-espresso-400 transition-colors">llms.txt</a><a href="/llms-full.txt" class="text-zinc-600 dark:text-zinc-400 hover:text-espresso-600 dark:hover:text-espresso-400 transition-colors">llms-full.txt</a><a href="/rss.xml" class="text-zinc-600 dark:text-zinc-400 hover:text-zinc-950 dark:hover:text-white transition-colors">RSS</a></nav></div></footer></main><!-- Global Search Command Palette --><div id="espresso-search-modal" role="dialog" aria-modal="true" aria-hidden="true" class="fixed inset-0 z-50 hidden items-start justify-center pt-[12vh] px-4 bg-zinc-950/75 backdrop-blur-xs"><div class="w-full max-w-xl rounded-xl border border-edge bg-white dark:bg-zinc-950 shadow-2xl overflow-hidden"><div class="px-4 py-3 border-b border-edge flex items-center gap-3"><span class="font-mono text-xs text-espresso-500">⌘K</span><input id="espresso-search-input" type="search" autocomplete="off" placeholder="搜索项目名称、技术文章标题或标签..." class="w-full bg-transparent text-sm text-zinc-900 dark:text-zinc-100 placeholder:text-zinc-400 focus:outline-none"><button type="button" id="espresso-search-close" class="font-mono text-xs px-2 py-1 rounded border border-edge text-zinc-500 dark:text-zinc-400 hover:text-zinc-800 dark:hover:text-zinc-200 cursor-pointer shrink-0">ESC 关闭</button></div><div id="espresso-search-results" class="max-h-80 overflow-y-auto divide-y divide-edge"><a href="/projects/pylibheif/" data-search-item data-search-haystack="pylibheif 基于 nanobind 构建的高性能 libheif (heic / avif / jpeg2000) python 零拷贝绑定 python twn39/pylibheif" class="block px-4 py-3 hover:bg-zinc-50 dark:hover:bg-zinc-900/70 transition-colors"><div class="flex items-center justify-between gap-2"><span class="text-sm font-medium text-zinc-900 dark:text-zinc-100 truncate">pylibheif</span><span class="font-mono text-xs px-2 py-0.5 rounded border border-zinc-200 dark:border-zinc-800 text-zinc-500 dark:text-zinc-400 shrink-0">开源仓库</span></div><p class="mt-0.5 text-[13px] text-zinc-600 dark:text-zinc-400 truncate">基于 nanobind 构建的高性能 libheif (HEIC / AVIF / JPEG2000) Python 零拷贝绑定</p></a><a href="/projects/pyopenxlsx/" data-search-item data-search-haystack="pyopenxlsx 基于 openxlsx-nx c++ 内核的高吞吐 python excel (.xlsx) 读写引擎 python twn39/pyopenxlsx" class="block px-4 py-3 hover:bg-zinc-50 dark:hover:bg-zinc-900/70 transition-colors"><div class="flex items-center justify-between gap-2"><span class="text-sm font-medium text-zinc-900 dark:text-zinc-100 truncate">pyopenxlsx</span><span class="font-mono text-xs px-2 py-0.5 rounded border border-zinc-200 dark:border-zinc-800 text-zinc-500 dark:text-zinc-400 shrink-0">开源仓库</span></div><p class="mt-0.5 text-[13px] text-zinc-600 dark:text-zinc-400 truncate">基于 OpenXLSX-NX C++ 内核的高吞吐 Python Excel (.xlsx) 读写引擎</p></a><a href="/projects/codegraph-gen/" data-search-item data-search-haystack="codegraph-gen 面向 claude code / codex / cursor 等编码 agent 的 14 语言静态代码知识图谱与离线拓扑浏览器 python twn39/codegraph-gen" class="block px-4 py-3 hover:bg-zinc-50 dark:hover:bg-zinc-900/70 transition-colors"><div class="flex items-center justify-between gap-2"><span class="text-sm font-medium text-zinc-900 dark:text-zinc-100 truncate">codegraph-gen</span><span class="font-mono text-xs px-2 py-0.5 rounded border border-zinc-200 dark:border-zinc-800 text-zinc-500 dark:text-zinc-400 shrink-0">开源仓库</span></div><p class="mt-0.5 text-[13px] text-zinc-600 dark:text-zinc-400 truncate">面向 Claude Code / Codex / Cursor 等编码 Agent 的 14 语言静态代码知识图谱与离线拓扑浏览器</p></a><a href="/projects/yt-dlp-qt-gui/" data-search-item data-search-haystack="yt-dlp-qt-gui 基于 pyside6-essentials 与 yt-dlp 内核构建的轻量级跨平台流媒体下载工具 python twn39/yt-dlp-qt-gui" class="block px-4 py-3 hover:bg-zinc-50 dark:hover:bg-zinc-900/70 transition-colors"><div class="flex items-center justify-between gap-2"><span class="text-sm font-medium text-zinc-900 dark:text-zinc-100 truncate">yt-dlp-qt-gui</span><span class="font-mono text-xs px-2 py-0.5 rounded border border-zinc-200 dark:border-zinc-800 text-zinc-500 dark:text-zinc-400 shrink-0">开源仓库</span></div><p class="mt-0.5 text-[13px] text-zinc-600 dark:text-zinc-400 truncate">基于 PySide6-Essentials 与 yt-dlp 内核构建的轻量级跨平台流媒体下载工具</p></a><a href="/projects/openxlsx-nx/" data-search-item data-search-haystack="openxlsx-nx 面向现代 c++17 安全加固与流式性能优化的下一代 .xlsx 文档引擎 c++ twn39/openxlsx-nx" class="block px-4 py-3 hover:bg-zinc-50 dark:hover:bg-zinc-900/70 transition-colors"><div class="flex items-center justify-between gap-2"><span class="text-sm font-medium text-zinc-900 dark:text-zinc-100 truncate">OpenXLSX-NX</span><span class="font-mono text-xs px-2 py-0.5 rounded border border-zinc-200 dark:border-zinc-800 text-zinc-500 dark:text-zinc-400 shrink-0">开源仓库</span></div><p class="mt-0.5 text-[13px] text-zinc-600 dark:text-zinc-400 truncate">面向现代 C++17 安全加固与流式性能优化的下一代 .xlsx 文档引擎</p></a><a href="/projects/tex2math/" data-search-item data-search-haystack="tex2math 极速、零拷贝、高容错的 rust latex 数学公式转原生 mathml 编译器与 cli rust twn39/tex2math" class="block px-4 py-3 hover:bg-zinc-50 dark:hover:bg-zinc-900/70 transition-colors"><div class="flex items-center justify-between gap-2"><span class="text-sm font-medium text-zinc-900 dark:text-zinc-100 truncate">tex2math</span><span class="font-mono text-xs px-2 py-0.5 rounded border border-zinc-200 dark:border-zinc-800 text-zinc-500 dark:text-zinc-400 shrink-0">开源仓库</span></div><p class="mt-0.5 text-[13px] text-zinc-600 dark:text-zinc-400 truncate">极速、零拷贝、高容错的 Rust LaTeX 数学公式转原生 MathML 编译器与 CLI</p></a><a href="/apps/photocleaner/" data-search-item data-search-haystack="photocleaner 100% 纯离线原生 ios 相册整理与瘦身工具：按月轻划清理、4k 视频与实况照片瘦身、本机相似与模糊废片筛查，无账号零上传 swift ios app store · id 6849510458" class="block px-4 py-3 hover:bg-zinc-50 dark:hover:bg-zinc-900/70 transition-colors"><div class="flex items-center justify-between gap-2"><span class="text-sm font-medium text-zinc-900 dark:text-zinc-100 truncate">PhotoCleaner</span><span class="font-mono text-xs px-2 py-0.5 rounded border border-zinc-200 dark:border-zinc-800 text-zinc-500 dark:text-zinc-400 shrink-0">闭源系统</span></div><p class="mt-0.5 text-[13px] text-zinc-600 dark:text-zinc-400 truncate">100% 纯离线原生 iOS 相册整理与瘦身工具：按月轻划清理、4K 视频与实况照片瘦身、本机相似与模糊废片筛查，无账号零上传</p></a><a href="/apps/docscanner/" data-search-item data-search-haystack="docscanner 100% 纯离线端侧 ai 文档扫描仪：集成 10 款本地 coreml 模型，集曲面展平、去影去手写、50 语种 ocr 与多格式导出于一体 swift ios app store · id 6846714280" class="block px-4 py-3 hover:bg-zinc-50 dark:hover:bg-zinc-900/70 transition-colors"><div class="flex items-center justify-between gap-2"><span class="text-sm font-medium text-zinc-900 dark:text-zinc-100 truncate">DocScanner</span><span class="font-mono text-xs px-2 py-0.5 rounded border border-zinc-200 dark:border-zinc-800 text-zinc-500 dark:text-zinc-400 shrink-0">闭源系统</span></div><p class="mt-0.5 text-[13px] text-zinc-600 dark:text-zinc-400 truncate">100% 纯离线端侧 AI 文档扫描仪：集成 10 款本地 CoreML 模型，集曲面展平、去影去手写、50 语种 OCR 与多格式导出于一体</p></a><a href="/apps/corehud/" data-search-item data-search-haystack="corehud 基于 swift 6 与零分配 rust 遥测内核打造的轻量级 macos 桌面悬浮与菜单栏硬件监控工具 swift macos app store · id 6842302319" class="block px-4 py-3 hover:bg-zinc-50 dark:hover:bg-zinc-900/70 transition-colors"><div class="flex items-center justify-between gap-2"><span class="text-sm font-medium text-zinc-900 dark:text-zinc-100 truncate">CoreHUD</span><span class="font-mono text-xs px-2 py-0.5 rounded border border-zinc-200 dark:border-zinc-800 text-zinc-500 dark:text-zinc-400 shrink-0">闭源系统</span></div><p class="mt-0.5 text-[13px] text-zinc-600 dark:text-zinc-400 truncate">基于 Swift 6 与零分配 Rust 遥测内核打造的轻量级 macOS 桌面悬浮与菜单栏硬件监控工具</p></a><a href="/apps/espresso/" data-search-item data-search-haystack="espresso 基于 metal 3d lut 实时渲染与场景线性 bayer raw 显影的专业胶片模拟相机 swift ios app store · id 6802915035" class="block px-4 py-3 hover:bg-zinc-50 dark:hover:bg-zinc-900/70 transition-colors"><div class="flex items-center justify-between gap-2"><span class="text-sm font-medium text-zinc-900 dark:text-zinc-100 truncate">Espresso</span><span class="font-mono text-xs px-2 py-0.5 rounded border border-zinc-200 dark:border-zinc-800 text-zinc-500 dark:text-zinc-400 shrink-0">闭源系统</span></div><p class="mt-0.5 text-[13px] text-zinc-600 dark:text-zinc-400 truncate">基于 Metal 3D LUT 实时渲染与场景线性 Bayer RAW 显影的专业胶片模拟相机</p></a><a href="/apps/fangcun/" data-search-item data-search-haystack="fangcun 拍摄即创作：融合程序化齿孔几何、本地优先 grdb 存储与 icloud 同步的复古邮票相机 swift ios app store · id 6795181081" class="block px-4 py-3 hover:bg-zinc-50 dark:hover:bg-zinc-900/70 transition-colors"><div class="flex items-center justify-between gap-2"><span class="text-sm font-medium text-zinc-900 dark:text-zinc-100 truncate">Fangcun</span><span class="font-mono text-xs px-2 py-0.5 rounded border border-zinc-200 dark:border-zinc-800 text-zinc-500 dark:text-zinc-400 shrink-0">闭源系统</span></div><p class="mt-0.5 text-[13px] text-zinc-600 dark:text-zinc-400 truncate">拍摄即创作：融合程序化齿孔几何、本地优先 GRDB 存储与 iCloud 同步的复古邮票相机</p></a><a href="/apps/cappuccino/" data-search-item data-search-haystack="cappuccino 基于纯代码 appkit、screencapturekit 与端侧视觉 ai 构建的 macos 菜单栏截屏利器 swift macos mac app store · id 6792465311" class="block px-4 py-3 hover:bg-zinc-50 dark:hover:bg-zinc-900/70 transition-colors"><div class="flex items-center justify-between gap-2"><span class="text-sm font-medium text-zinc-900 dark:text-zinc-100 truncate">Cappuccino</span><span class="font-mono text-xs px-2 py-0.5 rounded border border-zinc-200 dark:border-zinc-800 text-zinc-500 dark:text-zinc-400 shrink-0">闭源系统</span></div><p class="mt-0.5 text-[13px] text-zinc-600 dark:text-zinc-400 truncate">基于纯代码 AppKit、ScreenCaptureKit 与端侧视觉 AI 构建的 macOS 菜单栏截屏利器</p></a><a href="/apps/symmath/" data-search-item data-search-haystack="symmath 通过 swift 原生 c++ 互操作驱动 symengine 的 apple 跨平台符号代数计算器与函数绘图仪 swift ios &amp; macos app store · id 6765642699" class="block px-4 py-3 hover:bg-zinc-50 dark:hover:bg-zinc-900/70 transition-colors"><div class="flex items-center justify-between gap-2"><span class="text-sm font-medium text-zinc-900 dark:text-zinc-100 truncate">SymMath</span><span class="font-mono text-xs px-2 py-0.5 rounded border border-zinc-200 dark:border-zinc-800 text-zinc-500 dark:text-zinc-400 shrink-0">闭源系统</span></div><p class="mt-0.5 text-[13px] text-zinc-600 dark:text-zinc-400 truncate">通过 Swift 原生 C++ 互操作驱动 SymEngine 的 Apple 跨平台符号代数计算器与函数绘图仪</p></a><a href="/blog/vision-image-aesthetics-two-stage-classification/" data-search-item data-search-haystack="ios 18 vision 美学评分实战：为什么不能直接信任 isutility，以及两阶段端侧分类架构 结合 photocleaner 离线相册质检的真实工程实现，解析 apple vision 的 calculateimageaestheticsscoresrequest 评分语义与 isutility 误报根因，给出两阶段三信号复检、人像场景多请求融合打分以及 swift 6 端侧推理热控并发防线的完整落地代码。 photocleaner vision ios swift 6 on-device ml photokit" class="block px-4 py-3 hover:bg-zinc-50 dark:hover:bg-zinc-900/70 transition-colors"><div class="flex items-center justify-between gap-2"><span class="text-sm font-medium text-zinc-900 dark:text-zinc-100 truncate">iOS 18 Vision 美学评分实战：为什么不能直接信任 isUtility，以及两阶段端侧分类架构</span><span class="font-mono text-xs px-2 py-0.5 rounded border border-zinc-200 dark:border-zinc-800 text-zinc-500 dark:text-zinc-400 shrink-0">技术长文</span></div><p class="mt-0.5 text-[13px] text-zinc-600 dark:text-zinc-400 truncate">结合 PhotoCleaner 离线相册质检的真实工程实现，解析 Apple Vision 的 CalculateImageAestheticsScoresRequest 评分语义与 isUtility 误报根因，给出两阶段三信号复检、人像场景多请求融合打分以及 Swift 6 端侧推理热控并发防线的完整落地代码。</p></a><a href="/blog/on-device-meeting-asr-diarization-coreml/" data-search-item data-search-haystack="端侧会议转写管线演进：apple silicon 上 moss-transcribe 与 nemotron-3 的选型、调优与说话人漂移根治 在 apple m1 pro 上基于 18 分钟真实双轨会议录音，对比 pyannotecommunity1 与 nemotron-3-diarization、fun-asr-nano 与 moss-transcribe-diarize-coreml 的实测表现，复盘 core ml 异构调度、qwen3 尾段 prefill 优化及 aosc 说话人漂移的根因与修复。 core ml asr speaker diarization swift apple silicon audio" class="block px-4 py-3 hover:bg-zinc-50 dark:hover:bg-zinc-900/70 transition-colors"><div class="flex items-center justify-between gap-2"><span class="text-sm font-medium text-zinc-900 dark:text-zinc-100 truncate">端侧会议转写管线演进：Apple Silicon 上 MOSS-Transcribe 与 Nemotron-3 的选型、调优与说话人漂移根治</span><span class="font-mono text-xs px-2 py-0.5 rounded border border-zinc-200 dark:border-zinc-800 text-zinc-500 dark:text-zinc-400 shrink-0">技术长文</span></div><p class="mt-0.5 text-[13px] text-zinc-600 dark:text-zinc-400 truncate">在 Apple M1 Pro 上基于 18 分钟真实双轨会议录音，对比 PyannoteCommunity1 与 Nemotron-3-Diarization、Fun-ASR-Nano 与 MOSS-Transcribe-Diarize-CoreML 的实测表现，复盘 Core ML 异构调度、Qwen3 尾段 prefill 优化及 AOSC 说话人漂移的根因与修复。</p></a><a href="/blog/nanobind-3-pytafast-architecture/" data-search-item data-search-haystack="nanobind 3.x 高性能数值扩展实战：从 pytafast 封装 150+ ta-lib 指标看零拷贝、free-threading 与架构取舍 结合 pytafast v0.6.2 在 nanobind 3.2.0 上封装 150+ ta-lib 指标的工程实践，剖析 split mode 与 linked mode 选型、nb::ndarray 零拷贝与 nb::capsule 交接、free-threaded 并发边界，以及反过度抽象的 python 适配层设计。 pytafast nanobind c++17 python ta-lib free-threading zero-copy" class="block px-4 py-3 hover:bg-zinc-50 dark:hover:bg-zinc-900/70 transition-colors"><div class="flex items-center justify-between gap-2"><span class="text-sm font-medium text-zinc-900 dark:text-zinc-100 truncate">nanobind 3.x 高性能数值扩展实战：从 pytafast 封装 150+ TA-Lib 指标看零拷贝、Free-Threading 与架构取舍</span><span class="font-mono text-xs px-2 py-0.5 rounded border border-zinc-200 dark:border-zinc-800 text-zinc-500 dark:text-zinc-400 shrink-0">技术长文</span></div><p class="mt-0.5 text-[13px] text-zinc-600 dark:text-zinc-400 truncate">结合 pytafast v0.6.2 在 nanobind 3.2.0 上封装 150+ TA-Lib 指标的工程实践，剖析 Split Mode 与 Linked Mode 选型、nb::ndarray 零拷贝与 nb::capsule 交接、Free-Threaded 并发边界，以及反过度抽象的 Python 适配层设计。</p></a><a href="/blog/film-bloom-optical-diffusion-architecture/" data-search-item data-search-haystack="胶片光学泛光（bloom）架构解析：米氏散射建模、metal 金字塔与 edr 线性管线 解析 ios 胶片相机 espresso 的光学泛光（bloom）架构：以 cauchy-lorentzian 幂律重尾复刻黑柔滤镜，在 apple silicon metal 上构建 11 级 fp16 原地金字塔与 bridge-fine 混合，并论证 pre-lut edr 场景线性管线的物理必要性。 espresso color science metal bloom aces edr apple silicon" class="block px-4 py-3 hover:bg-zinc-50 dark:hover:bg-zinc-900/70 transition-colors"><div class="flex items-center justify-between gap-2"><span class="text-sm font-medium text-zinc-900 dark:text-zinc-100 truncate">胶片光学泛光（Bloom）架构解析：米氏散射建模、Metal 金字塔与 EDR 线性管线</span><span class="font-mono text-xs px-2 py-0.5 rounded border border-zinc-200 dark:border-zinc-800 text-zinc-500 dark:text-zinc-400 shrink-0">技术长文</span></div><p class="mt-0.5 text-[13px] text-zinc-600 dark:text-zinc-400 truncate">解析 iOS 胶片相机 Espresso 的光学泛光（Bloom）架构：以 Cauchy-Lorentzian 幂律重尾复刻黑柔滤镜，在 Apple Silicon Metal 上构建 11 级 FP16 原地金字塔与 Bridge-Fine 混合，并论证 Pre-LUT EDR 场景线性管线的物理必要性。</p></a><a href="/blog/ppocrv6-coreml-migration/" data-search-item data-search-haystack="pp-ocrv6 迁移至 apple core ml 实战：图改写、数值审计与反直觉调优 记录 macos 截图工具 cappuccino 将 pp-ocrv6 从 onnx runtime 迁移至 core ml 的工程复盘：解决 same_upper 填充溢出与 svtr 动态宽度固化，以 fp16 将模型体积减半至 14.8 mb，并通过实测推翻 enumeratedshapes 与 .all 默认配置。 cappuccino core ml pp-ocrv6 macos onnx apple silicon swift" class="block px-4 py-3 hover:bg-zinc-50 dark:hover:bg-zinc-900/70 transition-colors"><div class="flex items-center justify-between gap-2"><span class="text-sm font-medium text-zinc-900 dark:text-zinc-100 truncate">PP-OCRv6 迁移至 Apple Core ML 实战：图改写、数值审计与反直觉调优</span><span class="font-mono text-xs px-2 py-0.5 rounded border border-zinc-200 dark:border-zinc-800 text-zinc-500 dark:text-zinc-400 shrink-0">技术长文</span></div><p class="mt-0.5 text-[13px] text-zinc-600 dark:text-zinc-400 truncate">记录 macOS 截图工具 Cappuccino 将 PP-OCRv6 从 ONNX Runtime 迁移至 Core ML 的工程复盘：解决 SAME_UPPER 填充溢出与 SVTR 动态宽度固化，以 FP16 将模型体积减半至 14.8 MB，并通过实测推翻 EnumeratedShapes 与 .all 默认配置。</p></a><a href="/blog/proraw-film-tone-calibration/" data-search-item data-search-haystack="apple proraw 胶片显影参数标定：破除 smart hdr 双重压缩与 ev100 三级分级策略 基于 13 组 48 mp proraw 实拍样本与 5 类胶片 lut 端到端评测，量化剖析 cirawfilter 默认 boost=1.0 / ltm=1.0 引发的双重压缩与空间 hdr 扭曲，并给出 b3-nightadapt 自适应曲线与三级意图分级落地实现。 espresso color science proraw cirawfilter aces lut ios" class="block px-4 py-3 hover:bg-zinc-50 dark:hover:bg-zinc-900/70 transition-colors"><div class="flex items-center justify-between gap-2"><span class="text-sm font-medium text-zinc-900 dark:text-zinc-100 truncate">Apple ProRAW 胶片显影参数标定：破除 Smart HDR 双重压缩与 EV100 三级分级策略</span><span class="font-mono text-xs px-2 py-0.5 rounded border border-zinc-200 dark:border-zinc-800 text-zinc-500 dark:text-zinc-400 shrink-0">技术长文</span></div><p class="mt-0.5 text-[13px] text-zinc-600 dark:text-zinc-400 truncate">基于 13 组 48 MP ProRAW 实拍样本与 5 类胶片 LUT 端到端评测，量化剖析 CIRAWFilter 默认 boost=1.0 / ltm=1.0 引发的双重压缩与空间 HDR 扭曲，并给出 B3-NightAdapt 自适应曲线与三级意图分级落地实现。</p></a><a href="/blog/cross-camera-metamerism-analysis/" data-search-item data-search-haystack="跨相机同色异谱（cross-camera metamerism）科学量化与可视化分析 基于 cie 1931 2° 标准观察者、ciede2000、iso 17321 smi 与 vora–trussell 子空间测度，系统量化 iphone pro 传感器与 fujifilm、sony、arri 专业相机之间的同色异谱残差与窄带 led 色相边界。 espresso color science metamerism ciede2000 aces proraw lut" class="block px-4 py-3 hover:bg-zinc-50 dark:hover:bg-zinc-900/70 transition-colors"><div class="flex items-center justify-between gap-2"><span class="text-sm font-medium text-zinc-900 dark:text-zinc-100 truncate">跨相机同色异谱（Cross-Camera Metamerism）科学量化与可视化分析</span><span class="font-mono text-xs px-2 py-0.5 rounded border border-zinc-200 dark:border-zinc-800 text-zinc-500 dark:text-zinc-400 shrink-0">技术长文</span></div><p class="mt-0.5 text-[13px] text-zinc-600 dark:text-zinc-400 truncate">基于 CIE 1931 2° 标准观察者、CIEDE2000、ISO 17321 SMI 与 Vora–Trussell 子空间测度，系统量化 iPhone Pro 传感器与 Fujifilm、Sony、ARRI 专业相机之间的同色异谱残差与窄带 LED 色相边界。</p></a><a href="/llms.txt" data-search-item data-search-haystack="/llms.txt 结构化 ai 搜索索引目录清单 llm ai index markdown geo" class="block px-4 py-3 hover:bg-zinc-50 dark:hover:bg-zinc-900/70 transition-colors"><div class="flex items-center justify-between gap-2"><span class="text-sm font-medium text-zinc-900 dark:text-zinc-100 truncate">/llms.txt</span><span class="font-mono text-xs px-2 py-0.5 rounded border border-zinc-200 dark:border-zinc-800 text-zinc-500 dark:text-zinc-400 shrink-0">AI / GEO</span></div><p class="mt-0.5 text-[13px] text-zinc-600 dark:text-zinc-400 truncate">结构化 AI 搜索索引目录清单</p></a><a href="/llms-full.txt" data-search-item data-search-haystack="/llms-full.txt 全站开源项目与双语技术博客全量语料库 llm full corpus rag context" class="block px-4 py-3 hover:bg-zinc-50 dark:hover:bg-zinc-900/70 transition-colors"><div class="flex items-center justify-between gap-2"><span class="text-sm font-medium text-zinc-900 dark:text-zinc-100 truncate">/llms-full.txt</span><span class="font-mono text-xs px-2 py-0.5 rounded border border-zinc-200 dark:border-zinc-800 text-zinc-500 dark:text-zinc-400 shrink-0">AI / GEO</span></div><p class="mt-0.5 text-[13px] text-zinc-600 dark:text-zinc-400 truncate">全站开源项目与双语技术博客全量语料库</p></a><p id="espresso-search-empty" class="hidden px-4 py-8 text-center font-mono text-xs text-zinc-500 dark:text-zinc-400">未找到匹配的项目或技术文章</p></div></div></div><script type="module">function e(){let e=document.getElementById(`espresso-search-modal`),t=document.getElementById(`espresso-search-input`),n=document.getElementById(`espresso-search-close`),r=document.getElementById(`espresso-search-empty`);if(!e||!t||e.dataset.bound===`true`)return;e.dataset.bound=`true`;let i=Array.from(e.querySelectorAll(`[data-search-item]`));function a(){e&&t&&(e.classList.remove(`hidden`),e.classList.add(`flex`),e.setAttribute(`aria-hidden`,`false`),t.value=``,s(``),setTimeout(()=>t.focus(),20))}function o(){e&&(e.classList.add(`hidden`),e.classList.remove(`flex`),e.setAttribute(`aria-hidden`,`true`))}function s(e){let t=e.trim().toLowerCase(),n=0;i.forEach(e=>{let r=e.dataset.searchHaystack||``,i=!t||r.includes(t);e.classList.toggle(`hidden`,!i),i&&n++}),r?.classList.toggle(`hidden`,n>0)}document.querySelectorAll(`[data-open-search]`).forEach(e=>{e.addEventListener(`click`,a)}),t.addEventListener(`input`,()=>s(t.value)),n?.addEventListener(`click`,o),e.addEventListener(`click`,t=>{t.target===e&&o()}),document.addEventListener(`keydown`,t=>{(t.metaKey||t.ctrlKey)&&t.key.toLowerCase()===`k`?(t.preventDefault(),e.classList.contains(`hidden`)?a():o()):t.key===`Escape`&&!e.classList.contains(`hidden`)&&o()})}e(),document.addEventListener(`astro:page-load`,e);</script><script type="module">function e(){let e=document.getElementById(`theme-toggle`);e&&e.dataset.bound!==`true`&&(e.dataset.bound=`true`,e.addEventListener(`click`,()=>{let e=document.documentElement.classList.toggle(`dark`);localStorage.setItem(`espresso-theme`,e?`dark`:`light`)}))}e(),document.addEventListener(`astro:page-load`,e);</script></body></html><script type="module">function e(){let e=document.getElementById(`copy-llm-md-btn`),t=document.getElementById(`llm-markdown-template`);e&&t&&e.dataset.bound!==`true`&&(e.dataset.bound=`true`,e.addEventListener(`click`,async()=>{let n=t.innerHTML.replace(/&lt;/g,`<`).replace(/&gt;/g,`>`).replace(/&amp;/g,`&`);try{await navigator.clipboard.writeText(n);let t=e.dataset.copiedLabel||`Copied!`,r=e.dataset.defaultLabel||`Copy Markdown`;e.textContent=`✓ ${t}`,setTimeout(()=>{e.textContent=`✦ ${r}`},1800)}catch{}})),document.querySelectorAll(`.espresso-prose pre`).forEach(e=>{if(e.dataset.copyBound===`true`)return;e.dataset.copyBound=`true`;let t=(e.dataset.language||`code`).toUpperCase(),n=document.createElement(`div`);n.className=`espresso-code-frame`;let r=document.createElement(`div`);r.className=`flex items-center justify-between px-3.5 py-2 border-b border-edge bg-zinc-100/75 dark:bg-zinc-900/80 font-mono text-xs`;let i=document.createElement(`span`);i.textContent=t,i.className=`uppercase tracking-wider text-zinc-600 dark:text-zinc-400 select-none`;let a=document.createElement(`button`);a.type=`button`,a.textContent=`Copy`,a.className=`px-2.5 py-0.5 rounded border border-edge bg-white dark:bg-zinc-950 font-mono text-xs text-zinc-600 dark:text-zinc-300 hover:text-espresso-600 dark:hover:text-espresso-400 hover:border-espresso-500/60 cursor-pointer transition-colors`,a.addEventListener(`click`,async()=>{let t=e.querySelector(`code`)?.textContent||``;try{await navigator.clipboard.writeText(t),a.textContent=`Copied ✓`,setTimeout(()=>{a.textContent=`Copy`},1500)}catch{}}),r.appendChild(i),r.appendChild(a),e.parentNode?.insertBefore(n,e),n.appendChild(r),n.appendChild(e)})}e(),document.addEventListener(`astro:page-load`,e);</script>
