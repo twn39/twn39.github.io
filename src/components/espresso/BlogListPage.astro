@@ -43,21 +43,21 @@ const filterableProjects = [
 >
   <!-- Header & Project Filter Tabs -->
   <section class="screen-line-bottom px-6 sm:px-10 lg:px-12 py-10 bg-dot-grid">
-    <div class="flex flex-wrap items-center justify-between gap-2 mb-2 font-mono text-[11px] uppercase tracking-widest text-espresso-600 dark:text-espresso-400">
+    <div class="flex flex-wrap items-center justify-between gap-2 mb-2 font-mono text-xs uppercase tracking-widest text-espresso-600 dark:text-espresso-400">
       <span>TECHNICAL ESSAYS · {posts.length} PUBLISHED</span>
     </div>
 
     <h1 class="text-2xl sm:text-3xl font-bold tracking-tight">{t('blog.title')}</h1>
-    <p class="mt-2.5 text-sm text-zinc-600 dark:text-zinc-400 max-w-2xl leading-relaxed">
+    <p class="mt-2.5 text-[15px] text-zinc-600 dark:text-zinc-400 max-w-2xl leading-relaxed">
       {t('blog.subtitle')}
     </p>
 
     <!-- Filter Blog List by Associated GitHub Project -->
-    <div data-blog-filters class="mt-6 flex flex-wrap items-center gap-2 font-mono text-xs">
+    <div data-blog-filters class="mt-6 flex flex-wrap items-center gap-2 font-mono text-[13px]">
       <button
         type="button"
         data-blog-filter="all"
-        class="px-3 py-1 rounded-full border border-zinc-900 bg-zinc-900 text-white dark:border-white dark:bg-white dark:text-zinc-950 cursor-pointer"
+        class="px-3.5 py-1 rounded-full border border-zinc-900 bg-zinc-900 text-white dark:border-white dark:bg-white dark:text-zinc-950 cursor-pointer"
       >
         {t('blog.filter.all')} ({posts.length})
       </button>
@@ -67,11 +67,11 @@ const filterableProjects = [
           <button
             type="button"
             data-blog-filter={proj.slug}
-            class="px-3 py-1 rounded-full border border-edge bg-white dark:bg-zinc-950 text-zinc-600 dark:text-zinc-400 hover:border-zinc-400 cursor-pointer inline-flex items-center gap-1.5"
+            class="px-3.5 py-1 rounded-full border border-edge bg-white dark:bg-zinc-950 text-zinc-600 dark:text-zinc-400 hover:border-zinc-400 cursor-pointer inline-flex items-center gap-1.5"
           >
             <span class="w-1.5 h-1.5 rounded-full" style={`background-color: ${proj.color};`} />
             <span>{proj.name}</span>
-            <span class="opacity-60">({count})</span>
+            <span class="opacity-65">({count})</span>
           </button>
         );
       })}

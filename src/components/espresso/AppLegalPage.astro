@@ -58,7 +58,7 @@ const jsonLd = buildAppLegalJsonLd(siteOrigin, lang, app, docType, pageTitle, su
     <div class="flex items-center gap-3">
       <a
         href={siblingHref}
-        class="px-2.5 py-1 rounded border border-zinc-200 dark:border-zinc-800 bg-white dark:bg-zinc-950 text-[11px] text-zinc-600 dark:text-zinc-300 hover:text-espresso-500 transition-colors"
+        class="px-2.5 py-1 rounded border border-zinc-200 dark:border-zinc-800 bg-white dark:bg-zinc-950 text-xs text-zinc-600 dark:text-zinc-300 hover:text-espresso-500 transition-colors"
       >
         {siblingLabel} →
       </a>
@@ -75,17 +75,17 @@ const jsonLd = buildAppLegalJsonLd(siteOrigin, lang, app, docType, pageTitle, su
         class="w-14 h-14 sm:w-16 sm:h-16 rounded-[14px] border border-edge shadow-xs shrink-0 object-cover bg-zinc-100 dark:bg-zinc-900"
       />
       <div class="min-w-0">
-        <div class="flex flex-wrap items-center gap-2 font-mono text-[11px] text-espresso-600 dark:text-espresso-400">
+        <div class="flex flex-wrap items-center gap-2 font-mono text-xs text-espresso-600 dark:text-espresso-400">
           <span>{app.bundleId}</span>
           <span class="text-zinc-300 dark:text-zinc-700">·</span>
-          <span class="text-zinc-500 dark:text-zinc-400">
+          <span class="text-zinc-600 dark:text-zinc-400">
             {t('apps.effective_date')}: {legal.effectiveDate}
           </span>
         </div>
         <h1 class="mt-1.5 text-2xl sm:text-3xl font-bold tracking-tight text-zinc-950 dark:text-zinc-50">
           {pageTitle}
         </h1>
-        <p class="mt-2.5 text-sm text-zinc-700 dark:text-zinc-300 max-w-3xl leading-relaxed">
+        <p class="mt-2.5 text-[15px] text-zinc-700 dark:text-zinc-300 max-w-3xl leading-relaxed">
           {summary}
         </p>
       </div>
@@ -94,7 +94,6 @@ const jsonLd = buildAppLegalJsonLd(siteOrigin, lang, app, docType, pageTitle, su
 
   <DaiBlueprintGrid
     title={sectionTitle}
-    specCode={`${clauses.length} CLAUSES`}
     handNote={app.codeName}
     columns="1"
     showHatchBottom={false}
@@ -102,15 +101,15 @@ const jsonLd = buildAppLegalJsonLd(siteOrigin, lang, app, docType, pageTitle, su
     <div class="divide-y divide-edge">
       {clauses.map((clause) => (
         <section class="p-6 space-y-2">
-          <h2 class="text-sm sm:text-base font-semibold text-zinc-950 dark:text-zinc-50">
+          <h2 class="text-base font-semibold text-zinc-950 dark:text-zinc-50">
             {clause.heading}
           </h2>
-          <p class="text-xs sm:text-sm text-zinc-600 dark:text-zinc-400 leading-relaxed">
+          <p class="text-sm text-zinc-600 dark:text-zinc-400 leading-relaxed">
             {clause.body}
           </p>
         </section>
       ))}
-      <div class="p-6 flex flex-wrap items-center justify-between gap-3 bg-zinc-50/40 dark:bg-zinc-900/20 font-mono text-xs">
+      <div class="p-6 flex flex-wrap items-center justify-between gap-3 bg-zinc-50/40 dark:bg-zinc-900/20 font-mono text-[13px]">
         <span class="text-zinc-500 dark:text-zinc-400">
           {t('apps.contact_email')}:{' '}
           <a

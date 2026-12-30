@@ -32,12 +32,12 @@ const filtered = headings.filter((h) => h.depth >= 2 && h.depth <= 3);
   >
     <!-- Header & Live Scroll Progress -->
     <div class="shrink-0 flex items-center justify-between border-b border-edge pb-2.5">
-      <span class="font-mono text-[11px] font-semibold uppercase tracking-widest text-zinc-500 dark:text-zinc-400">
+      <span class="font-mono text-xs font-semibold uppercase tracking-wider text-zinc-600 dark:text-zinc-400">
         {t('blog.toc')}
       </span>
       <span
         data-toc-progress
-        class="font-mono text-[10px] px-1.5 py-0.5 rounded border border-edge text-espresso-600 dark:text-espresso-400 tabular-nums"
+        class="font-mono text-xs px-1.5 py-0.5 rounded border border-edge text-espresso-600 dark:text-espresso-400 tabular-nums"
       >
         0%
       </span>
@@ -48,7 +48,7 @@ const filtered = headings.filter((h) => h.depth >= 2 && h.depth <= 3);
       class="shrink-0 p-2.5 rounded-lg border border-edge bg-zinc-50/70 dark:bg-zinc-900/40"
       aria-hidden="true"
     >
-      <div class="flex items-center justify-between font-mono text-[9px] uppercase tracking-wider text-zinc-500 dark:text-zinc-400 mb-1.5">
+      <div class="flex items-center justify-between font-mono text-[11px] uppercase tracking-wider text-zinc-500 dark:text-zinc-400 mb-1.5">
         <span>{t('blog.toc.minimap')}</span>
         <span>{filtered.length} SEC</span>
       </div>
@@ -77,14 +77,14 @@ const filtered = headings.filter((h) => h.depth >= 2 && h.depth <= 3);
     </div>
 
     <!-- Full Textual Section Links -->
-    <nav data-toc-nav class="space-y-0.5 text-[12.5px] min-h-24 flex-1 overflow-y-auto pr-1">
+    <nav data-toc-nav class="space-y-0.5 text-[13.5px] min-h-24 flex-1 overflow-y-auto pr-1">
       {filtered.map((h, idx) => (
         <a
           href={`#${h.slug}`}
           data-toc-link={h.slug}
           class:list={[
             'block py-1.5 border-l-2 transition-colors leading-[1.45] text-pretty',
-            h.depth === 3 ? 'pl-5 text-[12px]' : 'pl-3 font-medium',
+            h.depth === 3 ? 'pl-5 text-[12.5px]' : 'pl-3 font-medium',
             idx === 0
               ? 'border-espresso-500 text-zinc-950 dark:text-zinc-50'
               : 'border-transparent text-zinc-500 dark:text-zinc-400 hover:text-zinc-900 dark:hover:text-zinc-200 hover:border-zinc-300 dark:hover:border-zinc-700',
@@ -99,20 +99,20 @@ const filtered = headings.filter((h) => h.depth >= 2 && h.depth <= 3);
 
 {filtered.length > 0 && mode === 'mobile' && (
   <details data-mobile-toc class="lg:hidden mb-6 rounded-lg border border-edge bg-zinc-50/70 dark:bg-zinc-900/40 overflow-hidden group">
-    <summary class="px-4 py-2.5 cursor-pointer list-none flex items-center justify-between font-mono text-xs font-medium text-zinc-700 dark:text-zinc-200">
+    <summary class="px-4 py-2.5 cursor-pointer list-none flex items-center justify-between font-mono text-[13px] font-medium text-zinc-700 dark:text-zinc-200">
       <span class="flex items-center gap-2">
         <span class="w-1.5 h-1.5 rounded-full bg-espresso-500" />
         {t('blog.toc')} ({filtered.length})
       </span>
       <span class="text-zinc-500 dark:text-zinc-400 transition-transform group-open:rotate-180">▾</span>
     </summary>
-    <nav class="px-4 pb-3 pt-1.5 border-t border-edge space-y-1 text-xs max-h-[55vh] overflow-y-auto">
+    <nav class="px-4 pb-3 pt-1.5 border-t border-edge space-y-1 text-[13px] max-h-[55vh] overflow-y-auto">
       {filtered.map((h) => (
         <a
           href={`#${h.slug}`}
           class:list={[
             'block py-1 text-zinc-600 dark:text-zinc-300 hover:text-espresso-500',
-            h.depth === 3 ? 'pl-4 text-[11px] text-zinc-500 dark:text-zinc-400' : 'font-medium',
+            h.depth === 3 ? 'pl-4 text-xs text-zinc-500 dark:text-zinc-400' : 'font-medium',
           ]}
         >
           {h.text}

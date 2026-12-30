@@ -2,6 +2,7 @@ import type { CollectionEntry } from 'astro:content';
 import {
   getClosedProjectBySlug,
   getProjectBySlug,
+  type AppFaqItem,
   type EspressoClosedProject,
   type EspressoProject,
 } from '../data/projects';
@@ -81,17 +82,25 @@ function buildBreadcrumbList(origin: string, items: BreadcrumbItem[], pageUrl: s
 function buildSoftwareSourceCode(
   origin: string,
   lang: Lang,
-  proj: EspressoProject
+  proj: EspressoProject,
+  useDetailId = false
 ): JsonLdNode {
   const { personId } = getIds(origin);
+  const detailUrl = new URL(localizePath(`/projects/${proj.slug}/`, lang), origin).toString();
+  const id = useDetailId
+    ? `${detailUrl}#code`
+    : `${origin}${localizePath('/projects/', lang)}#${proj.slug}`;
+
   return {
     '@type': 'SoftwareSourceCode',
-    '@id': `${origin}${localizePath('/projects/', lang)}#${proj.slug}`,
+    '@id': id,
     name: proj.name,
     description: proj.i18n[lang].summary,
     codeRepository: proj.repoUrl,
-    url: proj.docsUrl || proj.repoUrl,
+    url: detailUrl,
+    ...(proj.docsUrl ? { sameAs: proj.docsUrl } : {}),
     programmingLanguage: proj.languages.map((l) => l.name),
+    runtimePlatform: proj.runtimePlatform,
     softwareVersion: proj.version,
     license: proj.license,
     author: { '@id': personId },
@@ -519,5 +528,68 @@ export function buildAppLegalJsonLd(
   return {
     '@context': 'https://schema.org',
     '@graph': [...buildBaseEntities(origin), breadcrumb, webPage],
+  };
+}
+
+export function buildProjectDetailJsonLd(
+  origin: string,
+  lang: Lang,
+  proj: EspressoProject,
+  canonicalUrl: string,
+  faqs: AppFaqItem[] = []
+): JsonLdNode {
+  const t = useTranslations(lang);
+  const { websiteId } = getIds(origin);
+  const info = proj.i18n[lang];
+
+  const breadcrumb = buildBreadcrumbList(
+    origin,
+    [
+      { name: t('nav.overview'), path: localizePath('/', lang) },
+      { name: t('nav.projects'), path: localizePath('/projects/', lang) },
+      { name: proj.name, path: localizePath(`/projects/${proj.slug}/`, lang) },
+    ],
+    canonicalUrl
+  );
+
+  const codeEntity = buildSoftwareSourceCode(origin, lang, proj, true);
+
+  const webPage: JsonLdNode = {
+    '@type': 'WebPage',
+    '@id': `${canonicalUrl}#webpage`,
+    url: canonicalUrl,
+    name: `${proj.name} — ${info.tagline}`,
+    description: info.summary,
+    inLanguage: lang === 'zh' ? 'zh-CN' : 'en',
+    isPartOf: { '@id': websiteId },
+    breadcrumb: { '@id': `${canonicalUrl}#breadcrumb` },
+    mainEntity: { '@id': `${canonicalUrl}#code` },
+  };
+
+  const faqPage: JsonLdNode | undefined =
+    faqs.length > 0
+      ? {
+          '@type': 'FAQPage',
+          '@id': `${canonicalUrl}#faq`,
+          mainEntity: faqs.map((item) => ({
+            '@type': 'Question',
+            name: item.q,
+            acceptedAnswer: {
+              '@type': 'Answer',
+              text: item.a,
+            },
+          })),
+        }
+      : undefined;
+
+  return {
+    '@context': 'https://schema.org',
+    '@graph': [
+      ...buildBaseEntities(origin),
+      breadcrumb,
+      webPage,
+      codeEntity,
+      ...(faqPage ? [faqPage] : []),
+    ],
   };
 }

@@ -1,0 +1,20 @@
+---
+import { getCollection } from 'astro:content';
+import ProjectDetailPage from '../../components/espresso/ProjectDetailPage.astro';
+import { ESPRESSO_PROJECTS } from '../../data/projects';
+
+export async function getStaticPaths() {
+  const docs = await getCollection('projects', (entry) => entry.data.lang === 'zh');
+  return ESPRESSO_PROJECTS.map((project) => ({
+    params: { slug: project.slug },
+    props: {
+      project,
+      docEntry: docs.find((d) => d.data.projectSlug === project.slug),
+    },
+  }));
+}
+
+const { project, docEntry } = Astro.props;
+---
+
+<ProjectDetailPage project={project} docEntry={docEntry} lang="zh" />

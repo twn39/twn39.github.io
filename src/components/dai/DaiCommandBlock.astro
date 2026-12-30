@@ -29,9 +29,9 @@ const resolvedTabs: CommandTab[] = tabs && tabs.length > 0
 
 <div
   data-dai-cmd-block
-  class="w-full rounded-lg border border-zinc-200 dark:border-zinc-800 bg-zinc-950 text-zinc-200 overflow-hidden font-mono text-xs shadow-2xs"
+  class="w-full rounded-lg border border-zinc-200 dark:border-zinc-800 bg-zinc-950 text-zinc-200 overflow-hidden font-mono text-[13px] shadow-2xs"
 >
-  <div class="px-3 py-2 border-b border-zinc-800/90 flex items-center justify-between gap-2 bg-zinc-900/70">
+  <div class="px-3.5 py-2 border-b border-zinc-800/90 flex items-center justify-between gap-2 bg-zinc-900/70">
     <div class="flex items-center gap-1 overflow-x-auto">
       {resolvedTabs.map((tab, idx) => (
         <button
@@ -39,7 +39,7 @@ const resolvedTabs: CommandTab[] = tabs && tabs.length > 0
           data-cmd-tab={idx}
           data-cmd-value={tab.command}
           class:list={[
-            'px-2 py-0.5 rounded text-[11px] transition-colors cursor-pointer whitespace-nowrap',
+            'px-2.5 py-0.5 rounded text-xs transition-colors cursor-pointer whitespace-nowrap',
             idx === 0
               ? 'bg-zinc-800 text-white font-medium'
               : 'text-zinc-400 hover:text-zinc-200 hover:bg-zinc-800/50',
@@ -52,7 +52,7 @@ const resolvedTabs: CommandTab[] = tabs && tabs.length > 0
     <button
       type="button"
       data-cmd-copy
-      class="px-2 py-0.5 rounded border border-zinc-700/80 text-[10px] text-zinc-300 hover:bg-zinc-800 hover:text-white transition-colors cursor-pointer shrink-0"
+      class="px-2.5 py-0.5 rounded border border-zinc-700/80 text-xs text-zinc-300 hover:bg-zinc-800 hover:text-white transition-colors cursor-pointer shrink-0"
     >
       Copy
     </button>

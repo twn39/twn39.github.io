@@ -22,7 +22,12 @@ query($login: String!) {
     repositories(privacy: PUBLIC, ownerAffiliations: OWNER, first: 100, orderBy: {field: STARGAZERS, direction: DESC}) {
       totalCount
       nodes {
+        name
         stargazerCount
+        forkCount
+        latestRelease {
+          tagName
+        }
       }
     }
     contributionsCollection {
@@ -63,9 +68,22 @@ function main() {
     throw new Error(`Failed to fetch GitHub user '${GITHUB_LOGIN}' via gh CLI`);
   }
 
-  const totalStars = (user.repositories?.nodes || []).reduce(
+  const repoNodes = user.repositories?.nodes || [];
+  const totalStars = repoNodes.reduce(
     (sum, repo) => sum + (repo.stargazerCount || 0),
     0
+  );
+  const repoStats = Object.fromEntries(
+    repoNodes
+      .filter((repo) => repo?.name)
+      .map((repo) => [
+        repo.name.toLowerCase(),
+        {
+          stars: repo.stargazerCount || 0,
+          forks: repo.forkCount || 0,
+          ...(repo.latestRelease?.tagName ? { version: repo.latestRelease.tagName } : {}),
+        },
+      ])
   );
 
   const calendar = user.contributionsCollection.contributionCalendar;
@@ -81,6 +99,7 @@ function main() {
     publicRepos: user.repositories?.totalCount || 0,
     totalStars,
     totalContributions: calendar.totalContributions,
+    repoStats,
     weeks: calendar.weeks.map((week) =>
       week.contributionDays.map((day) => ({
         date: day.date,

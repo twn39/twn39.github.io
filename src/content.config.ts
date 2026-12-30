@@ -29,4 +29,21 @@ const blog = defineCollection({
   }),
 });
 
-export const collections = { blog };
+const projects = defineCollection({
+  loader: glob({ pattern: '**/*.md', base: './src/content/projects' }),
+  schema: z.object({
+    projectSlug: z.string(),
+    lang: z.enum(['zh', 'en']),
+    updatedDate: z.coerce.date(),
+    faqs: z
+      .array(
+        z.object({
+          q: z.string(),
+          a: z.string(),
+        })
+      )
+      .optional(),
+  }),
+});
+
+export const collections = { blog, projects };

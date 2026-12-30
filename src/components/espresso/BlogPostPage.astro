@@ -91,13 +91,13 @@ const jsonLd = buildBlogPostJsonLd(siteOrigin, lang, post, canonicalUrl);
         id="copy-llm-md-btn"
         data-copied-label={t('blog.copied_llm')}
         data-default-label={t('blog.copy_llm')}
-        class="px-2.5 py-1 rounded border border-edge bg-white dark:bg-zinc-950 text-[11px] text-zinc-700 dark:text-zinc-300 hover:border-espresso-500 transition-colors cursor-pointer"
+        class="px-2.5 py-1 rounded border border-edge bg-white dark:bg-zinc-950 text-xs text-zinc-700 dark:text-zinc-300 hover:border-espresso-500 transition-colors cursor-pointer"
       >
         ✦ {t('blog.copy_llm')}
       </button>
       <a
         href={rawMarkdownUrl}
-        class="px-2.5 py-1 rounded border border-edge bg-white dark:bg-zinc-950 text-[11px] text-zinc-600 dark:text-zinc-400 hover:text-espresso-600 dark:hover:text-espresso-400 transition-colors"
+        class="px-2.5 py-1 rounded border border-edge bg-white dark:bg-zinc-950 text-xs text-zinc-600 dark:text-zinc-400 hover:text-espresso-600 dark:hover:text-espresso-400 transition-colors"
       >
         {t('blog.raw_md')} ↗
       </a>
@@ -133,7 +133,7 @@ const jsonLd = buildBlogPostJsonLd(siteOrigin, lang, post, canonicalUrl);
 
     <div class="mt-5 flex flex-wrap items-center gap-2">
       {post.data.tags.map((tag) => (
-        <span class="font-mono text-[11px] px-2.5 py-0.5 rounded-full border border-edge bg-white dark:bg-zinc-950 text-zinc-600 dark:text-zinc-300">
+        <span class="font-mono text-xs px-2.5 py-0.5 rounded-full border border-edge bg-white dark:bg-zinc-950 text-zinc-600 dark:text-zinc-300">
           #{tag}
         </span>
       ))}
@@ -155,7 +155,7 @@ const jsonLd = buildBlogPostJsonLd(siteOrigin, lang, post, canonicalUrl);
             alt={post.data.coverAlt || post.data.title}
             exifSpec={post.data.coverSpec || 'FIG · VECTOR ARCHITECTURE DIAGRAM'}
           />
-          <p class="mt-1.5 font-mono text-[10px] text-zinc-500 dark:text-zinc-400 text-right">
+          <p class="mt-1.5 font-mono text-xs text-zinc-500 dark:text-zinc-400 text-right">
             ⌕ {t('blog.figure.hint')}
           </p>
         </div>
@@ -174,10 +174,10 @@ const jsonLd = buildBlogPostJsonLd(siteOrigin, lang, post, canonicalUrl);
               href={localizePath(`/blog/${prevPost.data.translationSlug}/`, lang)}
               class="p-4 rounded-lg border border-edge bg-white dark:bg-zinc-950 hover:bg-zinc-50/70 dark:hover:bg-zinc-900/40 hover:border-espresso-500 transition-colors"
             >
-              <span class="font-mono text-[10px] uppercase tracking-wider text-zinc-500 dark:text-zinc-400">
+              <span class="font-mono text-xs uppercase tracking-wider text-zinc-500 dark:text-zinc-400">
                 ← {t('blog.prev_post')}
               </span>
-              <div class="mt-1 text-xs sm:text-sm font-semibold text-zinc-900 dark:text-zinc-100 line-clamp-2">
+              <div class="mt-1.5 text-sm font-semibold text-zinc-900 dark:text-zinc-100 line-clamp-2">
                 {prevPost.data.title}
               </div>
             </a>
@@ -188,10 +188,10 @@ const jsonLd = buildBlogPostJsonLd(siteOrigin, lang, post, canonicalUrl);
               href={localizePath(`/blog/${nextPost.data.translationSlug}/`, lang)}
               class="p-4 rounded-lg border border-edge bg-white dark:bg-zinc-950 hover:bg-zinc-50/70 dark:hover:bg-zinc-900/40 hover:border-espresso-500 transition-colors sm:text-right"
             >
-              <span class="font-mono text-[10px] uppercase tracking-wider text-zinc-500 dark:text-zinc-400">
+              <span class="font-mono text-xs uppercase tracking-wider text-zinc-500 dark:text-zinc-400">
                 {t('blog.next_post')} →
               </span>
-              <div class="mt-1 text-xs sm:text-sm font-semibold text-zinc-900 dark:text-zinc-100 line-clamp-2">
+              <div class="mt-1.5 text-sm font-semibold text-zinc-900 dark:text-zinc-100 line-clamp-2">
                 {nextPost.data.title}
               </div>
             </a>
@@ -207,7 +207,7 @@ const jsonLd = buildBlogPostJsonLd(siteOrigin, lang, post, canonicalUrl);
 
         {project && (
           <div class="shrink-0 p-4 rounded-lg border border-edge bg-white dark:bg-zinc-900/40 space-y-2.5">
-            <div class="flex items-center justify-between font-mono text-[10px] uppercase tracking-wider text-zinc-500 dark:text-zinc-400">
+            <div class="flex items-center justify-between font-mono text-xs uppercase tracking-wider text-zinc-500 dark:text-zinc-400">
               <span>{t('blog.related_project')}</span>
               <span>{project.badgeText}</span>
             </div>
@@ -224,16 +224,16 @@ const jsonLd = buildBlogPostJsonLd(siteOrigin, lang, post, canonicalUrl);
               )}
               <a
                 href={project.href}
-                class="block text-sm font-bold text-zinc-900 dark:text-zinc-100 hover:text-espresso-500 transition-colors truncate"
+                class="block text-[15px] font-bold text-zinc-900 dark:text-zinc-100 hover:text-espresso-500 transition-colors truncate"
               >
                 {project.label}
               </a>
             </div>
-            <p class="text-xs text-zinc-500 dark:text-zinc-400 leading-relaxed">
+            <p class="text-[13px] text-zinc-600 dark:text-zinc-400 leading-relaxed">
               {project.tagline}
             </p>
-            <div class="pt-1 flex items-center justify-between font-mono text-[11px]">
-              <span class="inline-flex items-center gap-1.5 text-zinc-500">
+            <div class="pt-1 flex items-center justify-between font-mono text-xs">
+              <span class="inline-flex items-center gap-1.5 text-zinc-600 dark:text-zinc-400">
                 <span class="w-2 h-2 rounded-full" style={`background-color: ${project.primaryLangColor};`} />
                 {project.primaryLang} · {project.version}
               </span>
@@ -310,17 +310,17 @@ const jsonLd = buildBlogPostJsonLd(siteOrigin, lang, post, canonicalUrl);
 
       const bar = document.createElement('div');
       bar.className =
-        'flex items-center justify-between px-3.5 py-1.5 border-b border-edge bg-zinc-100/75 dark:bg-zinc-900/80 font-mono text-[10px]';
+        'flex items-center justify-between px-3.5 py-2 border-b border-edge bg-zinc-100/75 dark:bg-zinc-900/80 font-mono text-xs';
 
       const langTag = document.createElement('span');
       langTag.textContent = langLabel;
-      langTag.className = 'uppercase tracking-wider text-zinc-500 dark:text-zinc-400 select-none';
+      langTag.className = 'uppercase tracking-wider text-zinc-600 dark:text-zinc-400 select-none';
 
       const btn = document.createElement('button');
       btn.type = 'button';
       btn.textContent = 'Copy';
       btn.className =
-        'px-2 py-0.5 rounded border border-edge bg-white dark:bg-zinc-950 font-mono text-[10px] text-zinc-600 dark:text-zinc-300 hover:text-espresso-600 dark:hover:text-espresso-400 hover:border-espresso-500/60 cursor-pointer transition-colors';
+        'px-2.5 py-0.5 rounded border border-edge bg-white dark:bg-zinc-950 font-mono text-xs text-zinc-600 dark:text-zinc-300 hover:text-espresso-600 dark:hover:text-espresso-400 hover:border-espresso-500/60 cursor-pointer transition-colors';
       btn.addEventListener('click', async () => {
         const code = pre.querySelector('code')?.textContent || '';
         try {

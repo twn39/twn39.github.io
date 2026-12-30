@@ -37,11 +37,12 @@ export const GET: APIRoute = async ({ site }) => {
     ``,
     ...ESPRESSO_PROJECTS.map((proj) => {
       const linked = enPosts.filter((p) => p.data.project === proj.slug);
+      const docsNote = proj.docsUrl ? ` | Docs: ${proj.docsUrl}` : '';
       const linkedNote =
         linked.length > 0
           ? ` | Linked Essays (.md): ${linked.map((p) => `${origin}/en/blog/${p.data.translationSlug}.md`).join(', ')}`
           : '';
-      return `- [${proj.repo} (${proj.version}, ${proj.primaryLang}, ★ ${proj.stars})](${proj.repoUrl}): ${proj.i18n.en.tagline} — ${proj.i18n.zh.tagline}${linkedNote}`;
+      return `- [${proj.repo} (${proj.version}, ${proj.primaryLang}, ★ ${proj.stars})](${origin}/en/projects/${proj.slug}.md): ${proj.i18n.en.tagline} — ${proj.i18n.zh.tagline} | HTML: ${origin}/en/projects/${proj.slug}/ | GitHub: ${proj.repoUrl}${docsNote}${linkedNote}`;
     }),
     ``,
     `## Closed-Source Apps — Apple App Store`,

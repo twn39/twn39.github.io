@@ -45,7 +45,7 @@ const coverMeta = coverImage ? resolvePublicImageMeta(coverImage) : undefined;
   <div class="flex-1 min-w-0 flex flex-col justify-between">
     <div class:list={[!coverImage && 'max-w-[56rem]']}>
       <!-- Meta Header -->
-      <div class="flex flex-wrap items-center gap-2 font-mono text-[11px] text-zinc-500 dark:text-zinc-400">
+      <div class="flex flex-wrap items-center gap-2 font-mono text-xs text-zinc-600 dark:text-zinc-400">
         <time datetime={pubDate.toISOString()}>{formatDate(pubDate, lang)}</time>
         <span>·</span>
         <span>{readingTime} {t('blog.read_time')}</span>
@@ -54,7 +54,7 @@ const coverMeta = coverImage ? resolvePublicImageMeta(coverImage) : undefined;
             <span>·</span>
             <a
               href={project.href}
-              class="inline-flex items-center gap-1 px-2 py-0.5 rounded border border-espresso-500/30 bg-espresso-50/60 dark:bg-espresso-900/15 text-espresso-700 dark:text-espresso-300 hover:border-espresso-500 transition-colors"
+              class="inline-flex items-center gap-1.5 px-2 py-0.5 rounded border border-espresso-500/30 bg-espresso-50/60 dark:bg-espresso-900/15 text-espresso-700 dark:text-espresso-300 hover:border-espresso-500 transition-colors"
             >
               <span class="w-1.5 h-1.5 rounded-full" style={`background-color: ${project.primaryLangColor};`} />
               {project.name}
@@ -64,12 +64,12 @@ const coverMeta = coverImage ? resolvePublicImageMeta(coverImage) : undefined;
       </div>
 
       <!-- Title -->
-      <h3 class="mt-2 text-base sm:text-lg font-bold tracking-tight text-zinc-950 dark:text-zinc-50 group-hover:text-espresso-600 dark:group-hover:text-espresso-400 transition-colors leading-snug">
+      <h3 class="mt-2.5 text-lg sm:text-xl font-bold tracking-tight text-zinc-950 dark:text-zinc-50 group-hover:text-espresso-600 dark:group-hover:text-espresso-400 transition-colors leading-snug">
         <a href={postHref}>{title}</a>
       </h3>
 
       <!-- Summary -->
-      <p class="mt-2 text-xs sm:text-sm text-zinc-600 dark:text-zinc-400 leading-relaxed line-clamp-2">
+      <p class="mt-2 text-sm text-zinc-600 dark:text-zinc-400 leading-relaxed line-clamp-2">
         {description}
       </p>
     </div>
@@ -78,7 +78,7 @@ const coverMeta = coverImage ? resolvePublicImageMeta(coverImage) : undefined;
     <div class="mt-4 flex flex-wrap items-center justify-between gap-2 pt-2">
       <div class="flex flex-wrap items-center gap-1.5">
         {tags.map((tag) => (
-          <span class="font-mono text-[10px] px-2 py-0.5 rounded bg-zinc-100 dark:bg-zinc-900 text-zinc-600 dark:text-zinc-300 border border-edge">
+          <span class="font-mono text-xs px-2.5 py-0.5 rounded bg-zinc-100 dark:bg-zinc-900 text-zinc-600 dark:text-zinc-300 border border-edge">
             #{tag}
           </span>
         ))}
@@ -86,7 +86,7 @@ const coverMeta = coverImage ? resolvePublicImageMeta(coverImage) : undefined;
       <a
         href={rawMdHref}
         title="LLM-ready clean Markdown endpoint"
-        class="font-mono text-[10px] text-zinc-500 dark:text-zinc-400 hover:text-espresso-600 dark:hover:text-espresso-400 transition-colors"
+        class="font-mono text-xs text-zinc-500 dark:text-zinc-400 hover:text-espresso-600 dark:hover:text-espresso-400 transition-colors"
       >
         .md ↗
       </a>

@@ -1,5 +1,5 @@
 {
-  "fetchedAt": "2026-12-29T09:14:50.947Z",
+  "fetchedAt": "2026-12-30T11:56:24.398Z",
   "login": "twn39",
   "name": "Tang Weinan",
   "bio": "Read, travel, keep the life simple.",
@@ -9,7 +9,370 @@
   "followers": 58,
   "publicRepos": 86,
   "totalStars": 98,
-  "totalContributions": 3025,
+  "totalContributions": 3038,
+  "repoStats": {
+    "lightmoon": {
+      "stars": 18,
+      "forks": 10
+    },
+    "code": {
+      "stars": 14,
+      "forks": 1,
+      "version": "1.0"
+    },
+    "edgetts.dotnet": {
+      "stars": 8,
+      "forks": 2
+    },
+    "edgetts-dart": {
+      "stars": 7,
+      "forks": 2
+    },
+    "yt-dlp-qt-gui": {
+      "stars": 7,
+      "forks": 2,
+      "version": "v0.7.1"
+    },
+    "comfyui-ai-toolkits": {
+      "stars": 6,
+      "forks": 0
+    },
+    "pgsql-mcp-server": {
+      "stars": 6,
+      "forks": 2
+    },
+    "pyopenxlsx": {
+      "stars": 4,
+      "forks": 0,
+      "version": "v1.6.0"
+    },
+    "openxlsx-nx": {
+      "stars": 4,
+      "forks": 1,
+      "version": "v1.12.3"
+    },
+    "wechatpay": {
+      "stars": 4,
+      "forks": 5
+    },
+    "pytafast": {
+      "stars": 3,
+      "forks": 0,
+      "version": "v0.6.2"
+    },
+    "aigit": {
+      "stars": 3,
+      "forks": 0
+    },
+    "edgetts-js": {
+      "stars": 2,
+      "forks": 0
+    },
+    "xlsx-rs": {
+      "stars": 1,
+      "forks": 0
+    },
+    "openword": {
+      "stars": 1,
+      "forks": 0
+    },
+    "pyfolioanalytics": {
+      "stars": 1,
+      "forks": 0,
+      "version": "v0.3.1"
+    },
+    "pyjpegxl": {
+      "stars": 1,
+      "forks": 2,
+      "version": "v0.4.1"
+    },
+    "pylibjxl": {
+      "stars": 1,
+      "forks": 1,
+      "version": "v0.6.0"
+    },
+    "pylibheif": {
+      "stars": 1,
+      "forks": 0,
+      "version": "v1.23.1"
+    },
+    "gocms": {
+      "stars": 1,
+      "forks": 0
+    },
+    "zip-gui": {
+      "stars": 1,
+      "forks": 0
+    },
+    "django-extra-settings": {
+      "stars": 1,
+      "forks": 0
+    },
+    "twn39": {
+      "stars": 1,
+      "forks": 0
+    },
+    "django-cloudmedia": {
+      "stars": 1,
+      "forks": 1
+    },
+    "scinotebook": {
+      "stars": 1,
+      "forks": 0
+    },
+    "tree-sitter-zig": {
+      "stars": 0,
+      "forks": 0,
+      "version": "v1.2.1"
+    },
+    "tinycast": {
+      "stars": 0,
+      "forks": 0
+    },
+    "grdbvector": {
+      "stars": 0,
+      "forks": 0
+    },
+    "weduboard": {
+      "stars": 0,
+      "forks": 0
+    },
+    "origami-oss": {
+      "stars": 0,
+      "forks": 0
+    },
+    "origamisimulator": {
+      "stars": 0,
+      "forks": 0
+    },
+    "pixelmusic": {
+      "stars": 0,
+      "forks": 0
+    },
+    "antiwebui": {
+      "stars": 0,
+      "forks": 0
+    },
+    "misterdownloadmanager": {
+      "stars": 0,
+      "forks": 0
+    },
+    "statechart-art": {
+      "stars": 0,
+      "forks": 0
+    },
+    "deepseek-search-cli": {
+      "stars": 0,
+      "forks": 0,
+      "version": "v1.1.1"
+    },
+    "rawtoaces": {
+      "stars": 0,
+      "forks": 0
+    },
+    "rmlui": {
+      "stars": 0,
+      "forks": 0
+    },
+    "color-science-skills": {
+      "stars": 0,
+      "forks": 0
+    },
+    "libheif": {
+      "stars": 0,
+      "forks": 0
+    },
+    "homebrew-apps": {
+      "stars": 0,
+      "forks": 0,
+      "version": "cappuccino-v1.3.0"
+    },
+    "handraw-style": {
+      "stars": 0,
+      "forks": 0
+    },
+    "mono-color-skill": {
+      "stars": 0,
+      "forks": 0
+    },
+    "photo-revival": {
+      "stars": 0,
+      "forks": 0
+    },
+    "vtracer": {
+      "stars": 0,
+      "forks": 0
+    },
+    "squig": {
+      "stars": 0,
+      "forks": 0
+    },
+    "guizang-social-card-skill": {
+      "stars": 0,
+      "forks": 0
+    },
+    "rnote": {
+      "stars": 0,
+      "forks": 0
+    },
+    "xournalpp": {
+      "stars": 0,
+      "forks": 0
+    },
+    "godot-cli-connect": {
+      "stars": 0,
+      "forks": 0
+    },
+    "swifttexmath": {
+      "stars": 0,
+      "forks": 0,
+      "version": "v1.0.0"
+    },
+    "kazumi": {
+      "stars": 0,
+      "forks": 0
+    },
+    "animeko": {
+      "stars": 0,
+      "forks": 0
+    },
+    "ghosten-player": {
+      "stars": 0,
+      "forks": 0
+    },
+    "taskmq": {
+      "stars": 0,
+      "forks": 0
+    },
+    "tsacdop": {
+      "stars": 0,
+      "forks": 0
+    },
+    "sourcegraph-search": {
+      "stars": 0,
+      "forks": 0
+    },
+    "codegraph-gen": {
+      "stars": 0,
+      "forks": 0,
+      "version": "v1.8.3"
+    },
+    "ddgo-search": {
+      "stars": 0,
+      "forks": 0
+    },
+    "iwolframengine": {
+      "stars": 0,
+      "forks": 0
+    },
+    "saber": {
+      "stars": 0,
+      "forks": 0
+    },
+    "haka_comic": {
+      "stars": 0,
+      "forks": 0
+    },
+    "jiebafts5": {
+      "stars": 0,
+      "forks": 0
+    },
+    "easydict": {
+      "stars": 0,
+      "forks": 0
+    },
+    "cjkfts5": {
+      "stars": 0,
+      "forks": 0,
+      "version": "1.2.0"
+    },
+    "codexbar": {
+      "stars": 0,
+      "forks": 0
+    },
+    "pixelplayer": {
+      "stars": 0,
+      "forks": 0
+    },
+    "thaw": {
+      "stars": 0,
+      "forks": 0
+    },
+    "stats": {
+      "stars": 0,
+      "forks": 0
+    },
+    "cubelut": {
+      "stars": 0,
+      "forks": 0
+    },
+    "brightroom": {
+      "stars": 0,
+      "forks": 0
+    },
+    "epub-rs": {
+      "stars": 0,
+      "forks": 0
+    },
+    "zxingkit": {
+      "stars": 0,
+      "forks": 0
+    },
+    "zxing-cpp": {
+      "stars": 0,
+      "forks": 0
+    },
+    "tex2math": {
+      "stars": 0,
+      "forks": 0,
+      "version": "v2.5.0"
+    },
+    "notebooklm-py": {
+      "stars": 0,
+      "forks": 0
+    },
+    "pypetgraph": {
+      "stars": 0,
+      "forks": 0
+    },
+    "pyperfanalytics": {
+      "stars": 0,
+      "forks": 0,
+      "version": "v1.4.1"
+    },
+    "stocklit": {
+      "stars": 0,
+      "forks": 0
+    },
+    "falsprite": {
+      "stars": 0,
+      "forks": 0
+    },
+    "system_prompts_leaks": {
+      "stars": 0,
+      "forks": 0
+    },
+    "jupyter-code-executor-mcp-server": {
+      "stars": 0,
+      "forks": 0
+    },
+    "system-prompts-and-models-of-ai-tools": {
+      "stars": 0,
+      "forks": 0
+    },
+    "wavesurfer.js": {
+      "stars": 0,
+      "forks": 0
+    },
+    "twn39.github.io": {
+      "stars": 0,
+      "forks": 0
+    },
+    "awesome-scalability": {
+      "stars": 0,
+      "forks": 0
+    }
+  },
   "weeks": [
     [
       {
@@ -2314,9 +2677,15 @@
       },
       {
         "date": "2026-12-29",
-        "count": 0,
-        "level": 0,
+        "count": 3,
+        "level": 1,
         "weekday": 2
+      },
+      {
+        "date": "2026-12-30",
+        "count": 10,
+        "level": 1,
+        "weekday": 3
       }
     ]
   ]

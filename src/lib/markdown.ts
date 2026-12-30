@@ -3,6 +3,7 @@ import {
   CLOSED_SOURCE_PROJECTS,
   ESPRESSO_PROJECTS,
   type EspressoClosedProject,
+  type EspressoProject,
 } from '../data/projects';
 import { localizePath, useTranslations, type Lang } from '../i18n/ui';
 
@@ -40,9 +41,13 @@ export function formatOpenSourceProjectsMarkdown(
       proj.installCmd.git,
     ].filter(Boolean);
 
+    const detailUrl = `${origin}${localizePath(`/projects/${proj.slug}/`, lang)}`;
+    const detailMdUrl = `${origin}${localizePath(`/projects/${proj.slug}.md`, lang)}`;
+
     lines.push(
       `## ${proj.repo} (${proj.version})`,
       ``,
+      `- Project Page: ${detailUrl} (Markdown: ${detailMdUrl})`,
       `- Category: ${info.category}`,
       `- Primary Language: ${proj.primaryLang} | License: ${proj.license} | Stars: ${proj.stars}`,
       `- Repository: ${proj.repoUrl}`,
@@ -214,6 +219,95 @@ export function formatAppLandingMarkdown(
     ...(info.legal ? [`- ${t('apps.contact_email')}: ${info.legal.contactEmail}`] : []),
     `- Developer GitHub: https://github.com/twn39`,
     `- App Store: ${app.appStoreUrl[lang]}`,
+    ``
+  );
+
+  return lines.join('\n');
+}
+
+export function formatProjectDetailMarkdown(
+  origin: string,
+  lang: Lang,
+  proj: EspressoProject,
+  docEntry: CollectionEntry<'projects'> | undefined,
+  posts: CollectionEntry<'blog'>[]
+): string {
+  const t = useTranslations(lang);
+  const info = proj.i18n[lang];
+  const altLang: Lang = lang === 'zh' ? 'en' : 'zh';
+  const canonicalUrl = `${origin}${localizePath(`/projects/${proj.slug}/`, lang)}`;
+  const altMdUrl = `${origin}${localizePath(`/projects/${proj.slug}.md`, altLang)}`;
+  const linked = posts.filter((p) => p.data.project === proj.slug);
+  const cmds = [
+    proj.installCmd.uv,
+    proj.installCmd.pip,
+    proj.installCmd.cargo,
+    proj.installCmd.cmake,
+    proj.installCmd.git,
+  ].filter(Boolean);
+
+  const lines: string[] = [
+    `# ${proj.name} (${proj.repo})`,
+    ``,
+    `> ${info.tagline}`,
+    ``,
+    `- Language: ${lang === 'zh' ? 'zh-CN' : 'en'} (Alternate: ${altMdUrl})`,
+    `- Canonical URL: ${canonicalUrl}`,
+    `- Repository: ${proj.repoUrl}`,
+    ...(proj.docsUrl ? [`- Full Docs: ${proj.docsUrl}`] : []),
+    `- Version: ${proj.version} | License: ${proj.license} | Stars: ${proj.stars} | Forks: ${proj.forks}`,
+    `- Runtime Platform: ${proj.runtimePlatform}`,
+    `- ${t('projects.prerequisites')}: ${info.prerequisites}`,
+    ``,
+    `---`,
+    ``,
+    `## ${t('projects.quick_install')}`,
+    ``,
+    ...cmds.map((c) => `- \`${c}\``),
+    ``,
+    `## ${t('projects.arch_spec')}`,
+    ``,
+    ...proj.specs.map((s) => `- **${lang === 'zh' ? s.labelZh : s.labelEn}**: ${s.value}`),
+    ``,
+  ];
+
+  if (docEntry?.body) {
+    const normalizedBody = docEntry.body.replace(
+      /\]\(\/((?!\/)[^)\s]+)\)/g,
+      `](${origin}/$1)`
+    );
+    lines.push(normalizedBody.trim(), ``);
+  } else {
+    lines.push(`## Overview`, ``, info.summary, ``, ...info.highlights.map((h) => `- ${h}`), ``);
+  }
+
+  if (linked.length > 0) {
+    lines.push(
+      `## ${t('projects.related_posts')}`,
+      ``,
+      ...linked.map(
+        (p) =>
+          `- [${p.data.title}](${origin}${localizePath(`/blog/${p.data.translationSlug}.md`, lang)}): ${p.data.description}`
+      ),
+      ``
+    );
+  }
+
+  const faqs = docEntry?.data.faqs ?? [];
+  if (faqs.length > 0) {
+    lines.push(`## ${t('apps.faq')}`, ``);
+    for (const faq of faqs) {
+      lines.push(`### ${faq.q}`, ``, faq.a, ``);
+    }
+  }
+
+  lines.push(
+    `## Links`,
+    ``,
+    `- GitHub: ${proj.repoUrl}`,
+    `- Issues: ${proj.repoUrl}/issues`,
+    `- Releases: ${proj.repoUrl}/releases`,
+    ...(proj.docsUrl ? [`- Full Docs: ${proj.docsUrl}`] : []),
     ``
   );
 

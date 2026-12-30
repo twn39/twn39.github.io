@@ -7,6 +7,7 @@ export const GET: APIRoute = async ({ site }) => {
   const allPosts = (await getCollection('blog')).sort(
     (a, b) => b.data.pubDate.valueOf() - a.data.pubDate.valueOf()
   );
+  const projectDocs = await getCollection('projects');
 
   const sections: string[] = [
     `# bitsbyteslab — Full Technical Corpus (llms-full.txt)`,
@@ -23,14 +24,24 @@ export const GET: APIRoute = async ({ site }) => {
   ];
 
   for (const proj of ESPRESSO_PROJECTS) {
+    const enDoc = projectDocs.find((d) => d.data.projectSlug === proj.slug && d.data.lang === 'en');
+    const normalizedEnBody = enDoc?.body
+      ? enDoc.body.replace(/\]\(\/((?!\/)[^)\s]+)\)/g, `](${origin}/$1)`).trim()
+      : '';
+
     sections.push(
       `## Repository: ${proj.repo} (${proj.version})`,
+      `- Project Page (EN / ZH): ${origin}/en/projects/${proj.slug}/ | ${origin}/projects/${proj.slug}/`,
+      `- Markdown Endpoints (EN / ZH): ${origin}/en/projects/${proj.slug}.md | ${origin}/projects/${proj.slug}.md`,
       `- GitHub URL: ${proj.repoUrl}`,
+      ...(proj.docsUrl ? [`- Full Docs: ${proj.docsUrl}`] : []),
       `- Primary Language: ${proj.primaryLang} | License: ${proj.license} | Stars: ${proj.stars}`,
+      `- Runtime Platform: ${proj.runtimePlatform}`,
       `- EN Summary: ${proj.i18n.en.tagline} — ${proj.i18n.en.summary}`,
       `- ZH Summary: ${proj.i18n.zh.tagline} — ${proj.i18n.zh.summary}`,
       `- Key Engineering Highlights:`,
       ...proj.i18n.en.highlights.map((h) => `  * ${h}`),
+      ...(normalizedEnBody ? [``, normalizedEnBody] : []),
       ``
     );
   }

@@ -1,9 +1,38 @@
 import { localizePath, type Lang } from '../i18n/ui';
+import githubProfile from './github-profile.json';
+
+type SyncedRepoStat = {
+  stars?: number;
+  forks?: number;
+  version?: string;
+};
+
+const SYNCED_REPO_STATS: Record<string, SyncedRepoStat> =
+  ((githubProfile as { repoStats?: Record<string, SyncedRepoStat> }).repoStats) ?? {};
+
+function syncRepoMeta(
+  repoKey: string,
+  fallback: { version: string; stars: string; forks: string }
+): { version: string; stars: string; forks: string } {
+  const stat = SYNCED_REPO_STATS[repoKey.toLowerCase()];
+  if (!stat) return fallback;
+  return {
+    version: stat.version || fallback.version,
+    stars: typeof stat.stars === 'number' ? String(stat.stars) : fallback.stars,
+    forks: typeof stat.forks === 'number' ? String(stat.forks) : fallback.forks,
+  };
+}
 
 export interface RepoLanguage {
   name: string;
   percent: number;
   color: string;
+}
+
+export interface ProjectSpec {
+  labelZh: string;
+  labelEn: string;
+  value: string;
 }
 
 export interface EspressoProject {
@@ -19,6 +48,7 @@ export interface EspressoProject {
   status: 'production' | 'active' | 'experimental';
   primaryLang: string;
   primaryLangColor: string;
+  runtimePlatform: string;
   installCmd: {
     uv?: string;
     pip?: string;
@@ -27,18 +57,21 @@ export interface EspressoProject {
     git: string;
   };
   languages: RepoLanguage[];
+  specs: ProjectSpec[];
   i18n: {
     zh: {
       tagline: string;
       summary: string;
       highlights: string[];
       category: string;
+      prerequisites: string;
     };
     en: {
       tagline: string;
       summary: string;
       highlights: string[];
       category: string;
+      prerequisites: string;
     };
   };
 }
@@ -50,22 +83,33 @@ export const ESPRESSO_PROJECTS: EspressoProject[] = [
     repo: 'twn39/pylibheif',
     repoUrl: 'https://github.com/twn39/pylibheif',
     docsUrl: 'https://bitsbyteslab.com/pylibheif/',
-    version: 'v1.23.1',
+    ...syncRepoMeta('pylibheif', { version: 'v1.23.1', stars: '1', forks: '0' }),
     license: 'LGPL-3.0',
-    stars: '1',
-    forks: '0',
     status: 'production',
     primaryLang: 'Python',
     primaryLangColor: '#3572A5',
+    runtimePlatform: 'Python 3.11+ · macOS / Linux / Windows',
     installCmd: {
       uv: 'uv add pylibheif',
       pip: 'pip install pylibheif',
-      git: 'git clone https://github.com/twn39/pylibheif.git',
+      git: 'git clone --recursive https://github.com/twn39/pylibheif.git',
     },
     languages: [
       { name: 'Python', percent: 73.0, color: '#3572A5' },
       { name: 'C++', percent: 26.3, color: '#f34b7d' },
       { name: 'CMake', percent: 0.7, color: '#DA3434' },
+    ],
+    specs: [
+      {
+        labelZh: '绑定与底层编解码',
+        labelEn: 'Binding & Codecs',
+        value: 'nanobind + libheif (libde265 / x265 / DAV1D / AOM / OpenJPEG)',
+      },
+      {
+        labelZh: '生态与工具链',
+        labelEn: 'Ecosystem & CLI',
+        value: 'NumPy · Pillow Plugin · asyncio Wrappers · heif / heic CLI',
+      },
     ],
     i18n: {
       zh: {
@@ -76,8 +120,9 @@ export const ESPRESSO_PROJECTS: EspressoProject[] = [
         highlights: [
           '支持生命周期解耦的只读 memoryview 零拷贝编码导出（write_to_memoryview）',
           '释放 GIL 的多线程 HEIC / AVIF / JPEG2000 编解码与 BytesIO 高吞吐流式 I/O',
-          '无缝对接 NumPy 多维数组与 Pillow 图像生态，预编译跨平台独立二进制轮子',
+          '无缝对接 NumPy 多维数组、Pillow 图像生态与 ISO 21496-1 HDR Gain Map 重建',
         ],
+        prerequisites: 'Python ≥ 3.11 · NumPy ≥ 1.26（可选 Pillow 集成：pip install "pylibheif[pillow]"）',
       },
       en: {
         category: 'Image Codec · C++/Python',
@@ -87,8 +132,9 @@ export const ESPRESSO_PROJECTS: EspressoProject[] = [
         highlights: [
           'Zero-copy encoded binary export via lifetime-decoupled read-only memoryview',
           'GIL-free multi-threaded HEIC, AVIF & JPEG2000 codecs with >300k OPS stream I/O',
-          'Seamless zero-copy NumPy plane sharing, Pillow plugin, and standalone wheels',
+          'Seamless NumPy plane sharing, Pillow plugin, and ISO 21496-1 HDR Gain Map reconstruction',
         ],
+        prerequisites: 'Python ≥ 3.11 · NumPy ≥ 1.26 (optional Pillow extra: pip install "pylibheif[pillow]")',
       },
     },
   },
@@ -98,13 +144,12 @@ export const ESPRESSO_PROJECTS: EspressoProject[] = [
     repo: 'twn39/pyopenxlsx',
     repoUrl: 'https://github.com/twn39/pyopenxlsx',
     docsUrl: 'https://bitsbyteslab.com/pyopenxlsx/',
-    version: 'v1.6.0',
+    ...syncRepoMeta('pyopenxlsx', { version: 'v1.6.0', stars: '4', forks: '0' }),
     license: 'BSD-3-Clause',
-    stars: '4',
-    forks: '0',
     status: 'production',
     primaryLang: 'Python',
     primaryLangColor: '#3572A5',
+    runtimePlatform: 'Python 3.10+ · macOS / Linux / Windows',
     installCmd: {
       uv: 'uv add pyopenxlsx',
       pip: 'pip install pyopenxlsx',
@@ -115,6 +160,23 @@ export const ESPRESSO_PROJECTS: EspressoProject[] = [
       { name: 'C++', percent: 28.1, color: '#f34b7d' },
       { name: 'CMake', percent: 0.3, color: '#DA3434' },
     ],
+    specs: [
+      {
+        labelZh: '底层引擎与绑定',
+        labelEn: 'Core Engine & Bridge',
+        value: 'OpenXLSX-NX (C++17) + nanobind + scikit-build-core',
+      },
+      {
+        labelZh: '吞吐与内存模式',
+        labelEn: 'Throughput & Streaming',
+        value: 'Bulk APIs (write_rows / get_range_values) · XLStreamWriter / XLStreamReader',
+      },
+      {
+        labelZh: '企业级特性',
+        labelEn: 'Enterprise Features',
+        value: 'ECMA-376 Agile Encryption · Async Helpers · Threaded Comments · Vector Shapes',
+      },
+    ],
     i18n: {
       zh: {
         category: 'Data Engine · 表格加速引擎',
@@ -124,8 +186,9 @@ export const ESPRESSO_PROJECTS: EspressoProject[] = [
         highlights: [
           '底层 C++ 批处理读写与流式 I/O，显著超越纯 Python XML 解析方案的吞吐上限',
           '完整支持 Agile 加密文档、矢量图形、线程化批注（Threaded Comments）与自定义属性',
-          '提供完备的静态类型注解（.pyi）与高覆盖率跨平台单元测试套件',
+          '提供完备的静态类型注解（.pyi）、asyncio 异步辅助方法与跨平台预编译轮子',
         ],
+        prerequisites: '预编译 Wheel 开箱即用，无需本地编译器（从源码构建需 CMake 与 C++17 编译器）',
       },
       en: {
         category: 'Data Engine · C++/Python',
@@ -135,8 +198,9 @@ export const ESPRESSO_PROJECTS: EspressoProject[] = [
         highlights: [
           'C++17 native XML & ZIP streaming under the hood with ergonomic Pythonic wrappers',
           'Supports Agile encryption, streaming I/O, vector shapes, and threaded comments',
-          'Ships full .pyi type stubs and prebuilt wheels across macOS, Linux, and Windows',
+          'Ships full .pyi type stubs, asyncio I/O helpers, and prebuilt wheels across major OSes',
         ],
+        prerequisites: 'Prebuilt wheels work out of the box (building from source requires CMake & a C++17 compiler)',
       },
     },
   },
@@ -145,41 +209,59 @@ export const ESPRESSO_PROJECTS: EspressoProject[] = [
     name: 'codegraph-gen',
     repo: 'twn39/codegraph-gen',
     repoUrl: 'https://github.com/twn39/codegraph-gen',
-    version: 'v1.7.0',
+    ...syncRepoMeta('codegraph-gen', { version: 'v1.8.3', stars: '0', forks: '0' }),
     license: 'MIT',
-    stars: '0',
-    forks: '0',
     status: 'active',
     primaryLang: 'Python',
     primaryLangColor: '#3572A5',
+    runtimePlatform: 'Python 3.11+ · CLI (macOS / Linux / Windows)',
     installCmd: {
       uv: 'uv tool install codegraph-gen',
       pip: 'pip install codegraph-gen',
       git: 'git clone https://github.com/twn39/codegraph-gen.git',
     },
     languages: [{ name: 'Python', percent: 100.0, color: '#3572A5' }],
+    specs: [
+      {
+        labelZh: '多语言静态分析',
+        labelEn: 'Static AST Engine',
+        value: 'tree-sitter (14 Languages) · WorklistFixpointSolver · C3 MRO',
+      },
+      {
+        labelZh: '聚类与架构诊断',
+        labelEn: 'Clustering & Diagnostics',
+        value: 'Louvain Community Detection · God Nodes · Circular Imports & Call Cycles',
+      },
+      {
+        labelZh: '产物与交互浏览',
+        labelEn: 'Artifacts & Topology',
+        value: 'Obsidian-Style Markdown Vault · graph.json · Offline HTML5 Canvas (graph.html)',
+      },
+    ],
     i18n: {
       zh: {
         category: 'AI Agent Infra · 代码知识图谱',
-        tagline: '面向 Claude Code / Codex 等编码 Agent 的多语言静态代码知识图谱编译器',
+        tagline: '面向 Claude Code / Codex / Cursor 等编码 Agent 的 14 语言静态代码知识图谱与离线拓扑浏览器',
         summary:
-          '基于 tree-sitter 静态解析 11 种编程语言符号与调用边，通过 Louvain 模块度社区发现算法自动聚类逻辑组件，导出零数据库依赖的扁平关联 Markdown 图谱库（Obsidian Vault）。',
+          '基于 tree-sitter 静态解析 14 种编程语言符号与调用边，通过两阶段不动点类型推导与 Louvain 社区发现自动聚类逻辑组件，导出纯 Markdown 知识图谱（.codegraph/）、graph.json 与零 CDN 离线 Canvas 架构浏览器。',
         highlights: [
-          '原生解析 Python / TS / Go / Rust / C++ / Swift / Kotlin 等 11 种语言的跨文件调用与继承边',
-          '自动识别 God Nodes 核心抽象、文件级循环导入（Circular Imports）与函数互调环路',
-          '具备 Stat-First 纳秒级增量缓存与 AGENTS.md 导航协议，实现零 API 成本本地架构洞察',
+          '原生解析 C/C++/Rust/Go/Zig/Metal/Swift/Kotlin/Dart/C#/Python/JS/TS/OCaml 共 14 种语言',
+          '自动识别 God Nodes 核心抽象、文件级循环导入与符号互调环路，并支持 CI 解析率门禁',
+          '内置 Stat-First 增量缓存、离线三档 Canvas 拓扑与 AGENTS.md / 斜杠命令一键接入',
         ],
+        prerequisites: 'Python ≥ 3.11 · 零外部图数据库与大模型 API 依赖，推荐使用 uv tool 全局安装',
       },
       en: {
         category: 'AI Agent Infra · Static Analysis',
-        tagline: 'Multi-language static codebase knowledge graph compiler built for AI Coding Agents',
+        tagline: '14-language static codebase knowledge graph & offline Canvas topology browser for AI Coding Agents',
         summary:
-          'Parses 11 languages via tree-sitter, clusters cohesive components with Louvain community detection, and exports database-free Markdown vaults (Obsidian-style) tailored for Claude Code and Codex.',
+          'Parses 14 languages via tree-sitter, resolves cross-file edges with fixpoint inference and C3 MRO, clusters modules via Louvain community detection, and exports a database-free Markdown vault, graph.json, and offline HTML5 Canvas browser.',
         highlights: [
-          'Extracts cross-file calls, inheritance, and import edges across 11 languages via tree-sitter',
-          'Detects architectural God Nodes, circular file imports, and mutual recursion cycles',
-          'Stat-First incremental caching and generated AGENTS.md protocols with zero LLM API cost',
+          'Extracts calls, inheritance, implements & import edges across 14 languages via tree-sitter',
+          'Detects architectural God Nodes, circular imports, and mutual call cycles with CI strict gates',
+          'Stat-First incremental caching, offline 3-level Canvas topology, and one-command Agent setup',
         ],
+        prerequisites: 'Python ≥ 3.11 · Zero database or LLM API required; global install via uv tool recommended',
       },
     },
   },
@@ -188,40 +270,58 @@ export const ESPRESSO_PROJECTS: EspressoProject[] = [
     name: 'yt-dlp-qt-gui',
     repo: 'twn39/yt-dlp-qt-gui',
     repoUrl: 'https://github.com/twn39/yt-dlp-qt-gui',
-    version: 'v0.7.0',
+    ...syncRepoMeta('yt-dlp-qt-gui', { version: 'v0.7.1', stars: '7', forks: '2' }),
     license: 'GPL-3.0',
-    stars: '7',
-    forks: '2',
     status: 'active',
     primaryLang: 'Python',
     primaryLangColor: '#3572A5',
+    runtimePlatform: 'Python 3.11–3.14 · PySide6 · macOS / Windows / Linux',
     installCmd: {
-      uv: 'uv sync && uv run python main.py',
+      uv: 'uv sync && uv run yt-dlp-qt-gui',
       git: 'git clone https://github.com/twn39/yt-dlp-qt-gui.git',
     },
     languages: [{ name: 'Python', percent: 100.0, color: '#3572A5' }],
+    specs: [
+      {
+        labelZh: '桌面界面与内核',
+        labelEn: 'GUI & Download Core',
+        value: 'PySide6-Essentials (No WebEngine) + yt-dlp + curl_cffi TLS Impersonation',
+      },
+      {
+        labelZh: '并发与持久化',
+        labelEn: 'Scheduler & Storage',
+        value: 'Non-Blocking Worker Threads · SQLite Task Persistence · Rate Limiting',
+      },
+      {
+        labelZh: '跨平台打包',
+        labelEn: 'Native Packaging',
+        value: 'PyInstaller Slim Bundles (macOS .app / Windows .exe / Linux)',
+      },
+    ],
     i18n: {
       zh: {
         category: 'Desktop App · 跨平台桌面端',
-        tagline: '基于 PySide6 与 yt-dlp 内核构建的轻量级现代化跨平台流媒体下载工具',
+        tagline: '基于 PySide6-Essentials 与 yt-dlp 内核构建的轻量级跨平台流媒体下载工具',
         summary:
-          '采用响应式多线程后台工作队列架构，将复杂的音视频流探测、清晰度编码筛选、字幕合并与代理配置封装为简洁流畅的原生桌面体验，支持 Windows、macOS 与 Linux。',
+          '采用非阻塞多线程任务调度器与 SQLite 任务持久化，将音视频流探测、清晰度预设、FFmpeg 自动混流、限速、代理与浏览器 Cookies 封装为流畅的原生桌面体验，支持 macOS、Windows 与 Linux。',
         highlights: [
-          'UI 主线程与后台多线程下载池严格解耦，多任务高并发拉流下界面始终丝滑响应',
-          '支持 YouTube、Bilibili、Vimeo 等上千个音视频站点的音画分离流自动择优与 FFmpeg 混流',
-          '内置中英双语界面、断点续传、剪贴板监听与格式预设管理',
+          'UI 主线程与后台并发工作池严格解耦，多任务下载下保持 60fps 响应并持久化任务状态',
+          '支持 YouTube、Bilibili、Vimeo 等上千个站点的格式探测、自动择优与 FFmpeg 音画混流',
+          '内置单任务限速、HTTP/SOCKS 代理、浏览器 Cookies 导入与 curl_cffi TLS 指纹模拟',
         ],
+        prerequisites: 'Python 3.11–3.14 · uv · FFmpeg（需在 PATH 中）；下载 YouTube 推荐安装 Deno',
       },
       en: {
         category: 'Desktop App · PySide6 GUI',
-        tagline: 'Lightweight, modern cross-platform desktop client built on PySide6 and yt-dlp',
+        tagline: 'Lightweight cross-platform desktop video downloader built with PySide6-Essentials and yt-dlp',
         summary:
-          'Wraps yt-dlp format probing, stream muxing, subtitle embedding, and proxy routing inside a responsive multi-threaded PySide6 desktop interface across macOS, Windows, and Linux.',
+          'Wraps yt-dlp format probing, FFmpeg stream muxing, bandwidth rate limiting, proxy routing, and browser cookies inside a responsive multi-threaded PySide6 interface with SQLite persistence across macOS, Windows, and Linux.',
         highlights: [
-          'Non-blocking QThread worker architecture keeps 60fps UI responsiveness under concurrent downloads',
-          'Supports 1,000+ streaming sites (YouTube, Bilibili, Vimeo) with automatic FFmpeg stream merging',
-          'Bilingual UI, resumeable task queues, codec/resolution presets, and clipboard monitoring',
+          'Non-blocking concurrent worker scheduler with SQLite task persistence keeps UI smooth at 60fps',
+          'Supports 1,000+ streaming sites with stream inspection, presets, and automatic FFmpeg MP4 muxing',
+          'Built-in per-task rate limits, HTTP/SOCKS proxy, browser cookies, and curl_cffi impersonation',
         ],
+        prerequisites: 'Python 3.11–3.14 · uv · FFmpeg in PATH (Deno recommended for YouTube extraction)',
       },
     },
   },
@@ -231,43 +331,61 @@ export const ESPRESSO_PROJECTS: EspressoProject[] = [
     repo: 'twn39/OpenXLSX-NX',
     repoUrl: 'https://github.com/twn39/OpenXLSX-NX',
     docsUrl: 'https://bitsbyteslab.com/OpenXLSX-NX/',
-    version: 'v1.12.1',
+    ...syncRepoMeta('OpenXLSX-NX', { version: 'v1.12.3', stars: '4', forks: '1' }),
     license: 'BSD-3-Clause',
-    stars: '4',
-    forks: '1',
     status: 'production',
     primaryLang: 'C++',
     primaryLangColor: '#f34b7d',
+    runtimePlatform: 'C++17 · CMake 3.15+ · macOS / Linux / Windows',
     installCmd: {
-      cmake: 'cmake -B build -DCMAKE_BUILD_TYPE=Release && cmake --build build',
+      cmake: 'cmake -B build -DCMAKE_BUILD_TYPE=Release && cmake --build build -j8',
       git: 'git clone https://github.com/twn39/OpenXLSX-NX.git',
     },
     languages: [
       { name: 'C++', percent: 99.6, color: '#f34b7d' },
       { name: 'CMake', percent: 0.4, color: '#DA3434' },
     ],
+    specs: [
+      {
+        labelZh: '语言标准与依赖',
+        labelEn: 'Standard & Dependencies',
+        value: 'C++17 · Zero Heavy Deps (FetchContent: libzip / pugixml / fmt / fast_float)',
+      },
+      {
+        labelZh: '性能与内存优化',
+        labelEn: 'Performance Kernel',
+        value: 'Zero-Copy MallocXmlWriter · O(1) Style Hash Cache · XLStreamWriter / Reader',
+      },
+      {
+        labelZh: '公式与安全加固',
+        labelEn: 'Formula & Security',
+        value: 'XLFormulaEngine (120+ Excel Functions) · LLVM libFuzzer + ASan/UBSan',
+      },
+    ],
     i18n: {
       zh: {
         category: 'C++ Library · 文档解析内核',
         tagline: '面向现代 C++17 安全加固与流式性能优化的下一代 .xlsx 文档引擎',
         summary:
-          '在经典 OpenXLSX 基础上深度演进的零重型依赖 C++17 核心库。集成 LLVM libFuzzer 模糊测试加固、AST 公式求值引擎、样式哈希去重与高吞吐流式写入管线。',
+          '在经典 OpenXLSX 基础上深度演进的零重型依赖 C++17 核心库。集成 LLVM libFuzzer 模糊测试加固、支持 120+ 函数的 AST 公式求值引擎、O(1) 样式哈希去重与零拷贝流式读写管线。',
         highlights: [
           '通过 LLVM libFuzzer 持续模糊测试与 ASan/UBSan 零内存泄漏验证的企业级安全边界',
-          '新增 AST 公式解析计算、共享样式自动去重（Style Deduplication）与流式大表读写',
-          '极简外部依赖，无缝跨平台编译并直接作为 pyopenxlsx 的底层高性能内核',
+          '内置 XLFormulaEngine（120+ Excel 函数）、O(1) 样式去重与带样式的 O(1) 内存流式写入',
+          '兼容原版 OpenXLSX::OpenXLSX CMake Target，并作为 pyopenxlsx 的底层高性能内核',
         ],
+        prerequisites: 'C++17 编译器（GCC / Clang / MSVC）· CMake ≥ 3.15（所有输入输出字符串均需 UTF-8）',
       },
       en: {
         category: 'C++17 Library · Document Kernel',
         tagline: 'Next-generation security-hardened C++17 library for high-speed .xlsx processing',
         summary:
-          'An actively engineered C++17 continuation of OpenXLSX featuring enterprise fuzz-hardening, AST formula calculation, style deduplication, agile encryption, and low-memory streaming.',
+          'An actively engineered C++17 continuation of OpenXLSX featuring LLVM libFuzzer hardening, a 120+ function AST formula engine, O(1) style deduplication, and zero-copy streaming I/O.',
         highlights: [
           'Hardened against malformed OOXML inputs with LLVM libFuzzer plus ASan/UBSan verification',
-          'Built-in AST formula engine, automatic style deduplication, and high-throughput streaming',
-          'Minimal external dependencies with clean CMake integration across all major compilers',
+          'Built-in XLFormulaEngine (120+ Excel functions), O(1) style cache, and styled streaming I/O',
+          'Drop-in OpenXLSX::OpenXLSX CMake target powering pyopenxlsx with minimal dependencies',
         ],
+        prerequisites: 'C++17 compiler (GCC / Clang / MSVC) · CMake ≥ 3.15 (all strings must be UTF-8)',
       },
     },
   },
@@ -277,40 +395,58 @@ export const ESPRESSO_PROJECTS: EspressoProject[] = [
     repo: 'twn39/tex2math',
     repoUrl: 'https://github.com/twn39/tex2math',
     docsUrl: 'https://bitsbyteslab.com/tex2math/',
-    version: 'v2.4.1',
+    ...syncRepoMeta('tex2math', { version: 'v2.5.0', stars: '0', forks: '0' }),
     license: 'LGPL-3.0',
-    stars: '0',
-    forks: '0',
     status: 'production',
     primaryLang: 'Rust',
     primaryLangColor: '#dea584',
+    runtimePlatform: 'Rust 1.70+ · CLI · WebAssembly (Browser / Node.js)',
     installCmd: {
       cargo: 'cargo add tex2math',
       git: 'git clone https://github.com/twn39/tex2math.git',
     },
     languages: [{ name: 'Rust', percent: 100.0, color: '#dea584' }],
+    specs: [
+      {
+        labelZh: '解析与语义管线',
+        labelEn: 'Parser & Sema Pipeline',
+        value: 'winnow Slice Zero-Copy AST (Cow<str>) · DepthGuard · 450+ Symbol Registry',
+      },
+      {
+        labelZh: '输出标准与容错',
+        labelEn: 'Emission & Resilience',
+        value: 'MathML Core Native XML (0 Client JS) · Pluggable MathSink · <merror> Recovery',
+      },
+      {
+        labelZh: '分发目标',
+        labelEn: 'Distribution Targets',
+        value: 'Rust Crate (crates.io) · Standalone CLI (--preview / --html) · WASM / npm',
+      },
+    ],
     i18n: {
       zh: {
         category: 'Compiler & Typesetting · 公式编译器',
         tagline: '极速、零拷贝、高容错的 Rust LaTeX 数学公式转原生 MathML 编译器与 CLI',
         summary:
-          '基于 winnow 解析器组合子构建完整数学 AST，并结合 KaTeX 级符号字典直接输出符合浏览器标准的原生 MathML XML —— 无需客户端加载庞大 JS 公式运行时即可渲染复杂嵌套公式。',
+          '基于 winnow 解析器组合子构建切片零拷贝数学 AST，并结合 450+ KaTeX 级符号字典直接输出符合 MathML Core 标准的原生 XML —— 无需客户端加载庞大 JS 公式运行时即可渲染复杂嵌套公式。',
         highlights: [
-          '基于 winnow 的切片零拷贝完整 AST 解析，精准处理多层嵌套分式、根式与矩阵环境',
-          '输出现代浏览器（Chrome / Safari / Firefox）原生直出的语义化 MathML，前端 0 JS 负担',
-          '纯 Rust 无外部运行时依赖，天然适配服务端静态预渲染与 WebAssembly 边缘编译',
+          '基于 winnow 的切片零拷贝 AST（Cow<str> 叶子节点），精准处理嵌套分式、矩阵与 align 环境',
+          '输出 Chrome 109+ / Safari / Firefox 原生直出的语义化 MathML Core，前端 0 JS 负担',
+          '同时支持 Rust 库、自带浏览器预览的 CLI 以及 WebAssembly / Node.js 边缘编译（本站即采用此内核）',
         ],
+        prerequisites: 'Rust ≥ 1.70（安装 CLI：cargo install tex2math --features cli）',
       },
       en: {
         category: 'Compiler & Typesetting · Rust',
         tagline: 'Blazing-fast, zero-copy Rust compiler & CLI converting LaTeX math to native MathML',
         summary:
-          'Combines full AST parsing via winnow combinators with KaTeX-grade symbol dictionaries to emit standards-compliant MathML XML—rendering complex math in modern browsers with zero client JS.',
+          'Combines slice-oriented winnow AST parsing with a 450+ KaTeX-grade symbol registry to emit standards-compliant MathML Core XML—rendering complex math in modern browsers with zero client JS.',
         highlights: [
-          'Slice-oriented winnow parser combinator AST handles deeply nested fractions, radicals & matrices',
-          'Emits native browser MathML (Chrome 109+, Safari, Firefox) eliminating heavy JS math runtimes',
-          'Pure Rust with resilient error recovery—ideal for SSR pipelines, CLIs, and WebAssembly targets',
+          'Slice-oriented winnow AST (borrowed Cow<str> leaves) handles nested fractions, matrices & align',
+          'Emits native MathML Core (Chrome 109+, Safari, Firefox) eliminating heavy JS math runtimes',
+          'Ships as a Rust crate, preview-capable CLI, and WebAssembly/npm package (used by this site)',
         ],
+        prerequisites: 'Rust ≥ 1.70 (install CLI via: cargo install tex2math --features cli)',
       },
     },
   },
@@ -1408,7 +1544,7 @@ export function resolveProjectMeta(slug: string, lang: Lang): UnifiedProjectMeta
       version: openProj.version,
       badgeText: `★ ${openProj.stars}`,
       tagline: openProj.i18n[lang].tagline,
-      href: `${localizePath('/projects/', lang)}#${openProj.slug}`,
+      href: localizePath(`/projects/${openProj.slug}/`, lang),
       externalRepoUrl: openProj.repoUrl,
     };
   }
